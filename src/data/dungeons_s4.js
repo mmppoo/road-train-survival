@@ -1,7 +1,7 @@
 // 第四战区 · 暗红血雾（600–820km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
 // 每座副本均具备专属环境机制、独特解谜/情报/改装件捷径、独立精英与关底 Boss！
 
-import { SCENE_ASSETS } from './catalog.js?v=111';
+import { SCENE_ASSETS } from './catalog.js?v=119';
 
 export const DUNGEONS_S4 = [
   {
@@ -101,7 +101,7 @@ export const DUNGEONS_S4 = [
         banner: SCENE_ASSETS.monEldritch,
         desc: '几台老式电疗仪噼啪冒着蓝紫火花，一群双目赤红、拖着铁床架的【猩红妄念狂暴体】齐刷刷转过头来！',
         choices: [
-          { label: '用驱雾强光破除幻觉，迎战「猩红妄念狂暴体」！', tag: '怪谈精英(316战) · 爆晶核×3+纳米贴片×1', kind: 'combat', enemyName: '猩红妄念狂暴体', faction: 'eldritch', power: 316, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_med_nano', qty: 1 }, med: 2 } },
+          { label: '用驱雾强光破除幻觉，迎战「猩红妄念狂暴体」！', tag: '怪谈精英(316战) · 爆晶核×3+纳米贴片×1', kind: 'combat', enemyName: '猩红妄念狂暴体', faction: 'eldritch', power: 316, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_nanokit', qty: 1 }, med: 2 } },
           { label: '借电梯井滑绳绕开病房长廊直下院长档案室', tag: '梯井绕过 · 零伤+药品2', kind: 'loot', reward: { med: 2, scrap: 14 }, armorDmg: 0 },
         ],
       },

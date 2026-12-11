@@ -33,20 +33,21 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=111';
+} from './data/catalog.js?v=119';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=111';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=111';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=111';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=111';
+} from './data/worldContent.js?v=119';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=119';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=119';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=119';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
   serializeRun,
   deserializeRun,
+  restorePendingEvent,
   isOriginUnlocked,
   isCarUnlocked,
   isFingerUnlocked,
@@ -81,6 +82,8 @@ import {
   computeVehicleStats,
   getFactionCounterInfo,
   getWinChancePreview,
+  estimateTacticalWinChance,
+  estimateTacticalOutcome,
   armTacticalItem,
   useNanoRepairKit,
   getZoneMonsters,
@@ -131,7 +134,7 @@ import {
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=111';
+} from './engine/gameEngine.js?v=119';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -147,10 +150,10 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=111';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=118';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=111';
-import { icon } from './ui/icons.js?v=111';
+} from './platform/platformBridge.js?v=119';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=119';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=119';
+import { icon } from './ui/icons.js?v=119';
 
 initPlatform();
 
@@ -166,6 +169,7 @@ let userSettings = getSettings();
 let startScreenMode = 'cover'; // 'cover' | 'wizard'
 let wizardStep = 1;            // 1 | 2 | 3
 let showCombatItems = false;
+const eventGuard = { ev: null, at: 0 };
 
 let activeTab = 'terminal';    // 'terminal' | 'train' | 'social' | 'gacha' | 'blackbox'
 let prepLocationId = null;     // null (都市行动地图) | 'supermarket' | 'pharmacy' | 'gas_hardware' | 'garage_mod' | 'dealership' | 'bank'
@@ -239,6 +243,17 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
 
 // 实时 3D 驾驶时，一段路在巡航速度下大约开多少秒
 const DRIVE_LEG_SECONDS = 14;
+
+// 狩猎胜率缓存：车况、物资、改装不变时不重复模拟
+const huntChanceCache = new Map();
+function getHuntWinChance(m) {
+  const key = [m.id, run.day, run.km, run.armor, run.fuel, run.installedUpgrades.length, run.evolved, run.t3Unlocked, (run.relics || []).length, run.armedItemId || '', run.stance].join('|');
+  if (huntChanceCache.has(key)) return huntChanceCache.get(key);
+  const out = estimateTacticalOutcome(run, meta, { enemyName: m.name, faction: m.faction, isBoss: !!m.elite, monsterId: m.id, power: m.power, rewards: m.loot });
+  if (huntChanceCache.size > 200) huntChanceCache.clear();
+  huntChanceCache.set(key, out);
+  return out;
+}
 
 function cancelDrivingJourney() {
   if (!activeJourney) return;
@@ -1415,6 +1430,7 @@ function renderStartView() {
       btnResume.onclick = () => {
         SFX.engine();
         run = savedActiveRun;
+        restorePendingEvent(run, meta);
         activeTab = 'terminal';
         prepLocationId = null;
         hwSubTab = 'hub';
@@ -2332,8 +2348,11 @@ function renderMainTerminal() {
         render();
       };
     }
+    // 误点保护：事件卡片刚顶替掉原来的列表时，连点的第二下会落在选项上，前 450ms 内的点击一律忽略
+    if (eventGuard.ev !== ev) { eventGuard.ev = ev; eventGuard.at = performance.now(); }
     elTerminal.querySelectorAll('[data-choice-idx]').forEach((b) => {
       b.onclick = () => {
+        if (performance.now() - eventGuard.at < 450) return;
         const res = chooseEventOption(run, meta, Number(b.dataset.choiceIdx));
         if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
         SFX.click();
@@ -2776,7 +2795,8 @@ function renderHighwayCockpit(stats) {
           const mOpts = { isBoss: m.elite, monsterId: m.id };
           const cInfo = getFactionCounterInfo(run, meta, m.faction, mOpts);
           const scaledPow = getScaledEnemyPower(run, m.power);
-          const pct = getWinChancePreview(run, meta, m.power, m.faction, mOpts);
+          // 狩猎是多回合车战：用自动托管在存档副本上实打的胜率，同一状态下复用结果
+          const { chance: pct, armorLoss } = getHuntWinChance(m);
           const mastery = getMonsterMasteryBonus(meta, m.id);
           const lootStr = [
             m.loot.bioCrystals ? `晶核+${m.loot.bioCrystals}` : '',
@@ -2800,6 +2820,7 @@ function renderHighwayCockpit(stats) {
                   <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
                     <span class="opt-tag">战力 ${scaledPow}</span>
                     <span class="opt-chance ${pct < 55 ? 'risk' : ''}">胜算 ${pct}%</span>
+                    <span class="opt-chance ${armorLoss >= run.armor * 0.5 ? 'risk' : ''}" title="按「自动托管」打法估算；蓄力重击不打断会掉得更多">托管约掉甲 ${armorLoss}</span>
                     ${cInfo.bonusPct > 0 ? `<span class="counter-pill">克制 +${cInfo.bonusPct}%</span>` : ''}
                     ${mastery.label ? `<span class="pick-tag">${mastery.label}</span>` : ''}
                   </div>

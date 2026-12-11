@@ -39,7 +39,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=111';
+} from '../data/catalog.js?v=119';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +51,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=111';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=111';
+} from '../data/events.js?v=119';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=119';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -60,16 +60,16 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=111';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=111';
-import { getNextSagaChapter } from '../data/stories100.js?v=111';
+} from '../data/worldContent.js?v=119';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=119';
+import { getNextSagaChapter } from '../data/stories100.js?v=119';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=111';
+} from './worldSocialEngine.js?v=119';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -196,9 +196,53 @@ export function serializeRun(run) {
   return {
     ...run,
     intel: Array.from(run.intel || []),
-    pendingEvent: null, // 读档后清空瞬时弹窗避免函数引用丢失
+    pendingEvent: null, // 事件里带函数，不能直接存；改存「事件来源」，读档后用 restorePendingEvent 重建
+    pendingEventRef: describePendingEvent(run.pendingEvent),
     lastEventOutcome: null,
   };
+}
+
+// 给现场拼出来的事件挂上「来源」，存档时据此重建（不可枚举，避免混进别的序列化）
+function refEvent(ev, ref) {
+  if (ev && typeof ev === 'object') Object.defineProperty(ev, '_ref', { value: ref, enumerable: false, configurable: true });
+  return ev;
+}
+
+function describePendingEvent(ev) {
+  if (!ev || typeof ev !== 'object') return null;
+  if (ev._ref) return { ...ev._ref, id: ev.id };
+  if (PREP_EVENTS.some((e) => e.id === ev.id)) return { kind: 'prep', id: ev.id };
+  if (HIGHWAY_EVENTS.some((e) => e.id === ev.id)) return { kind: 'hw', id: ev.id };
+  if (ev.isStoryArc || String(ev.id || '').startsWith('saga_')) return { kind: 'arc', id: ev.id };
+  return null;
+}
+
+// 读档后恢复刷新前没选完的事件（第 8 天抉择、守关 Boss 等不能靠刷新跳过）
+export function restorePendingEvent(run, meta) {
+  if (!run) return false;
+  const ref = run.pendingEventRef;
+  run.pendingEventRef = null;
+  if (!ref || run.pendingEvent || run.activeCombat) return false;
+  let ev = null;
+  try {
+    if (ref.kind === 'day8') ev = buildDay8ClimaxEvent(run);
+    else if (ref.kind === 'prestige') ev = buildPrestigeCarEvent(ref.car);
+    else if (ref.kind === 'zoneBoss') { const z = HIGHWAY_ZONES.find((x) => x.id === ref.zone); if (z && !run.defeatedBosses.includes(z.id)) ev = buildZoneBossEvent(z); }
+    else if (ref.kind === 'endless') ev = buildEndlessRingBoss(ref.ring);
+    else if (ref.kind === 'wreck') { const w = WRECK_NOTES.find((x) => x.km === ref.km); if (w) ev = buildWreckEvent(w); }
+    else if (ref.kind === 'mirror') { const m = PLAYER_MIRRORS.find((x) => x.id === ref.id); if (m) ev = buildMirrorEncounterEvent(m); }
+    else if (ref.kind === 'prep') ev = PREP_EVENTS.find((e) => e.id === ref.id) || null;
+    else if (ref.kind === 'hw') ev = HIGHWAY_EVENTS.find((e) => e.id === ref.id) || null;
+    else if (ref.kind === 'arc') {
+      const next = getNextStoryArcEvent(run, meta) || getNextSagaChapter(run, meta);
+      if (next && next.id === ref.id) ev = next;
+    }
+  } catch (e) {
+    ev = null;
+  }
+  if (ev && ref.id && ev.id !== ref.id) ev = null;
+  if (ev) run.pendingEvent = refEvent(ev, ev._ref || ref);
+  return !!ev;
 }
 
 export function deserializeRun(raw) {
@@ -252,6 +296,7 @@ export function deserializeRun(raw) {
       : RUN_BOUNTIES_DEF.map((b) => ({ id: b.id, progress: 0, claimed: false })),
     lastDamageSource: raw.lastDamageSource || null,
     pendingEvent: null,
+    pendingEventRef: raw.pendingEventRef && typeof raw.pendingEventRef === 'object' ? { ...raw.pendingEventRef } : null,
     lastEventOutcome: null,
   };
 }
@@ -713,7 +758,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
 
   if (actualCar.prestige) {
     run.prestigeEventShown = true;
-    run.pendingEvent = buildPrestigeCarEvent(actualCar.stockName);
+    run.pendingEvent = refEvent(buildPrestigeCarEvent(actualCar.stockName), { kind: 'prestige', car: actualCar.stockName });
   }
   return run;
 }
@@ -1386,6 +1431,37 @@ export function getWinChancePreview(run, meta, enemyPower, faction = null, opts 
   const ratio = c.effectivePower / Math.max(1, scaled);
   const minChance = ratio < 0.5 ? 2 : 6;
   return Math.round(Math.max(minChance, Math.min(97, (0.5 + (ratio - 1) * 0.92) * 100)));
+}
+
+// 多回合战术车战的真实胜率：在存档副本上让自动托管实际打若干场，统计赢的比例（百分比整数）。
+// 狩猎走的是多回合车战，不能用上面「一次掷骰」的公式估算，否则会出现显示 2% 却轻松打赢的情况。
+export function estimateTacticalOutcome(run, meta, cfg, trials = 24) {
+  const base = serializeRun(run);
+  if (!base) return { chance: 0, armorLoss: 0 };
+  const baseJson = JSON.stringify(base);
+  const metaJson = JSON.stringify(meta);
+  let wins = 0;
+  let loss = 0;
+  for (let i = 0; i < trials; i++) {
+    const r = deserializeRun(JSON.parse(baseJson));
+    const m = JSON.parse(metaJson);
+    r.activeCombat = null;
+    r.activeDungeon = null;
+    r.pendingEvent = null;
+    r.pendingEventRef = null;
+    const before = r.armor;
+    startTacticalCombat(r, m, cfg);
+    const c = r.activeCombat;
+    autoResolveCombat(r, m);
+    if (c && c.enemyHp <= 0 && r.armor > 0 && !r.activeCombat) wins += 1;
+    loss += Math.max(0, before - r.armor);
+  }
+  // armorLoss：按自动托管打法的平均掉甲，让玩家看到「赢是能赢，但要付多少车甲」
+  return { chance: Math.round((wins / trials) * 100), armorLoss: Math.round(loss / trials) };
+}
+
+export function estimateTacticalWinChance(run, meta, cfg, trials = 24) {
+  return estimateTacticalOutcome(run, meta, cfg, trials).chance;
 }
 
 // ==========================================
@@ -2071,7 +2147,8 @@ export function settleGrudge(run, meta, grudgeIdx) {
 // 第一幕：前 7 天各大超市（带恐慌物价递增）、4S 店买正常原厂车、限次变现、防刷信托
 // ==========================================
 export function buyPrepMarketItem(run, meta, marketId, itemId) {
-  if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '当前无法购物' };
+  if (run.phase !== 'prep') return { ok: false, msg: '第 8 天全城断电后现金作废，商场已关门' };
+  if (run.pendingEvent) return { ok: false, msg: '先处理眼前的突发事件，再去购物' };
   const market = PREP_MARKETS.find((m) => m.id === marketId);
   const item = market?.items?.find((i) => i.id === itemId);
   if (!item) return { ok: false, msg: '未找到商品' };
@@ -2229,7 +2306,7 @@ export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
   if (target.prestige && !run.prestigeEventShown) {
     run.prestigeEventShown = true;
-    run.pendingEvent = buildPrestigeCarEvent(target.stockName);
+    run.pendingEvent = refEvent(buildPrestigeCarEvent(target.stockName), { kind: 'prestige', car: target.stockName });
   }
   return { ok: true, transitioned: false, msg };
 }
@@ -2305,7 +2382,7 @@ export function transitionToDay8(run, meta) {
   }
   run.cash = 0;
   run.triggeredDisasters.push(8);
-  run.pendingEvent = buildDay8ClimaxEvent(run);
+  run.pendingEvent = refEvent(buildDay8ClimaxEvent(run), { kind: 'day8' });
   run.lastResultText = '全城电网彻底瘫痪，气温断崖跌破 -42℃！货币沦为废纸，现已解锁末日武装焊装、拖挂车厢、多回合战术车战与三岔路探索！';
   pushLog(run, '[第 8 天] 全城断电！零下四十度极寒降临，正式驶入第一战区「冰封死城高架」！');
   run.routeChoices = generateRouteChoices(run, meta);
@@ -2682,10 +2759,10 @@ export function driveForward(run, meta, routeNode = null) {
 
   if (blockingEndless) {
     run.km = 1000 + nextEndlessRing * 250;
-    run.pendingEvent = buildEndlessRingBoss(nextEndlessRing);
+    run.pendingEvent = refEvent(buildEndlessRingBoss(nextEndlessRing), { kind: 'endless', ring: nextEndlessRing });
   } else if (blockingBoss) {
     run.km = Math.min(run.km, blockingBoss.bossKm);
-    run.pendingEvent = buildZoneBossEvent(blockingBoss);
+    run.pendingEvent = refEvent(buildZoneBossEvent(blockingBoss), { kind: 'zoneBoss', zone: blockingBoss.id });
   } else if (routeNode?.kind === 'hazard' && routeNode.monsterId) {
     const mon = MONSTER_CATALOG.find((m) => m.id === routeNode.monsterId);
     if (mon) {
@@ -2718,7 +2795,7 @@ function buildEndlessRingBoss(ring) {
   const facIds = ['mutant', 'mech', 'eldritch', 'human'];
   const facId = facIds[(ring - 1) % facIds.length];
   const fac = MONSTER_FACTIONS[facId];
-  const basePower = 380 + ring * 85;
+  const basePower = 590 + ring * 130; // 随第五战区守关（690）同步上调，保持无尽首环约为守关的 1.3 倍
   return {
     id: `endless_boss_${ring}`,
     isBoss: true,
@@ -2769,14 +2846,14 @@ function pickNextHighwayEvent(run, meta) {
   if (run.endlessMode) {
     const nextRing = (run.endlessRing || 0) + 1;
     if (run.km >= 1000 + nextRing * 250) {
-      run.pendingEvent = buildEndlessRingBoss(nextRing);
+      run.pendingEvent = refEvent(buildEndlessRingBoss(nextRing), { kind: 'endless', ring: nextRing });
       return;
     }
   }
 
   for (const z of HIGHWAY_ZONES) {
     if (run.km >= z.bossKm && !run.defeatedBosses.includes(z.id)) {
-      run.pendingEvent = buildZoneBossEvent(z);
+      run.pendingEvent = refEvent(buildZoneBossEvent(z), { kind: 'zoneBoss', zone: z.id });
       return;
     }
   }
@@ -2784,7 +2861,7 @@ function pickNextHighwayEvent(run, meta) {
   const wreck = WRECK_NOTES.find((w) => run.km >= w.km && !run.usedWrecks.includes(w.km));
   if (wreck) {
     run.usedWrecks.push(wreck.km);
-    run.pendingEvent = buildWreckEvent(wreck);
+    run.pendingEvent = refEvent(buildWreckEvent(wreck), { kind: 'wreck', km: wreck.km });
     return;
   }
 
@@ -2808,7 +2885,7 @@ function pickNextHighwayEvent(run, meta) {
   );
   if (mirror && Math.random() < mirrorChance) {
     run.usedMirrors.push(mirror.id);
-    run.pendingEvent = buildMirrorEncounterEvent(mirror);
+    run.pendingEvent = refEvent(buildMirrorEncounterEvent(mirror), { kind: 'mirror', id: mirror.id });
     return;
   }
 
@@ -2920,7 +2997,10 @@ export function campRepair(run, meta) {
     run.morale = Math.min(100, run.morale + 24);
     parts.push('分发急救药与热汤，士气 +24');
   }
-  if (parts.length === 0) return { ok: false, msg: '车甲和士气都很健康，直接踩油门推进！' };
+  if (parts.length === 0) {
+    if (run.armor < stats.maxArmor && run.scrap < 10) return { ok: false, msg: `废铁只剩 ${run.scrap}，焊补车甲至少要 10 废铁；士气已满，药品先留着。去搜刮或打怪攒废铁吧。` };
+    return { ok: false, msg: '车甲和士气都很健康，直接踩油门推进！' };
+  }
   run.repairedDay = run.day;
   const msg = `停车整备完毕：${parts.join('；')}。`;
   run.lastResultText = msg;
@@ -3023,7 +3103,8 @@ export function chooseEventOption(run, meta, choiceIndex) {
   pushNumDelta('废铁', (run.scrap || 0) - snap.scrap);
   pushNumDelta('药品', (run.med || 0) - snap.med);
   pushNumDelta('车甲', (run.armor || 0) - snap.armor);
-  pushNumDelta('士气', (run.morale || 0) - snap.morale);
+  // 士气封顶 100：文案写的是名义加成，这里标出实际到账并注明已满，避免玩家以为结算错了
+  pushNumDelta((run.morale || 0) >= 100 ? '士气（已满）' : '士气', (run.morale || 0) - snap.morale);
   pushNumDelta('里程', (run.km || 0) - snap.km, (d) => `${d > 0 ? '+' : ''}${d}km`);
   pushNumDelta('筹备时间', (run.hoursLeft || 0) - snap.hoursLeft, (d) => `${d > 0 ? '+' : ''}${d}h`);
   pushNumDelta('黄金', (run.goldLoot || 0) - snap.goldLoot);

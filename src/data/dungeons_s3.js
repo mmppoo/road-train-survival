@@ -1,7 +1,7 @@
 // 第三战区 · 酸雨重工（380–600km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
 // 每座副本均具备专属环境机制、独特解谜/情报/改装件捷径、独立精英与关底 Boss！
 
-import { SCENE_ASSETS } from './catalog.js?v=111';
+import { SCENE_ASSETS } from './catalog.js?v=119';
 
 export const DUNGEONS_S3 = [
   {
@@ -212,7 +212,7 @@ export const DUNGEONS_S3 = [
         banner: SCENE_ASSETS.monMutant,
         desc: '厚达十厘米的观察玻璃被从内侧拍碎，三头全身覆满白霜骨刺的【冰棘基因猎手】正撕扯着残破的防化服！',
         choices: [
-          { label: '倒车引它们踩进泄漏液氮区减速，集火剿灭「冰棘基因猎手」！', tag: '异化精英(244战) · 爆晶核×3+纳米贴片×1', kind: 'combat', enemyName: '冰棘基因猎手群', faction: 'mutant', power: 244, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_med_nano', qty: 1 }, scrap: 22 } },
+          { label: '倒车引它们踩进泄漏液氮区减速，集火剿灭「冰棘基因猎手」！', tag: '异化精英(244战) · 爆晶核×3+纳米贴片×1', kind: 'combat', enemyName: '冰棘基因猎手群', faction: 'mutant', power: 244, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_nanokit', qty: 1 }, scrap: 22 } },
           { label: '放下紧急防火卷帘门把它们锁在解剖厅里，自己从标本梯井滑下', tag: '卷帘封锁 · 零伤+药品1+废铁14', kind: 'loot', reward: { med: 1, scrap: 14 }, armorDmg: 0 },
         ],
       },
