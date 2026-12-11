@@ -151,7 +151,7 @@ import {
   haptic,
   requestRewardedAction,
 } from './platform/platformBridge.js?v=119';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=119';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=120';
 import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=119';
 import { icon } from './ui/icons.js?v=119';
 

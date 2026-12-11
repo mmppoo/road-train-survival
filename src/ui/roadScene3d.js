@@ -81,7 +81,17 @@ const VEHICLE_MODELS = {
   bicycle: { tailRedMin: 0.2, rearFrac: 0.6, tailY: 0.42, tailX: 0 },
   ebike: { tailRedMin: 0.18, rearFrac: 0.6, tailY: 0.45, tailX: 0 },
   tricycle: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
+  // 进化形态：编号 = 进化分支编号（T3 用 <车型>_t3），有模型就换，没有就继续用原厂模型
+  trike_gunboat: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
 };
+// 当前这辆车该用哪套模型：T3 > 进化分支 > 原厂
+export function vehicleModelId(run) {
+  const carId = run?.carId;
+  if (!carId) return null;
+  if (run.t3Unlocked && VEHICLE_MODELS[`${carId}_t3`]) return `${carId}_t3`;
+  if (run.evolved && run.evolvedBranch && VEHICLE_MODELS[run.evolvedBranch]) return run.evolvedBranch;
+  return VEHICLE_MODELS[carId] ? carId : null;
+}
 let gltfLoaderPromise = null;
 const modelCache = {};
 function fetchVehicleModel(carId) {
@@ -1124,7 +1134,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   }
 
   function ensureVehicle(run) {
-    const key = [run?.carId, (run?.installedUpgrades || []).join(','), (run?.trailers || []).map((t) => t?.id || t).join(','), run?.evolved ? 'e' : '', run?.t3Unlocked ? 't3' : ''].join('|');
+    const modelId = vehicleModelId(run);
+    const key = [run?.carId, modelId, (run?.installedUpgrades || []).join(','), (run?.trailers || []).map((t) => t?.id || t).join(','), run?.evolved ? 'e' : '', run?.t3Unlocked ? 't3' : ''].join('|');
     if (key === vehicleKey && vehicle) return;
     if (vehicle) {
       scene.remove(vehicle.group);
@@ -1134,12 +1145,19 @@ export async function createRoadScene3D(container, hooks = {}) {
     vehicle = buildVehicle(run);
     vehicleKey = key;
     scene.add(vehicle.group);
-    const pending = fetchVehicleModel(run?.carId);
+    const pending = modelId ? fetchVehicleModel(modelId) : null;
     if (pending) {
       const forKey = key;
+      const fallbackId = modelId !== run.carId && VEHICLE_MODELS[run.carId] ? run.carId : null;
       pending.then((data) => {
-        if (vehicle && vehicleKey === forKey && !vehicle.detail) applyDetailedModel(vehicle, data, run.carId);
-      }).catch((err) => console.warn('精模装车失败，继续用简模：', err));
+        if (vehicle && vehicleKey === forKey && !vehicle.detail) applyDetailedModel(vehicle, data, modelId);
+      }).catch((err) => {
+        // 进化形态模型缺失或坏了：退回原厂精模，不让画面变回简模
+        console.warn('精模装车失败：', modelId, err);
+        if (fallbackId) fetchVehicleModel(fallbackId)?.then((data) => {
+          if (vehicle && vehicleKey === forKey && !vehicle.detail) applyDetailedModel(vehicle, data, fallbackId);
+        }).catch(() => {});
+      });
     }
   }
 
@@ -1819,7 +1837,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     hit() { shake = Math.max(shake, 0.6); },
     clearPickups,
     // 读到存档就预加载精模，避免开场先闪一下简模
-    preload(carId) { const p = fetchVehicleModel(carId); if (p) p.catch(() => {}); },
+    preload(runOrId) { const id = typeof runOrId === 'string' ? runOrId : vehicleModelId(runOrId); const p = id ? fetchVehicleModel(id) : null; if (p) p.catch(() => {}); },
     resetForLeg() { pickupCooldown = rand(1.2, 2.2); steerTarget = 1.7; }, // 发车后先回到右侧车道
     getPaceFactor: () => paceFactor,
     isOffroad: () => offroad > 0.5,

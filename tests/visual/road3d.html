@@ -43,7 +43,8 @@ for (const carId of cars) {
   const sc = await createRoadScene3D(cell, {});
   if (!sc) continue;
   sc.setActive(true);
-  const run = { carId, trailers, installedUpgrades: ups, km, stance: 'cruise', weatherId: p.get('w') || '' };
+  // evo=进化分支编号（如 trike_gunboat），t3=1 表示 T3
+  const run = { carId, trailers, installedUpgrades: ups, km, stance: 'cruise', weatherId: p.get('w') || '', evolved: !!p.get('evo'), evolvedBranch: p.get('evo') || null, t3Unlocked: p.get('t3') === '1' };
   const drive = { driving: true, speedKmh: +(p.get('v') || 70), pickupsCollected: 2, legRemainKm: 10, displayKm: km };
   scenes.push({ sc, run, drive });
 }

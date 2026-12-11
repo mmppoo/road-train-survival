@@ -49,7 +49,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   // 实时 3D 公路画面：能加载就用，加载失败或不支持 WebGL 时继续用下面的 2D 画法
   let scene3d = null;
   let vehicleDirty = true;
-  import('./roadScene3d.js?v=119')
+  import('./roadScene3d.js?v=120')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
       trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
       onPickup: (item, scr) => {
@@ -57,7 +57,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         if (callbacks.onRoadPickup) callbacks.onRoadPickup(item);
       },
     }))
-    .then((sc) => { scene3d = sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun.carId); } })
+    .then((sc) => { scene3d = sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun); } })
     .catch((err) => { console.warn('3D 公路画面加载失败，改用 2D 画面：', err); scene3d = null; });
 
   // 驾驶时按住画面左右拖动转向（手指横向位置 = 车在路上的横向位置）
@@ -101,7 +101,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     currentMeta = meta;
     currentStats = run ? computeVehicleStats(run, meta) : null;
     vehicleDirty = true;
-    if (run && scene3d) scene3d.preload(run.carId);
+    if (run && scene3d) scene3d.preload(run);
     if (mode) visualMode = mode;
     if (run && !driveState.driving) {
       driveState.displayKm = run.km || 0;
