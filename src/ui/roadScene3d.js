@@ -82,9 +82,9 @@ const VEHICLE_MODELS = {
   ebike: { tailRedMin: 0.18, rearFrac: 0.6, tailY: 0.45, tailX: 0 },
   tricycle: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
   // 进化形态：编号 = 进化分支编号（T3 用 <车型>_t3），有模型就换，没有就继续用原厂模型
-  trike_gunboat: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
-  trike_haven: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
-  tricycle_t3: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
+  trike_gunboat: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4, roofFrac: 0.83 },
+  trike_haven: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4, roofFrac: 0.86 },
+  tricycle_t3: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4, roofFrac: 0.8 },
 };
 // 当前这辆车该用哪套模型：T3 > 进化分支 > 原厂
 export function vehicleModelId(run) {
@@ -1306,7 +1306,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     v.tailY = anchors.height * (cfgV.tailY ?? 0.58);
     v.tailX = anchors.width * (cfgV.tailX ?? 0.43);
     v.tails = v.tails.filter((t) => !v.body.getObjectById(t.id));
-    attachMods(v, v.run, { L: anchors.length, W: anchors.width, H: anchors.height }, carId);
+    // roofFrac：车顶平面占整车高度的比例（整车最高点可能是烟囱、炮塔或灯架）
+    attachMods(v, v.run, { L: anchors.length, W: anchors.width, H: anchors.height * (cfgV.roofFrac ?? 1) }, carId);
   }
 
   // 车灯的体积光锥
