@@ -39,7 +39,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js';
+} from '../data/catalog.js?v=90';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +51,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js';
-import { getNextStoryArcEvent } from '../data/storyArcs.js';
+} from '../data/events.js?v=90';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=90';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -176,6 +176,7 @@ export function serializeRun(run) {
     ...run,
     intel: Array.from(run.intel || []),
     pendingEvent: null, // 读档后清空瞬时弹窗避免函数引用丢失
+    lastEventOutcome: null,
   };
 }
 
@@ -221,6 +222,7 @@ export function deserializeRun(raw) {
       : RUN_BOUNTIES_DEF.map((b) => ({ id: b.id, progress: 0, claimed: false })),
     lastDamageSource: raw.lastDamageSource || null,
     pendingEvent: null,
+    lastEventOutcome: null,
   };
 }
 
@@ -538,11 +540,13 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
   const ascCfg = getAscensionConfig(ascLv);
 
   const cashInfo = getStartingTotalCash(meta, origin.id);
+  const vipCashBonus = fingerId === 'vip_blackcard' ? 35000 : 0;
+  const totalAvailable = cashInfo.total + vipCashBonus;
   const carCost = getCarPrice(car.id, origin.id, meta, 168);
 
   let actualCar = car;
   let actualCost = carCost;
-  if (cashInfo.total < carCost) {
+  if (totalAvailable < carCost) {
     actualCar = VEHICLE_CATALOG[0];
     actualCost = getCarPrice(actualCar.id, origin.id, meta, 168);
   }
@@ -550,8 +554,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
   const usedFromVault = meta.vaultCash || 0;
   meta.vaultCash = 0;
 
-  const vipCashBonus = fingerId === 'vip_blackcard' ? 35000 : 0;
-  const cashLeft = Math.max(0, cashInfo.total + vipCashBonus - actualCost);
+  const cashLeft = Math.max(0, totalAvailable - actualCost);
   if (!meta.ownedCars.includes(actualCar.id)) meta.ownedCars.push(actualCar.id);
 
   const installed = Array.isArray(origin.initUpgrades) ? [...origin.initUpgrades] : [];
@@ -652,9 +655,10 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
     auctionTrapDone: false,
     hasWeatherTruth: false,
     pendingEvent: null,
-    lastResultText: `你猛地惊醒在床头，距离零下六十度极寒灾变仅剩 ${168 + extraHours} 小时。\n${usedFromVault > 0 ? `【跨世暗账到账 +¥${usedFromVault.toLocaleString()}】` : ''}你刚以 ¥${actualCost.toLocaleString()} 提走原厂【${actualCar.stockName}】，手头余款 ¥${cashLeft.toLocaleString()}。趁超市还没涨价、汽修厂还能合法装柴暖与雪地胎，立刻行动！`,
+    lastEventOutcome: null,
+    lastResultText: `你猛地惊醒在床头，距离零下六十度极寒灾变仅剩 ${startHours} 小时。\n${usedFromVault > 0 ? `【跨世暗账到账 +¥${usedFromVault.toLocaleString()}】` : ''}你刚以 ¥${actualCost.toLocaleString()} 提走原厂【${actualCar.stockName}】，手头余款 ¥${cashLeft.toLocaleString()}。趁超市还没涨价、汽修厂还能合法装柴暖与雪地胎，立刻行动！`,
     logs: [
-      `[前七天 · 余${168 + extraHours}h] 第 ${meta.runs + 1} 世：4S店提车「${actualCar.stockName}」，激活「${getFingerName(fingerId)} Lv.${fLevel}」。`,
+      `[前七天 · 余${startHours}h] 第 ${meta.runs + 1} 世：4S店提车「${actualCar.stockName}」，激活「${getFingerName(fingerId)} Lv.${fLevel}」。`,
     ],
     supplyKeys: 0,
     blackboxKeys: 0,
@@ -1152,12 +1156,30 @@ export function computeVehicleStats(run, meta) {
 
   const hasLowClearanceRisk = !!car.lowGroundClearance && !run.evolved && !run.installedUpgrades.includes('snow_tires');
 
+  // v9.0 真实巡航车速 (km/h)：由基础车型、进化阶位、雪地胎/氮气、行车姿态、天气与油量共同决定！
+  const baseKmhMap = {
+    bicycle: 24, ebike: 44, tricycle: 38, wuling: 64,
+    pickup: 76, suv: 82, rv: 70, bus: 68,
+    zeekr: 108, cybertruck: 94, supercar: 126,
+    truck: 74, crawler: 72, mining_rig: 66,
+  };
+  const stanceMult = run.stance === 'stealth' ? 0.65 : run.stance === 'dominant' ? 1.28 : 1.0;
+  const weatherMult = wDef?.id === 'blizzard_spike' ? 0.84 : wDef?.id === 'clear_ice' ? 1.08 : 1.0;
+  const rawKmh = (baseKmhMap[car.id] || 68)
+    + (run.evolved ? 18 : 0)
+    + (run.t3Unlocked ? 16 : 0)
+    + Math.max(-14, speedBonus * 2.1);
+  const cruiseSpeedKmh = (run.fuel || 0) <= 0
+    ? 14
+    : Math.max(18, Math.min(188, Math.round(rawKmh * stanceMult * weatherMult * (isOverloaded ? 0.86 : 1))));
+
   return {
     maxArmor,
     maxFuel,
     fuelBurn,
     outsideTemp,
     insideTemp,
+    cruiseSpeedKmh,
     combatPower: Math.max(12, Math.round(attack)),
     speedBonus,
     maxTrailers,
@@ -2241,6 +2263,9 @@ export function addExtraPrepHours(run) {
 // 严格区分和平合法改装 vs 末日武装改装
 // ==========================================
 export function installChassisUpgrade(run, meta, upgradeId) {
+  if (run.pendingEvent || run.activeCombat) {
+    return { ok: false, msg: '请先处理当前事件或战斗后再进行改装！' };
+  }
   const up = CHASSIS_UPGRADES.find((u) => u.id === upgradeId);
   if (!up) return { ok: false, msg: '未找到该部件' };
   if (run.installedUpgrades.includes(upgradeId)) return { ok: false, msg: '已安装该部件' };
@@ -2899,6 +2924,9 @@ export function chooseEventOption(run, meta, choiceIndex) {
   const text = choice.effect(run, helpers);
   run.pendingEvent = null;
   run.armedItemId = null;
+  const postStats = computeVehicleStats(run, meta);
+  if (run.armor > postStats.maxArmor) run.armor = postStats.maxArmor;
+  if (run.morale > 100) run.morale = 100;
   run.lastResultText = text;
   pushLog(run, text);
 

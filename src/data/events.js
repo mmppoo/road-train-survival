@@ -1,7 +1,7 @@
 // 《这车我改定了》v1.0 深度剧情与事件总库
 // 涵盖：前7天恩怨与捡漏、豪车打脸、第8天断电高潮、五大1000km战区事件与守关Boss、5位专家招募、黑市二楼坑杀拍卖会、姿态专属打脸、血雾气象真相、玩家镜像与荒野路碑
 
-import { SCENE_ASSETS, MONSTER_FACTIONS } from './catalog.js';
+import { SCENE_ASSETS, MONSTER_FACTIONS } from './catalog.js?v=90';
 
 export const PLAYER_MIRRORS = [
   {

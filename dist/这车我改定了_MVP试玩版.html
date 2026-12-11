@@ -2839,6 +2839,211 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   background: rgba(245, 158, 11, 0.12);
 }
 
+/* ==========================================
+   v9.0 60fps 实时驾驶公路视窗 + 车速里程遥测 + 交互驾驶台
+========================================== */
+.viewport-wrap.live-road {
+  height: 204px;
+  cursor: pointer;
+}
+.viewport-wrap.live-road .viewport-art-img,
+.viewport-wrap.live-road .viewport-scrim {
+  opacity: 0;
+  pointer-events: none;
+}
+.viewport-wrap.live-road #vehicleCanvas {
+  pointer-events: auto;
+}
+.viewport-wrap.in-combat.live-road {
+  height: 172px;
+}
+.viewport-wrap.in-combat.live-road .viewport-top-left {
+  display: flex;
+}
+.viewport-telemetry {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 31px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(6, 10, 18, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  font-family: var(--font-mono);
+}
+.speed-readout {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  color: #38bdf8;
+  font-weight: 900;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.speed-readout small {
+  font-size: 9.5px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.speed-readout.boosting {
+  color: #fde047;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.75);
+}
+.odo-readout {
+  font-size: 11px;
+  color: #e2e8f0;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.target-eta {
+  font-size: 10.5px;
+  color: #fde68a;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
+}
+
+/* 实时驾驶控制台（行进中展示车速/剩余距离/氮气加速/实时切档） */
+.driving-cockpit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.trip-radar-card {
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(16, 26, 42, 0.96), rgba(10, 16, 26, 0.98));
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.trip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trip-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.trip-dist-pill {
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.trip-progress-track {
+  height: 10px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  position: relative;
+}
+.trip-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #38bdf8, #f59e0b, #fde047);
+  transition: width 0.08s linear;
+}
+.trip-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+}
+.drive-action-row {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 8px;
+}
+.btn-boost {
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.78);
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.36), rgba(3, 105, 161, 0.28));
+  color: #e0f2fe;
+  font-size: 13.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.btn-boost.active,
+.btn-boost:active {
+  border-color: #fde047;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.55), rgba(234, 88, 12, 0.45));
+  color: #fff;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.5);
+  transform: scale(0.98);
+}
+.btn-arrive-now {
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.btn-arrive-now:active { transform: scale(0.97); }
+.drive-tip-bar {
+  font-size: 11px;
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.1);
+  border: 1px dashed rgba(56, 189, 248, 0.38);
+  border-radius: 9px;
+  padding: 6px 9px;
+  text-align: center;
+}
+.quick-drive-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.22), rgba(56, 189, 248, 0.14));
+  border: 1px solid rgba(245, 158, 11, 0.58);
+  cursor: pointer;
+  color: #fff;
+  text-align: left;
+}
+.quick-drive-bar:active { transform: scale(0.985); }
+
 </style>
 </head>
 <body>
@@ -2846,7 +3051,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     <header class="top-strip">
       <div class="brand-pill" id="brandPill">
         <span>这车我改定了</span>
-        <span class="brand-badge">v8.1</span>
+        <span class="brand-badge">v9.0</span>
       </div>
       <div class="top-tools">
         <button id="btnDiamondTop" class="diamond-pill-btn" title="钻石补给站"></button>
@@ -2867,7 +3072,8 @@ input, textarea { user-select: text; -webkit-user-select: text; }
         <div class="viewport-scrim"></div>
         <canvas id="vehicleCanvas"></canvas>
         <div id="viewportTopLeft" class="viewport-top-left"></div>
-        <button id="btnToggleView" class="v-view-toggle">切换战区实景</button>
+        <button id="btnToggleView" class="v-view-toggle">看座驾写真</button>
+        <div id="viewportTelemetry" class="viewport-telemetry hidden"></div>
         <div id="viewportBadges" class="viewport-badges"></div>
       </div>
       <div id="terminalBody" class="terminal-body"></div>
@@ -6752,6 +6958,7 @@ function serializeRun(run) {
     ...run,
     intel: Array.from(run.intel || []),
     pendingEvent: null, // 读档后清空瞬时弹窗避免函数引用丢失
+    lastEventOutcome: null,
   };
 }
 function deserializeRun(raw) {
@@ -6796,6 +7003,7 @@ function deserializeRun(raw) {
       : RUN_BOUNTIES_DEF.map((b) => ({ id: b.id, progress: 0, claimed: false })),
     lastDamageSource: raw.lastDamageSource || null,
     pendingEvent: null,
+    lastEventOutcome: null,
   };
 }
 function getAscensionConfig(level = 0) {
@@ -7091,11 +7299,13 @@ function createNewRun(meta, { originId, fingerId, carId, ascension = 0 }) {
   const ascCfg = getAscensionConfig(ascLv);
 
   const cashInfo = getStartingTotalCash(meta, origin.id);
+  const vipCashBonus = fingerId === 'vip_blackcard' ? 35000 : 0;
+  const totalAvailable = cashInfo.total + vipCashBonus;
   const carCost = getCarPrice(car.id, origin.id, meta, 168);
 
   let actualCar = car;
   let actualCost = carCost;
-  if (cashInfo.total < carCost) {
+  if (totalAvailable < carCost) {
     actualCar = VEHICLE_CATALOG[0];
     actualCost = getCarPrice(actualCar.id, origin.id, meta, 168);
   }
@@ -7103,8 +7313,7 @@ function createNewRun(meta, { originId, fingerId, carId, ascension = 0 }) {
   const usedFromVault = meta.vaultCash || 0;
   meta.vaultCash = 0;
 
-  const vipCashBonus = fingerId === 'vip_blackcard' ? 35000 : 0;
-  const cashLeft = Math.max(0, cashInfo.total + vipCashBonus - actualCost);
+  const cashLeft = Math.max(0, totalAvailable - actualCost);
   if (!meta.ownedCars.includes(actualCar.id)) meta.ownedCars.push(actualCar.id);
 
   const installed = Array.isArray(origin.initUpgrades) ? [...origin.initUpgrades] : [];
@@ -7205,9 +7414,10 @@ function createNewRun(meta, { originId, fingerId, carId, ascension = 0 }) {
     auctionTrapDone: false,
     hasWeatherTruth: false,
     pendingEvent: null,
-    lastResultText: `你猛地惊醒在床头，距离零下六十度极寒灾变仅剩 ${168 + extraHours} 小时。\n${usedFromVault > 0 ? `【跨世暗账到账 +¥${usedFromVault.toLocaleString()}】` : ''}你刚以 ¥${actualCost.toLocaleString()} 提走原厂【${actualCar.stockName}】，手头余款 ¥${cashLeft.toLocaleString()}。趁超市还没涨价、汽修厂还能合法装柴暖与雪地胎，立刻行动！`,
+    lastEventOutcome: null,
+    lastResultText: `你猛地惊醒在床头，距离零下六十度极寒灾变仅剩 ${startHours} 小时。\n${usedFromVault > 0 ? `【跨世暗账到账 +¥${usedFromVault.toLocaleString()}】` : ''}你刚以 ¥${actualCost.toLocaleString()} 提走原厂【${actualCar.stockName}】，手头余款 ¥${cashLeft.toLocaleString()}。趁超市还没涨价、汽修厂还能合法装柴暖与雪地胎，立刻行动！`,
     logs: [
-      `[前七天 · 余${168 + extraHours}h] 第 ${meta.runs + 1} 世：4S店提车「${actualCar.stockName}」，激活「${getFingerName(fingerId)} Lv.${fLevel}」。`,
+      `[前七天 · 余${startHours}h] 第 ${meta.runs + 1} 世：4S店提车「${actualCar.stockName}」，激活「${getFingerName(fingerId)} Lv.${fLevel}」。`,
     ],
     supplyKeys: 0,
     blackboxKeys: 0,
@@ -7687,12 +7897,30 @@ function computeVehicleStats(run, meta) {
 
   const hasLowClearanceRisk = !!car.lowGroundClearance && !run.evolved && !run.installedUpgrades.includes('snow_tires');
 
+  // v9.0 真实巡航车速 (km/h)：由基础车型、进化阶位、雪地胎/氮气、行车姿态、天气与油量共同决定！
+  const baseKmhMap = {
+    bicycle: 24, ebike: 44, tricycle: 38, wuling: 64,
+    pickup: 76, suv: 82, rv: 70, bus: 68,
+    zeekr: 108, cybertruck: 94, supercar: 126,
+    truck: 74, crawler: 72, mining_rig: 66,
+  };
+  const stanceMult = run.stance === 'stealth' ? 0.65 : run.stance === 'dominant' ? 1.28 : 1.0;
+  const weatherMult = wDef?.id === 'blizzard_spike' ? 0.84 : wDef?.id === 'clear_ice' ? 1.08 : 1.0;
+  const rawKmh = (baseKmhMap[car.id] || 68)
+    + (run.evolved ? 18 : 0)
+    + (run.t3Unlocked ? 16 : 0)
+    + Math.max(-14, speedBonus * 2.1);
+  const cruiseSpeedKmh = (run.fuel || 0) <= 0
+    ? 14
+    : Math.max(18, Math.min(188, Math.round(rawKmh * stanceMult * weatherMult * (isOverloaded ? 0.86 : 1))));
+
   return {
     maxArmor,
     maxFuel,
     fuelBurn,
     outsideTemp,
     insideTemp,
+    cruiseSpeedKmh,
     combatPower: Math.max(12, Math.round(attack)),
     speedBonus,
     maxTrailers,
@@ -8754,6 +8982,9 @@ function addExtraPrepHours(run) {
 // 严格区分和平合法改装 vs 末日武装改装
 // ==========================================
 function installChassisUpgrade(run, meta, upgradeId) {
+  if (run.pendingEvent || run.activeCombat) {
+    return { ok: false, msg: '请先处理当前事件或战斗后再进行改装！' };
+  }
   const up = CHASSIS_UPGRADES.find((u) => u.id === upgradeId);
   if (!up) return { ok: false, msg: '未找到该部件' };
   if (run.installedUpgrades.includes(upgradeId)) return { ok: false, msg: '已安装该部件' };
@@ -9406,6 +9637,9 @@ function chooseEventOption(run, meta, choiceIndex) {
   const text = choice.effect(run, helpers);
   run.pendingEvent = null;
   run.armedItemId = null;
+  const postStats = computeVehicleStats(run, meta);
+  if (run.armor > postStats.maxArmor) run.armor = postStats.maxArmor;
+  if (run.morale > 100) run.morale = 100;
   run.lastResultText = text;
   pushLog(run, text);
 
@@ -9928,61 +10162,941 @@ const SFX = {
 
 
 /* === src/ui/vehicleCanvas.js === */
-// 高质感立绘叠加动态 FX Canvas 渲染器
-// 底层展示真实实绘场景与 6 款高精度载具立绘，本层透明叠加：暴风雪粒子、车灯光束、焊枪火花、战斗火光、断电闪烁与极寒霜边
+// 《这车我改定了》v9.0 60fps 实时公路列车驾驶 & 战斗动态舞台引擎
+// 支持：5大战区多层视差滚动公路、实时车速与里程标牌、15款载具轮廓+全部改装件可视化+拖挂车厢编队、
+// 前方地标逼近与刹车入站、行驶中可点击拾取路边油桶/废铁箱、以及实时车战炮火/冲撞/绝技动画！
 
-const W = 480;
-const H = 224;
-function createVehicleRenderer(canvas) {
+
+const W = 640;
+const H = 300;
+const ROAD_Y = 190;
+function createVehicleRenderer(canvas, callbacks = {}) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  const snow = Array.from({ length: 110 }, () => ({
+  // 雪花与风速线
+  const snow = Array.from({ length: 95 }, () => ({
     x: Math.random() * W,
     y: Math.random() * H,
-    vx: -2.2 - Math.random() * 3.8,
-    vy: 1.0 + Math.random() * 2.2,
-    r: 0.8 + Math.random() * 1.8,
-    alpha: 0.35 + Math.random() * 0.6,
+    vx: -1.8 - Math.random() * 2.4,
+    vy: 0.9 + Math.random() * 1.9,
+    r: 0.9 + Math.random() * 1.9,
+    alpha: 0.35 + Math.random() * 0.55,
   }));
 
   const sparks = [];
+  const exhaustPuffs = [];
+  const snowSprays = [];
+  const floatTexts = [];
+  const pickups = [];
+  const projectiles = [];
+
+  let lastTs = performance.now();
   let t = 0;
+  let scrollPx = 0;
+  let wheelAngle = 0;
   let blackoutTimer = 0;
-  let muzzleTimer = 0;
+  let shakeTimer = 0;
+  let ramLunge = 0;
+  let shieldTimer = 0;
+  let ultFlashTimer = 0;
+  let brakeFlare = 0;
+
   let currentRun = null;
   let currentMeta = null;
+  let visualMode = 'live'; // 'live' (实时动态公路) | 'art' (静态立绘写真)
 
-  function setState(run, meta) {
+  // 实时驾驶状态（由 main.js 驱动，也可直接由 canvas 计算平滑速度）
+  let driveState = {
+    driving: false,
+    boosting: false,
+    speedKmh: 0,
+    targetSpeedKmh: 0,
+    displayKm: 0,
+    legTotalKm: 0,
+    legRemainKm: 0,
+    targetLabel: '',
+    targetKind: 'main',
+    pickupsCollected: 0,
+    pickupCooldown: 1.1,
+  };
+
+  function setState(run, meta, mode = null) {
     currentRun = run;
     currentMeta = meta;
+    if (mode) visualMode = mode;
+    if (run && !driveState.driving) {
+      driveState.displayKm = run.km || 0;
+    }
     if (run && run.combatFlash > 0) {
-      muzzleTimer = 28;
+      triggerCombatFx('fire');
       run.combatFlash = 0;
     }
   }
 
+  function setDriveState(patch) {
+    Object.assign(driveState, patch);
+  }
+
+  function clearRoadPickups() {
+    pickups.length = 0;
+  }
+
   function triggerWeldSparks() {
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 42; i++) {
       sparks.push({
-        x: W * 0.52 + (Math.random() - 0.5) * 140,
-        y: H * 0.58 + (Math.random() - 0.5) * 54,
-        vx: (Math.random() - 0.5) * 6.5,
-        vy: -2.5 - Math.random() * 4.5,
-        life: 18 + Math.random() * 20,
+        x: W * 0.48 + (Math.random() - 0.5) * 160,
+        y: ROAD_Y - 26 + (Math.random() - 0.5) * 44,
+        vx: (Math.random() - 0.5) * 8,
+        vy: -2.8 - Math.random() * 5.2,
+        life: 20 + Math.random() * 22,
+        color: Math.random() < 0.5 ? '#fef08a' : '#f97316',
       });
     }
   }
 
   function triggerBlackout() {
-    blackoutTimer = 95;
+    blackoutTimer = 90;
   }
 
-  function frame() {
+  function triggerBrake() {
+    brakeFlare = 34;
+    for (let i = 0; i < 18; i++) {
+      snowSprays.push({
+        x: W * 0.36 + (Math.random() - 0.5) * 60,
+        y: ROAD_Y + 2,
+        vx: 2.2 + Math.random() * 4.5,
+        vy: -1.4 - Math.random() * 2.8,
+        r: 2.5 + Math.random() * 3.5,
+        life: 18 + Math.random() * 14,
+      });
+    }
+  }
+
+  function triggerCombatFx(kind = 'fire', label = '') {
+    if (kind === 'ram') {
+      ramLunge = 1.0;
+      shakeTimer = 18;
+      for (let i = 0; i < 28; i++) {
+        sparks.push({
+          x: W * 0.66 + (Math.random() - 0.5) * 40,
+          y: ROAD_Y - 34 + (Math.random() - 0.5) * 34,
+          vx: (Math.random() - 0.5) * 9,
+          vy: -3 - Math.random() * 5,
+          life: 18 + Math.random() * 16,
+          color: '#fb923c',
+        });
+      }
+    } else if (kind === 'brace') {
+      shieldTimer = 40;
+    } else if (kind === 'ult') {
+      ultFlashTimer = 36;
+      shakeTimer = 24;
+      for (let i = 0; i < 4; i++) {
+        projectiles.push({
+          x: W * 0.42,
+          y: ROAD_Y - 40 - i * 6,
+          vx: 24 + i * 3,
+          vy: (i - 1.5) * 0.7,
+          len: 52,
+          color: '#38bdf8',
+          life: 18,
+        });
+      }
+    } else if (kind === 'item') {
+      shakeTimer = 20;
+      projectiles.push({
+        x: W * 0.44,
+        y: ROAD_Y - 46,
+        vx: 16,
+        vy: -2.2,
+        len: 22,
+        color: '#f97316',
+        life: 24,
+        gravity: 0.2,
+      });
+    } else {
+      shakeTimer = 10;
+      projectiles.push({
+        x: W * 0.46,
+        y: ROAD_Y - 42,
+        vx: 26,
+        vy: (Math.random() - 0.5) * 1.2,
+        len: 36,
+        color: '#fde047',
+        life: 14,
+      });
+    }
+    if (label) {
+      floatTexts.push({
+        x: W * 0.74,
+        y: ROAD_Y - 82,
+        vy: -1.1,
+        text: label,
+        color: kind === 'ult' ? '#38bdf8' : kind === 'brace' ? '#86efac' : '#fde047',
+        life: 44,
+      });
+    }
+  }
+
+  function addFloatText(text, color = '#4ade80', x = W * 0.48, y = ROAD_Y - 68) {
+    floatTexts.push({ x, y, vy: -1.1, text, color, life: 46 });
+  }
+
+  // 画布点击：行驶中点击拾取漂浮路边补给箱/油桶！
+  function handleCanvasClick(ev) {
+    if (!driveState.driving || pickups.length === 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const cx = ((ev.clientX - rect.left) / rect.width) * W;
+    const cy = ((ev.clientY - rect.top) / rect.height) * H;
+    for (let i = pickups.length - 1; i >= 0; i--) {
+      const p = pickups[i];
+      const dist = Math.hypot(cx - p.x, cy - p.y);
+      if (dist <= 44) {
+        pickups.splice(i, 1);
+        for (let k = 0; k < 16; k++) {
+          sparks.push({
+            x: p.x,
+            y: p.y,
+            vx: (Math.random() - 0.5) * 6,
+            vy: -2 - Math.random() * 4,
+            life: 16 + Math.random() * 12,
+            color: p.color,
+          });
+        }
+        addFloatText(p.popText, p.color, p.x, p.y - 16);
+        if (callbacks.onRoadPickup) callbacks.onRoadPickup(p);
+        return;
+      }
+    }
+  }
+  canvas.addEventListener('pointerdown', handleCanvasClick);
+
+  function getZoneTheme(km) {
+    if (km >= 820) return { id: 5, skyTop: '#04060d', skyBot: '#151b32', mtn: '#111827', mid: '#1e293b', road: '#192231', accent: '#f59e0b', snowColor: 'rgba(226,232,240,', aurora: true, arkBeacon: true };
+    if (km >= 600) return { id: 4, skyTop: '#1c050d', skyBot: '#4c0519', mtn: '#310a16', mid: '#450a1e', road: '#221319', accent: '#f43f5e', snowColor: 'rgba(254,205,211,', bloodMoon: true };
+    if (km >= 380) return { id: 3, skyTop: '#0b1812', skyBot: '#1e3528', mtn: '#14261c', mid: '#1b3124', road: '#1a231e', accent: '#84cc16', snowColor: 'rgba(217,249,157,', acidFog: true };
+    if (km >= 180) return { id: 2, skyTop: '#071426', skyBot: '#143152', mtn: '#0f233b', mid: '#162f4f', road: '#1a2738', accent: '#38bdf8', snowColor: 'rgba(224,242,254,', bridge: true };
+    return { id: 1, skyTop: '#050b16', skyBot: '#13253e', mtn: '#0e1b2e', mid: '#162438', road: '#1b2432', accent: '#38bdf8', snowColor: 'rgba(224,242,254,', aurora: true, cityRuins: true };
+  }
+
+  function drawSkyAndParallax(theme, speedPx) {
+    // 1. 天空渐变
+    const sky = ctx.createLinearGradient(0, 0, 0, ROAD_Y);
+    sky.addColorStop(0, theme.skyTop);
+    sky.addColorStop(1, theme.skyBot);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, ROAD_Y);
+
+    // 2. 极光 / 血月 / 赤道方舟灯塔
+    if (theme.aurora) {
+      ctx.save();
+      for (let i = 0; i < 2; i++) {
+        const yBase = 42 + i * 24;
+        ctx.beginPath();
+        ctx.moveTo(0, yBase);
+        for (let x = 0; x <= W; x += 32) {
+          const wave = Math.sin(x * 0.014 + t * 0.018 + i * 2.1) * 14;
+          ctx.lineTo(x, yBase + wave);
+        }
+        ctx.lineTo(W, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        const ag = ctx.createLinearGradient(0, yBase - 24, 0, yBase + 24);
+        ag.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        ag.addColorStop(0.5, i === 0 ? 'rgba(52, 211, 153, 0.16)' : 'rgba(56, 189, 248, 0.12)');
+        ag.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = ag;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (theme.bloodMoon) {
+      const bm = ctx.createRadialGradient(W * 0.78, 56, 4, W * 0.78, 56, 54);
+      bm.addColorStop(0, 'rgba(251, 113, 133, 0.92)');
+      bm.addColorStop(0.45, 'rgba(225, 29, 72, 0.45)');
+      bm.addColorStop(1, 'rgba(225, 29, 72, 0)');
+      ctx.fillStyle = bm;
+      ctx.fillRect(W * 0.6, 0, 240, 140);
+    }
+    if (theme.arkBeacon) {
+      ctx.save();
+      const bx = W * 0.86;
+      const beam = ctx.createLinearGradient(bx, ROAD_Y - 10, bx, 0);
+      beam.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+      beam.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, ROAD_Y - 40);
+      ctx.lineTo(bx - 52, 0);
+      ctx.lineTo(bx + 52, 0);
+      ctx.lineTo(bx + 6, ROAD_Y - 40);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. 远景雪山层 (0.08x 视差)
+    const farOff = (scrollPx * 0.08) % 320;
+    ctx.fillStyle = theme.mtn;
+    ctx.beginPath();
+    ctx.moveTo(0, ROAD_Y);
+    for (let x = -320; x <= W + 320; x += 80) {
+      const sx = x - farOff;
+      const peak = 110 + Math.abs(Math.sin(x * 0.017)) * 55;
+      ctx.lineTo(sx, peak);
+      ctx.lineTo(sx + 40, peak + 28);
+    }
+    ctx.lineTo(W, ROAD_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. 中景战区建筑/大桥/炼油塔 (0.28x 视差)
+    const midOff = (scrollPx * 0.28) % 240;
+    ctx.fillStyle = theme.mid;
+    for (let x = -240; x <= W + 240; x += 240) {
+      const bx = x - midOff;
+      if (theme.bridge) {
+        // 跨江冰桥巨型桥塔与斜拉索
+        ctx.fillRect(bx + 90, 56, 16, ROAD_Y - 56);
+        ctx.fillRect(bx + 82, 86, 32, 8);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1.4;
+        for (let c = 1; c <= 4; c++) {
+          ctx.beginPath();
+          ctx.moveTo(bx + 98, 66 + c * 14);
+          ctx.lineTo(bx + 98 - c * 28, ROAD_Y - 12);
+          ctx.moveTo(bx + 98, 66 + c * 14);
+          ctx.lineTo(bx + 98 + c * 28, ROAD_Y - 12);
+          ctx.stroke();
+        }
+      } else if (theme.acidFog) {
+        // 重工废墟烟囱与储油罐
+        ctx.fillRect(bx + 20, 128, 36, ROAD_Y - 128);
+        ctx.fillRect(bx + 70, 92, 12, ROAD_Y - 92);
+        ctx.fillRect(bx + 125, 148, 56, ROAD_Y - 148);
+        ctx.fillRect(bx + 195, 108, 14, ROAD_Y - 108);
+      } else {
+        // 冰封废墟楼群剪影
+        ctx.fillRect(bx + 12, 118, 44, ROAD_Y - 118);
+        ctx.fillRect(bx + 68, 142, 34, ROAD_Y - 142);
+        ctx.fillRect(bx + 114, 98, 48, ROAD_Y - 98);
+        ctx.fillRect(bx + 178, 134, 40, ROAD_Y - 134);
+        // 破损顶角
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.12)';
+        ctx.fillRect(bx + 12, 118, 44, 4);
+        ctx.fillRect(bx + 114, 98, 48, 4);
+        ctx.fillStyle = theme.mid;
+      }
+    }
+
+    // 5. 近景路灯杆与真实公里里程牌 (0.72x 视差)
+    const poleSpacing = 220;
+    const poleOff = (scrollPx * 0.72) % poleSpacing;
+    const baseKmPost = Math.floor((scrollPx * 0.72) / poleSpacing);
+    for (let i = -1; i <= Math.ceil(W / poleSpacing) + 1; i++) {
+      const px = i * poleSpacing - poleOff;
+      // 倾斜冻僵路灯
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(px, ROAD_Y - 10);
+      ctx.lineTo(px + 6, ROAD_Y - 76);
+      ctx.lineTo(px + 22, ROAD_Y - 72);
+      ctx.stroke();
+
+      // 公路绿牌里程碑（真实跟随行驶递增！）
+      const kmVal = Math.max(0, Math.round((driveState.displayKm || 0) + (i - 1) * 2));
+      const signX = px + 95;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(signX + 16, ROAD_Y - 26, 3, 18);
+      ctx.fillStyle = '#0f3d2e';
+      ctx.strokeStyle = 'rgba(134, 239, 172, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(signX, ROAD_Y - 40, 36, 15);
+      ctx.strokeRect(signX, ROAD_Y - 40, 36, 15);
+      ctx.fillStyle = '#dcfce7';
+      ctx.font = 'bold 8.5px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${kmVal}K`, signX + 18, ROAD_Y - 30);
+    }
+    ctx.textAlign = 'left';
+
+    // 6. 积雪路肩与高速公路路面 (1.0x 全速视差)
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.28)';
+    ctx.fillRect(0, ROAD_Y - 12, W, 12);
+
+    // 护栏立柱
+    const railOff = scrollPx % 36;
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.fillRect(0, ROAD_Y - 16, W, 3);
+    for (let x = -36; x <= W + 36; x += 36) {
+      ctx.fillRect(x - railOff, ROAD_Y - 16, 3, 10);
+    }
+
+    // 沥青冻土路面
+    const roadGrad = ctx.createLinearGradient(0, ROAD_Y, 0, H);
+    roadGrad.addColorStop(0, theme.road);
+    roadGrad.addColorStop(1, '#090d14');
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, ROAD_Y, W, H - ROAD_Y);
+
+    // 公路中线虚线（强速度感核心！）
+    const dashPeriod = 72;
+    const dashOff = scrollPx % dashPeriod;
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
+    for (let x = -dashPeriod; x <= W + dashPeriod; x += dashPeriod) {
+      ctx.fillRect(x - dashOff, ROAD_Y + 26, 36, 4);
+    }
+
+    // 路面冰雪划痕与高速流线
+    if (speedPx > 3.5) {
+      ctx.strokeStyle = `rgba(186, 230, 253, ${Math.min(0.32, (speedPx - 3) * 0.04).toFixed(2)})`;
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 6; i++) {
+        const ly = ROAD_Y + 10 + ((i * 23 + t * 3) % 44);
+        const lx = W - ((scrollPx * 1.45 + i * 130) % (W + 120));
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + 24 + speedPx * 4, ly);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawWheel(x, y, r, isTread = false) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#0b0f17';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 旋转轮毂辐条（肉眼可见飞转！）
+    ctx.rotate(wheelAngle);
+    ctx.strokeStyle = isTread ? '#f59e0b' : '#cbd5e1';
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (r * 0.25), Math.sin(a) * (r * 0.25));
+      ctx.lineTo(Math.cos(a) * (r * 0.78), Math.sin(a) * (r * 0.78));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTrailers(run, leadRearX, bounceBase) {
+    const trList = run.trailers || [];
+    if (trList.length === 0) return;
+    let cursorX = leadRearX;
+    for (let i = 0; i < trList.length; i++) {
+      const trId = trList[i];
+      const tr = TRAILER_CATALOG.find((x) => x.id === trId);
+      const tw = 64;
+      const th = 32;
+      const gap = 10;
+      const tx = cursorX - gap - tw;
+      const bounce = Math.sin(t * 0.34 - (i + 1) * 0.9) * (driveState.speedKmh > 5 ? 1.8 : 0.3);
+      const ty = ROAD_Y - 12 - th + bounce;
+
+      // 拖挂牵引钢杆
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tx + tw, ty + th - 6);
+      ctx.lineTo(cursorX + 4, ROAD_Y - 18 + bounceBase);
+      ctx.stroke();
+
+      // 车厢主体
+      const bodyGrad = ctx.createLinearGradient(tx, ty, tx, ty + th);
+      bodyGrad.addColorStop(0, '#334155');
+      bodyGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = tr?.color || '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tw, th, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // 车厢专属特征发光窗/炮管/反应堆
+      if (trId === 'tr_greenhouse') {
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.78)';
+        ctx.fillRect(tx + 8, ty + 6, tw - 16, 12);
+      } else if (trId === 'tr_foundry') {
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+        ctx.fillRect(tx + 12, ty + 10, 22, 12);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(tx + 44, ty - 10, 8, 12);
+      } else if (trId === 'tr_reactor') {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.88)';
+        ctx.beginPath();
+        ctx.arc(tx + tw / 2, ty + th / 2, 8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (trId === 'tr_railgun' || trId === 'tr_mg_car') {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(tx + 20, ty - 9, 18, 9);
+        ctx.fillStyle = trId === 'tr_railgun' ? '#38bdf8' : '#e2e8f0';
+        ctx.fillRect(tx + 36, ty - 7, 28, 4);
+      } else if (trId === 'tr_medical') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(tx + 24, ty + 8, 16, 14);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(tx + 30, ty + 10, 4, 10);
+        ctx.fillRect(tx + 27, ty + 13, 10, 4);
+      } else {
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+        ctx.fillRect(tx + 10, ty + 8, 14, 10);
+        ctx.fillRect(tx + 32, ty + 8, 14, 10);
+      }
+
+      drawWheel(tx + 16, ROAD_Y - 4, 9);
+      drawWheel(tx + tw - 16, ROAD_Y - 4, 9);
+      cursorX = tx;
+    }
+  }
+
+  function drawHeroVehicle(run) {
+    const car = getStarterCar(run.carId);
+    const ups = run.installedUpgrades || [];
+    const speedFactor = Math.min(1, driveState.speedKmh / 90);
+    const bounce = Math.sin(t * (0.28 + speedFactor * 0.25)) * (driveState.speedKmh > 4 ? 2.1 : 0.45);
+    const lungeOffset = ramLunge * 72;
+    const baseX = (run.trailers?.length > 0 ? 292 : 246) + lungeOffset;
+    const baseY = ROAD_Y - 8 + bounce;
+
+    // 先画拖挂车厢（挂在主车后方）
+    const cat = car.category || 'civil';
+    const isTwoWheel = car.id === 'bicycle' || car.id === 'ebike';
+    const isTrike = car.id === 'tricycle';
+    const isBig = ['bus', 'rv', 'truck', 'crawler', 'mining_rig'].includes(car.id);
+    const isSport = car.id === 'supercar' || car.id === 'zeekr';
+    const bodyW = isTwoWheel ? 60 : isTrike ? 78 : isBig ? 132 : isSport ? 114 : 106;
+    const bodyH = isTwoWheel ? 28 : isTrike ? 34 : isBig ? 52 : isSport ? 30 : 40;
+
+    drawTrailers(run, baseX - bodyW * 0.5, bounce);
+
+    // 底部阴影
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(baseX, ROAD_Y + 4, bodyW * 0.56, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 远光灯锥形光束（潜行弱光 / 巡航暖白 / 全灯强光紫外光束！）
+    const stance = run.stance || 'cruise';
+    const hasSearch = ups.includes('searchlight');
+    const beamLen = stance === 'stealth' ? 85 : (stance === 'dominant' || hasSearch) ? 275 : 195;
+    const beamAlpha = stance === 'stealth' ? 0.14 : (stance === 'dominant' || hasSearch) ? 0.42 : 0.28;
+    const lampX = baseX + bodyW * 0.48;
+    const lampY = baseY - bodyH * 0.36;
+    const beamGrad = ctx.createLinearGradient(lampX, lampY, lampX + beamLen, lampY + 12);
+    beamGrad.addColorStop(0, hasSearch ? `rgba(125, 211, 252, ${beamAlpha})` : `rgba(254, 240, 138, ${beamAlpha})`);
+    beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(lampX, lampY - 4);
+    ctx.lineTo(lampX + beamLen, lampY - 38);
+    ctx.lineTo(lampX + beamLen, ROAD_Y + 16);
+    ctx.lineTo(lampX, lampY + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // 涡轮氮气尾焰（加速或装了氮气时喷射蓝橙尾焰！）
+    if (driveState.boosting || (driveState.speedKmh > 65 && (ups.includes('nitro') || run.evolved))) {
+      const flLen = driveState.boosting ? 38 + Math.random() * 18 : 18 + Math.random() * 10;
+      const exX = baseX - bodyW * 0.52;
+      const exY = baseY - 12;
+      const fg = ctx.createLinearGradient(exX, exY, exX - flLen, exY);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.35, driveState.boosting ? '#38bdf8' : '#fb923c');
+      fg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(exX, exY - 5);
+      ctx.lineTo(exX - flLen, exY);
+      ctx.lineTo(exX, exY + 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 车身主体（根据车型分精绘轮廓 + T2/T3 进化装甲光效）
+    const leftX = baseX - bodyW * 0.5;
+    const topY = baseY - bodyH - 6;
+    const primaryCol = run.t3Unlocked
+      ? '#f59e0b'
+      : run.evolved
+        ? '#38bdf8'
+        : isSport
+          ? '#eab308'
+          : car.id === 'ebike'
+            ? '#38bdf8'
+            : car.id === 'tricycle'
+              ? '#ef4444'
+              : '#cbd5e1';
+
+    ctx.save();
+    if (isTwoWheel) {
+      // 山地自行车 / 雅迪电动车轮廓
+      ctx.strokeStyle = primaryCol;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(leftX + 12, baseY - 4);
+      ctx.lineTo(leftX + 28, topY + 8);
+      ctx.lineTo(leftX + 46, topY + 6);
+      ctx.lineTo(leftX + 48, baseY - 4);
+      ctx.stroke();
+      // 车手剪影与挡风罩
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(leftX + 18, topY - 14, 18, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(leftX + 29, topY - 18, 6, 0, Math.PI * 2);
+      ctx.fill();
+      drawWheel(leftX + 12, baseY - 2, 11);
+      drawWheel(leftX + 48, baseY - 2, 11);
+    } else if (isTrike) {
+      // 金彭货运三轮车
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(leftX, topY + 6, 44, 24);
+      ctx.fillStyle = primaryCol;
+      ctx.beginPath();
+      ctx.roundRect(leftX + 42, topY, 34, 30, 5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+      ctx.fillRect(leftX + 54, topY + 5, 18, 12);
+      drawWheel(leftX + 16, baseY - 2, 10);
+      drawWheel(leftX + 64, baseY - 2, 10);
+    } else {
+      // 四轮/重卡/超跑/房车/履带战车金属车身
+      const bodyGrad = ctx.createLinearGradient(leftX, topY, leftX, baseY);
+      bodyGrad.addColorStop(0, run.evolved ? '#334155' : '#475569');
+      bodyGrad.addColorStop(0.55, '#1e293b');
+      bodyGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = primaryCol;
+      ctx.lineWidth = run.t3Unlocked ? 2.4 : 1.7;
+
+      ctx.beginPath();
+      if (isSport) {
+        // 楔形宽体超跑
+        ctx.moveTo(leftX, baseY - 8);
+        ctx.lineTo(leftX + 8, topY + 8);
+        ctx.lineTo(leftX + 44, topY);
+        ctx.lineTo(leftX + 78, topY + 3);
+        ctx.lineTo(leftX + bodyW, topY + 14);
+        ctx.lineTo(leftX + bodyW, baseY - 6);
+        ctx.closePath();
+      } else if (isBig) {
+        // 重卡/大巴/极地履带/矿山巨兽
+        ctx.roundRect(leftX, topY, bodyW - 14, bodyH, 5);
+        ctx.rect(leftX + bodyW - 28, topY + 12, 28, bodyH - 12);
+      } else {
+        // 五菱/SUV/皮卡/赛博皮卡
+        ctx.moveTo(leftX, baseY - 8);
+        ctx.lineTo(leftX + 4, topY + 4);
+        ctx.lineTo(leftX + bodyW * 0.62, topY);
+        ctx.lineTo(leftX + bodyW * 0.82, topY + 14);
+        ctx.lineTo(leftX + bodyW, topY + 18);
+        ctx.lineTo(leftX + bodyW, baseY - 6);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // 驾驶舱暖光车窗（装柴暖后窗内透出温暖橙光！）
+      const warmWindow = ups.includes('heater') || run.fingerId === 'furnace_god' || run.fingerId === 'frost_sovereign';
+      ctx.fillStyle = warmWindow ? 'rgba(251, 191, 36, 0.72)' : 'rgba(125, 211, 252, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(leftX + bodyW * 0.48, topY + 7, bodyW * 0.28, bodyH * 0.36, 3);
+      ctx.fill();
+
+      // 前车灯与尾灯（刹车时尾灯爆红！）
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(leftX + bodyW - 4, lampY - 3, 5, 6);
+      ctx.fillStyle = brakeFlare > 0 ? '#ff2a4b' : 'rgba(239, 68, 68, 0.72)';
+      ctx.fillRect(leftX - 1, topY + bodyH * 0.5, 4, 7);
+      if (brakeFlare > 0) {
+        const bg = ctx.createRadialGradient(leftX, topY + bodyH * 0.54, 2, leftX, topY + bodyH * 0.54, 26);
+        bg.addColorStop(0, 'rgba(244, 63, 94, 0.85)');
+        bg.addColorStop(1, 'rgba(244, 63, 94, 0)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(leftX - 28, topY, 56, 56);
+      }
+
+      // 车轮或履带
+      const wr = isBig ? 14 : isSport ? 11 : 12;
+      const isTread = car.id === 'crawler' || car.id === 'mining_rig' || run.evolved;
+      drawWheel(leftX + bodyW * 0.22, ROAD_Y - 2, wr, isTread);
+      if (isBig) drawWheel(leftX + bodyW * 0.48, ROAD_Y - 2, wr, isTread);
+      drawWheel(leftX + bodyW * 0.80, ROAD_Y - 2, wr, isTread);
+    }
+
+    // === 实时可视化所有已安装改装件！ ===
+    // 1. 车顶光伏电板
+    if (ups.includes('solar')) {
+      ctx.fillStyle = '#1d4ed8';
+      ctx.strokeStyle = '#93c5fd';
+      ctx.lineWidth = 1;
+      ctx.fillRect(leftX + 12, topY - 5, bodyW * 0.36, 5);
+      ctx.strokeRect(leftX + 12, topY - 5, bodyW * 0.36, 5);
+    }
+    // 2. 破冰撞角 / 防撞钢梁
+    if (ups.includes('plow') || ups.includes('bumper')) {
+      ctx.fillStyle = ups.includes('plow') ? '#f59e0b' : '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(leftX + bodyW, baseY - 4);
+      ctx.lineTo(leftX + bodyW + (ups.includes('plow') ? 20 : 9), baseY - 2);
+      ctx.lineTo(leftX + bodyW + (ups.includes('plow') ? 10 : 6), baseY - 22);
+      ctx.lineTo(leftX + bodyW, baseY - 20);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // 3. 车顶重机枪塔 / 电磁脉冲炮
+    if (ups.includes('turret') || ups.includes('rail_cannon')) {
+      const gunX = leftX + bodyW * 0.34;
+      const gunY = topY - 12;
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(gunX, gunY, 20, 12);
+      ctx.fillStyle = ups.includes('rail_cannon') ? '#38bdf8' : '#e2e8f0';
+      ctx.fillRect(gunX + 18, gunY + 3, 28, 4);
+    }
+    // 4. 复合装甲/爆反装甲块
+    if (ups.includes('armor_plate') || ups.includes('reactive_armor')) {
+      ctx.fillStyle = ups.includes('reactive_armor') ? 'rgba(244, 63, 94, 0.72)' : 'rgba(148, 163, 184, 0.65)';
+      for (let b = 0; b < 3; b++) {
+        ctx.fillRect(leftX + 14 + b * 18, topY + bodyH - 14, 14, 8);
+      }
+    }
+    // 5. 护盾规避能量罩
+    if (shieldTimer > 0) {
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(shieldTimer / 40).toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(baseX, baseY - bodyH * 0.45, bodyW * 0.66, bodyH * 0.85, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 车轮扬雪粒子
+    if (driveState.speedKmh > 12 && Math.random() < 0.65) {
+      snowSprays.push({
+        x: leftX + bodyW * 0.16,
+        y: ROAD_Y + 2,
+        vx: -2.2 - driveState.speedKmh * 0.04,
+        vy: -0.9 - Math.random() * 1.8,
+        r: 1.8 + Math.random() * 2.8,
+        life: 14 + Math.random() * 10,
+      });
+    }
+    // 柴油排气管烟雾
+    if (driveState.speedKmh > 6 && !isTwoWheel && Math.random() < 0.35) {
+      exhaustPuffs.push({
+        x: leftX - 2,
+        y: baseY - 12,
+        vx: -1.8 - driveState.speedKmh * 0.03,
+        vy: -0.5 - Math.random() * 0.6,
+        r: 3 + Math.random() * 3,
+        life: 24,
+      });
+    }
+  }
+
+  function drawApproachingLandmark() {
+    if (!driveState.driving || driveState.legTotalKm <= 0) return;
+    const rem = driveState.legRemainKm;
+    if (rem > 7) return;
+    // 最后 7km 目标地标/据点从画面右侧稳步逼近到车头前方！
+    const progress = Math.max(0, Math.min(1, (7 - rem) / 7));
+    const lx = W + 40 - progress * 210;
+    const isDanger = driveState.targetKind === 'boss' || driveState.targetKind === 'hazard';
+    const col = isDanger ? '#f43f5e' : driveState.targetKind === 'oasis' ? '#22c55e' : '#f59e0b';
+
+    ctx.save();
+    // 地标剪影（碉堡/哨塔/商队帐篷/巨兽轮廓）
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(lx - 26, ROAD_Y - 62, 54, 62, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // 闪烁信标塔光
+    const pulse = 0.5 + 0.5 * Math.sin(t * 0.25);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(lx + 1, ROAD_Y - 72, 4 + pulse * 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 目标雷达距离标牌
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.88)';
+    ctx.fillRect(lx - 48, ROAD_Y - 102, 96, 22);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(lx - 48, ROAD_Y - 102, 96, 22);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`到达 ${rem.toFixed(1)}km`, lx, ROAD_Y - 87);
+    ctx.restore();
+  }
+
+  function drawCombatEnemy(combat) {
+    const ex = W * 0.78 + Math.sin(t * 0.08) * 6;
+    const ey = ROAD_Y - 10 + Math.sin(t * 0.22) * 2;
+    const facColors = { human: '#f59e0b', mutant: '#22c55e', mech: '#38bdf8', eldritch: '#c084fc' };
+    const col = facColors[combat.faction] || '#f43f5e';
+    const isBoss = !!combat.isBoss;
+    const scale = isBoss ? 1.24 : 1.0;
+
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.scale(scale, scale);
+
+    // 敌方气场光环
+    const aura = ctx.createRadialGradient(0, -34, 8, 0, -34, 68);
+    aura.addColorStop(0, `${col}44`);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(-75, -100, 150, 110);
+
+    // 敌方剪影（机甲/巨兽/掠夺者装甲车/血雾怪谈）
+    ctx.fillStyle = '#141c2c';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2;
+    if (combat.faction === 'mech') {
+      ctx.beginPath();
+      ctx.roundRect(-34, -56, 68, 36, 6);
+      ctx.fill();
+      ctx.stroke();
+      // 机械蜘蛛腿与炮口
+      ctx.beginPath();
+      ctx.moveTo(-26, -20); ctx.lineTo(-44, 6);
+      ctx.moveTo(26, -20); ctx.lineTo(44, 6);
+      ctx.moveTo(-10, -20); ctx.lineTo(-16, 6);
+      ctx.moveTo(10, -20); ctx.lineTo(16, 6);
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-46, -44, 16, 6);
+    } else if (combat.faction === 'mutant') {
+      ctx.beginPath();
+      ctx.ellipse(0, -34, 42, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(-26, -42, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (combat.faction === 'eldritch') {
+      ctx.beginPath();
+      ctx.moveTo(0, -76);
+      ctx.quadraticCurveTo(38, -42, 22, 0);
+      ctx.lineTo(-22, 0);
+      ctx.quadraticCurveTo(-38, -42, 0, -76);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(-8, -46, 3.5, 0, Math.PI * 2);
+      ctx.arc(8, -46, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // 掠夺者武装卡车
+      ctx.beginPath();
+      ctx.roundRect(-44, -46, 88, 36, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-54, -36, 18, 5);
+      drawWheel(-24, 2, 11);
+      drawWheel(24, 2, 11);
+    }
+
+    // 能量护盾条纹
+    if (combat.enemyShield > 0) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, -32, 52, Math.PI * 0.65, Math.PI * 1.35);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function updateAndDrawPickups(dt, speedPx) {
+    if (driveState.driving && driveState.pickupsCollected < 2 && driveState.legRemainKm > 5) {
+      driveState.pickupCooldown -= dt;
+      if (driveState.pickupCooldown <= 0 && pickups.length < 1) {
+        driveState.pickupCooldown = 2.1 + Math.random() * 1.1;
+        const pool = [
+          { kind: 'fuel', label: '柴油桶', popText: '+3L 柴油', color: '#f59e0b', qty: 3 },
+          { kind: 'scrap', label: '废铁箱', popText: '+5 废铁', color: '#fb923c', qty: 5 },
+          { kind: 'food', label: '军粮箱', popText: '+1天口粮', color: '#4ade80', qty: 1 },
+        ];
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        pickups.push({
+          ...chosen,
+          x: W + 24,
+          y: ROAD_Y - 18,
+        });
+      }
+    }
+
+    for (let i = pickups.length - 1; i >= 0; i--) {
+      const p = pickups[i];
+      p.x -= Math.max(2.4, speedPx * 0.72);
+      if (p.x < -40) {
+        pickups.splice(i, 1);
+        continue;
+      }
+      const pulse = 1 + Math.sin(t * 0.24) * 0.14;
+      ctx.save();
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 20 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - 16, p.y - 12, 32, 24, 5);
+      ctx.fill();
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = p.color;
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('点拾', p.x, p.y + 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText(p.label, p.x, p.y - 24);
+      ctx.restore();
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.008, (now - lastTs) / 1000));
+    lastTs = now;
     t += 1;
     if (blackoutTimer > 0) blackoutTimer -= 1;
-    if (muzzleTimer > 0) muzzleTimer -= 1;
+    if (shakeTimer > 0) shakeTimer -= 1;
+    if (shieldTimer > 0) shieldTimer -= 1;
+    if (ultFlashTimer > 0) ultFlashTimer -= 1;
+    if (brakeFlare > 0) brakeFlare -= 1;
+    if (ramLunge > 0) ramLunge = Math.max(0, ramLunge - 0.08);
 
     ctx.clearRect(0, 0, W, H);
     if (!currentRun) {
@@ -9992,89 +11106,159 @@ function createVehicleRenderer(canvas) {
 
     const isPrep = currentRun.phase === 'prep';
     const stats = computeVehicleStats(currentRun, currentMeta);
-    const isBloodMist = !isPrep && (currentRun.km >= 600 || currentRun.day >= 42);
 
-    // 1. 公路极寒模式：大气光晕、暴风雪斜掠粒子、冰霜边缘
-    if (!isPrep) {
-      // 左侧向右侧投射的微弱远光灯散射
-      const beam = ctx.createRadialGradient(W * 0.78, H * 0.62, 6, W * 0.88, H * 0.62, 130);
-      beam.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
-      beam.addColorStop(1, 'rgba(254, 240, 138, 0)');
-      ctx.fillStyle = beam;
-      ctx.fillRect(0, 0, W, H);
+    // 决定是否渲染全屏 60fps 动态公路场景
+    const renderLiveRoad = !isPrep && visualMode === 'live';
 
-      if (isBloodMist) {
-        ctx.fillStyle = 'rgba(136, 19, 55, 0.22)';
-        ctx.fillRect(0, 0, W, H);
+    if (renderLiveRoad) {
+      // 平滑逼近目标速度
+      const desired = driveState.driving
+        ? driveState.targetSpeedKmh * (driveState.boosting ? 1.58 : 1.0)
+        : (currentRun.activeCombat ? 32 : 0);
+      driveState.speedKmh += (desired - driveState.speedKmh) * Math.min(1, dt * 4.5);
+      if (!driveState.driving && !currentRun.activeCombat && driveState.speedKmh < 0.8) {
+        driveState.speedKmh = 0;
       }
 
-      // 动态风雪粒子
-      for (const s of snow) {
-        s.x += s.vx;
-        s.y += s.vy;
-        if (s.x < -4) s.x = W + 4;
-        if (s.y > H + 4) { s.y = -4; s.x = Math.random() * W; }
-        ctx.strokeStyle = isBloodMist
-          ? `rgba(254, 205, 211, ${s.alpha.toFixed(2)})`
-          : `rgba(224, 242, 254, ${s.alpha.toFixed(2)})`;
-        ctx.lineWidth = s.r;
+      const speedPx = driveState.speedKmh * 0.145;
+      scrollPx += speedPx;
+      wheelAngle += speedPx * 0.09;
+
+      const theme = getZoneTheme(driveState.displayKm || currentRun.km || 0);
+
+      ctx.save();
+      if (shakeTimer > 0) {
+        ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);
+      }
+
+      drawSkyAndParallax(theme, speedPx);
+      drawApproachingLandmark();
+      updateAndDrawPickups(dt, speedPx);
+      drawHeroVehicle(currentRun);
+      if (currentRun.activeCombat) {
+        drawCombatEnemy(currentRun.activeCombat);
+      }
+
+      // 炮弹/激光弹道
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const pr = projectiles[i];
+        pr.x += pr.vx;
+        pr.y += pr.vy;
+        if (pr.gravity) pr.vy += pr.gravity;
+        pr.life -= 1;
+        if (pr.life <= 0) { projectiles.splice(i, 1); continue; }
+        ctx.strokeStyle = pr.color;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.moveTo(s.x, s.y);
-        ctx.lineTo(s.x - s.vx * 1.6, s.y - s.vy * 1.6);
+        ctx.moveTo(pr.x, pr.y);
+        ctx.lineTo(pr.x - pr.len, pr.y - pr.vy * 1.4);
         ctx.stroke();
       }
 
-      // 四角极寒冰霜暗角
-      const frostAlpha = Math.max(0.18, Math.min(0.5, Math.abs(stats.outsideTemp + 20) / 95));
-      const vignette = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.62);
-      vignette.addColorStop(0, 'rgba(0,0,0,0)');
-      vignette.addColorStop(1, `rgba(125, 211, 252, ${frostAlpha.toFixed(2)})`);
-      ctx.fillStyle = vignette;
+      // 排气管烟雾与扬雪
+      for (let i = exhaustPuffs.length - 1; i >= 0; i--) {
+        const p = exhaustPuffs[i];
+        p.x += p.vx; p.y += p.vy; p.r += 0.18; p.life -= 1;
+        if (p.life <= 0) { exhaustPuffs.splice(i, 1); continue; }
+        ctx.fillStyle = `rgba(148, 163, 184, ${(p.life / 48).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let i = snowSprays.length - 1; i >= 0; i--) {
+        const p = snowSprays[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 1;
+        if (p.life <= 0) { snowSprays.splice(i, 1); continue; }
+        ctx.fillStyle = `rgba(224, 242, 254, ${(p.life / 24).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 暴风雪斜掠粒子（随车速拉长成高速雪线！）
+      const windVx = -1.6 - speedPx * 0.95;
+      for (const s of snow) {
+        s.x += s.vx + windVx;
+        s.y += s.vy;
+        if (s.x < -12) s.x = W + 12;
+        if (s.y > H + 8) { s.y = -8; s.x = Math.random() * W; }
+        ctx.strokeStyle = `${theme.snowColor}${s.alpha.toFixed(2)})`;
+        ctx.lineWidth = s.r;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x - (s.vx + windVx) * 1.35, s.y - s.vy * 1.35);
+        ctx.stroke();
+      }
+
+      // 极寒冰霜暗角
+      const frostAlpha = Math.max(0.14, Math.min(0.45, Math.abs(stats.outsideTemp + 20) / 100));
+      const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.44, W / 2, H / 2, W * 0.62);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, `rgba(125, 211, 252, ${frostAlpha.toFixed(2)})`);
+      ctx.fillStyle = vig;
       ctx.fillRect(0, 0, W, H);
+
+      // 绝技全屏闪电高光
+      if (ultFlashTimer > 0 && ultFlashTimer % 6 < 3) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      ctx.restore();
     } else {
-      // 前 7 天汽修厂微弱暖光浮尘
-      const glow = ctx.createRadialGradient(W * 0.5, 0, 10, W * 0.5, H * 0.35, W * 0.55);
-      glow.addColorStop(0, 'rgba(251, 191, 36, 0.16)');
-      glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
+      // 立绘写真模式 / 前7天车库模式：透明叠加飘雪/暖尘与火花
+      if (!isPrep) {
+        for (const s of snow) {
+          s.x += s.vx; s.y += s.vy;
+          if (s.x < -4) s.x = W + 4;
+          if (s.y > H + 4) { s.y = -4; s.x = Math.random() * W; }
+          ctx.strokeStyle = `rgba(224, 242, 254, ${s.alpha.toFixed(2)})`;
+          ctx.lineWidth = s.r;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x - s.vx * 1.5, s.y - s.vy * 1.5);
+          ctx.stroke();
+        }
+      } else {
+        const glow = ctx.createRadialGradient(W * 0.5, 0, 10, W * 0.5, H * 0.4, W * 0.55);
+        glow.addColorStop(0, 'rgba(251, 191, 36, 0.18)');
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+      }
     }
 
-    // 2. 战斗枪口火光闪烁
-    if (muzzleTimer > 0 && muzzleTimer % 5 < 3) {
-      const flash = ctx.createRadialGradient(W * 0.65, H * 0.42, 4, W * 0.65, H * 0.42, 110);
-      flash.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-      flash.addColorStop(0.5, 'rgba(249, 115, 22, 0.32)');
-      flash.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      ctx.fillStyle = flash;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // 3. 焊枪火花粒子
+    // 焊枪与撞击火花（全模式可见）
     for (let i = sparks.length - 1; i >= 0; i--) {
       const sp = sparks[i];
-      sp.x += sp.vx;
-      sp.y += sp.vy;
-      sp.vy += 0.25;
-      sp.life -= 1;
-      if (sp.life <= 0) {
-        sparks.splice(i, 1);
-        continue;
-      }
-      ctx.fillStyle = sp.life > 14 ? '#fef08a' : '#f97316';
-      ctx.fillRect(sp.x, sp.y, 3, 3);
+      sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.25; sp.life -= 1;
+      if (sp.life <= 0) { sparks.splice(i, 1); continue; }
+      ctx.fillStyle = sp.color || '#fef08a';
+      ctx.fillRect(sp.x, sp.y, 3.5, 3.5);
     }
 
-    // 4. 第 8 天断电闪烁演出
+    // 飘字提示（拾取油桶 / 暴击伤害）
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const ft = floatTexts[i];
+      ft.y += ft.vy; ft.life -= 1;
+      if (ft.life <= 0) { floatTexts.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ft.life / 14);
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    // 第 8 天断电闪烁演出
     if (blackoutTimer > 0) {
-      const blink = blackoutTimer > 60
+      const blink = blackoutTimer > 58
         ? (blackoutTimer % 8 < 4 ? 0.94 : 0.18)
-        : (blackoutTimer > 28 ? 0.96 : (blackoutTimer / 28) * 0.85);
+        : (blackoutTimer > 26 ? 0.96 : (blackoutTimer / 26) * 0.85);
       ctx.fillStyle = `rgba(3, 7, 14, ${blink.toFixed(2)})`;
       ctx.fillRect(0, 0, W, H);
-      if (blackoutTimer > 22 && blackoutTimer < 75) {
+      if (blackoutTimer > 20 && blackoutTimer < 74) {
         ctx.fillStyle = '#ef4444';
-        ctx.font = 'bold 16px monospace';
+        ctx.font = 'bold 20px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('GRID OFFLINE // -42°C BLIZZARD', W / 2, H / 2);
         ctx.textAlign = 'left';
@@ -10088,10 +11272,14 @@ function createVehicleRenderer(canvas) {
 
   return {
     setState,
+    setDriveState,
+    clearRoadPickups,
     triggerWeldSparks,
     triggerBlackout,
-    panCamera: () => {},
-    resetCamera: () => {},
+    triggerBrake,
+    triggerCombatFx,
+    addFloatText,
+    getSpeedKmh: () => Math.round(driveState.speedKmh),
   };
 }
 
@@ -10127,7 +11315,8 @@ let activeHwShopId = 'shop_arms';
 let socialSubTab = 'factions'; // 'factions' | 'crew' | 'rank' | 'grudge'
 let bbSubTab = 'vault';        // 'vault' | 'tech' | 'codex' | 'bestiary' | 'intel'
 let activeGachaPool = 'supply';
-let viewportMode = 'car';      // 'car' | 'zone'
+let viewportMode = 'live';     // 'live' (60fps实时公路) | 'art' (座驾立绘写真)
+let activeJourney = null;      // { nodeIdx, node, startKm, totalKm, traveledKm, boosting, pickupsGot, rafId, lastTs, brakeTimer }
 let carFilterCat = 'all';      // 'all' | 'starter' | 'entry' | 'offroad' | 'luxury' | 'heavy'
 let dealerFilterCat = 'all';
 let lastGachaDrops = [];
@@ -10149,6 +11338,7 @@ const elModal = document.getElementById('modalLayer');
 const elToast = document.getElementById('toast');
 const elViewportArtImg = document.getElementById('viewportArtImg');
 const elViewportTopLeft = document.getElementById('viewportTopLeft');
+const elViewportTelemetry = document.getElementById('viewportTelemetry');
 const elViewportBadges = document.getElementById('viewportBadges');
 const btnToggleView = document.getElementById('btnToggleView');
 const btnDiamondTop = document.getElementById('btnDiamondTop');
@@ -10156,7 +11346,7 @@ const btnHome = document.getElementById('btnHome');
 const btnGuide = document.getElementById('btnGuide');
 const btnSettings = document.getElementById('btnSettings');
 
-elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v8.0</span>`;
+elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v9.0</span>`;
 btnHome.innerHTML = `${icon('home', 15)} <span>封面</span>`;
 btnGuide.innerHTML = `${icon('guide', 16)}`;
 btnSettings.innerHTML = `${icon('settings', 16)}`;
@@ -10169,7 +11359,195 @@ function applySettings() {
 }
 applySettings();
 
-const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'));
+const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'), {
+  onRoadPickup: (item) => {
+    if (!run || !activeJourney || activeJourney.pickupsGot >= 2) return;
+    activeJourney.pickupsGot += 1;
+    const stats = computeVehicleStats(run, meta);
+    if (item.kind === 'fuel') run.fuel = Math.min(stats.maxFuel + 140, run.fuel + item.qty);
+    else if (item.kind === 'scrap') run.scrap += item.qty;
+    else if (item.kind === 'food') run.food += item.qty;
+    renderer.setDriveState({ pickupsCollected: activeJourney.pickupsGot });
+    SFX.crateOpen('blue');
+    haptic('light');
+    showToast(`行驶中顺手捞起【${item.label}】：${item.popText}！`);
+    renderHud();
+  },
+});
+
+function cancelDrivingJourney() {
+  if (!activeJourney) return;
+  if (activeJourney.rafId) cancelAnimationFrame(activeJourney.rafId);
+  if (activeJourney.brakeTimer) clearTimeout(activeJourney.brakeTimer);
+  activeJourney = null;
+  renderer.clearRoadPickups();
+  renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
+}
+
+function updateLiveTelemetryDom() {
+  if (!elViewportTelemetry || !run) return;
+  const isPrep = run.phase === 'prep';
+  if (isPrep) {
+    elViewportTelemetry.classList.add('hidden');
+    return;
+  }
+  elViewportTelemetry.classList.remove('hidden');
+  const stats = computeVehicleStats(run, meta);
+  const spd = activeJourney ? Math.max(0, renderer.getSpeedKmh()) : (run.activeCombat ? 32 : 0);
+  const odo = activeJourney ? (activeJourney.startKm + activeJourney.traveledKm) : (run.km || 0);
+  const remain = activeJourney ? Math.max(0, activeJourney.totalKm - activeJourney.traveledKm) : 0;
+  const etaText = activeJourney
+    ? (remain <= 0.1 ? `已抵达 · ${activeJourney.node.title}` : `前方 ${remain.toFixed(1)}km ▸ ${activeJourney.node.title}`)
+    : (run.activeCombat ? `交战中 · ${run.activeCombat.enemyName}` : `驻车待命 · 巡航 ${stats.cruiseSpeedKmh}km/h`);
+
+  elViewportTelemetry.innerHTML = `
+    <span class="speed-readout ${activeJourney?.boosting ? 'boosting' : ''}">${spd} <small>km/h</small></span>
+    <span class="odo-readout">里程 ${odo.toFixed(1)}km</span>
+    <span class="target-eta">${etaText}</span>
+  `;
+
+  if (activeJourney) {
+    const fill = document.getElementById('tripProgFill');
+    const remEl = document.getElementById('tripRemainTxt');
+    const spdEl = document.getElementById('tripSpeedTxt');
+    const pct = Math.min(100, (activeJourney.traveledKm / Math.max(1, activeJourney.totalKm)) * 100);
+    if (fill) fill.style.width = `${pct.toFixed(1)}%`;
+    if (remEl) remEl.textContent = remain <= 0.1 ? '刹车入站中...' : `距目标 ${remain.toFixed(1)} km`;
+    if (spdEl) spdEl.textContent = `实时车速 ${spd} km/h · 已推进 ${activeJourney.traveledKm.toFixed(1)}/${activeJourney.totalKm}km`;
+  }
+}
+
+function completeDrivingJourney(instant = false) {
+  if (!activeJourney || !run) return;
+  const { nodeIdx, node, startKm } = activeJourney;
+  if (activeJourney.rafId) cancelAnimationFrame(activeJourney.rafId);
+  activeJourney.rafId = 0;
+
+  const finalize = () => {
+    const pickedNode = node;
+    activeJourney = null;
+    renderer.clearRoadPickups();
+    renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
+    const prevKm = run.km;
+    const prevFuel = run.fuel;
+    const prevArmor = run.armor;
+    const prevScrap = run.scrap;
+    const prevFood = run.food;
+    const prevMorale = run.morale;
+
+    chooseRouteNode(run, meta, nodeIdx);
+    hwSubTab = 'hub';
+
+    // 如果抵达后没有弹出事件/战斗且没有结局，则展示清晰的「抵达站点结算卡」
+    if (!run.pendingEvent && !run.activeCombat && run.phase !== 'ended') {
+      const deltas = [];
+      if (run.km > prevKm) deltas.push({ label: '推进里程', amountText: `+${run.km - prevKm}km`, kind: 'gain' });
+      if (run.fuel !== prevFuel) deltas.push({ label: '柴油', amountText: `${run.fuel > prevFuel ? '+' : ''}${run.fuel - prevFuel}L`, kind: run.fuel > prevFuel ? 'gain' : 'loss' });
+      if (run.scrap !== prevScrap) deltas.push({ label: '废铁', amountText: `${run.scrap > prevScrap ? '+' : ''}${run.scrap - prevScrap}`, kind: run.scrap > prevScrap ? 'gain' : 'loss' });
+      if (run.food !== prevFood) deltas.push({ label: '口粮', amountText: `${run.food > prevFood ? '+' : ''}${run.food - prevFood}天`, kind: run.food > prevFood ? 'gain' : 'loss' });
+      if (run.armor !== prevArmor) deltas.push({ label: '车甲', amountText: `${run.armor > prevArmor ? '+' : ''}${run.armor - prevArmor}`, kind: run.armor > prevArmor ? 'gain' : 'loss' });
+      if (run.morale !== prevMorale) deltas.push({ label: '士气', amountText: `${run.morale > prevMorale ? '+' : ''}${run.morale - prevMorale}`, kind: run.morale > prevMorale ? 'gain' : 'loss' });
+      run.lastEventOutcome = {
+        title: `已抵达 · ${pickedNode?.title || '前方路段'}`,
+        choiceLabel: `从 ${startKm}km 驾车行驶至 ${run.km}km`,
+        banner: pickedNode?.banner || computeVehicleStats(run, meta).zone.banner,
+        text: run.lastResultText,
+        deltas,
+      };
+    }
+
+    elTerminal.scrollTop = 0;
+    persistState();
+    render();
+  };
+
+  if (instant) {
+    finalize();
+    return;
+  }
+  renderer.triggerBrake();
+  renderer.setDriveState({ targetSpeedKmh: 0, boosting: false, legRemainKm: 0 });
+  haptic('medium');
+  activeJourney.brakeTimer = setTimeout(finalize, 360);
+}
+
+function startDrivingJourney(nodeIdx) {
+  if (!run || run.phase !== 'highway' || run.pendingEvent || run.activeCombat || activeJourney) return;
+  if (!Array.isArray(run.routeChoices) || run.routeChoices.length === 0) {
+    run.routeChoices = generateRouteChoices(run, meta);
+  }
+  const node = run.routeChoices[nodeIdx] || run.routeChoices[0];
+  if (!node) return;
+  const stats = computeVehicleStats(run, meta);
+  const rawKm = Math.max(12, Math.min(48, (node.kmDelta || 22) + (stats.speedBonus || 0)));
+  const bossDist = !run.endlessMode && !run.defeatedBosses.includes(stats.zone.id)
+    ? Math.max(8, stats.zone.bossKm - run.km)
+    : rawKm;
+  const totalKm = Math.min(rawKm, bossDist);
+
+  viewportMode = 'live';
+  SFX.engine();
+  haptic('light');
+
+  activeJourney = {
+    nodeIdx,
+    node,
+    startKm: run.km,
+    totalKm,
+    traveledKm: 0,
+    boosting: false,
+    pickupsGot: 0,
+    rafId: 0,
+    brakeTimer: null,
+    lastTs: performance.now(),
+  };
+
+  renderer.clearRoadPickups();
+  renderer.setState(run, meta, 'live');
+  renderer.setDriveState({
+    driving: true,
+    boosting: false,
+    targetSpeedKmh: stats.cruiseSpeedKmh,
+    displayKm: run.km,
+    legTotalKm: totalKm,
+    legRemainKm: totalKm,
+    targetLabel: node.title,
+    targetKind: node.kind,
+    pickupsCollected: 0,
+    pickupCooldown: 1.0,
+  });
+
+  renderViewportArt();
+  renderMainTerminal();
+
+  const tick = (now) => {
+    if (!activeJourney || !run) return;
+    const dt = Math.min(0.05, Math.max(0.008, (now - activeJourney.lastTs) / 1000));
+    activeJourney.lastTs = now;
+    const curStats = computeVehicleStats(run, meta);
+    const effKmh = curStats.cruiseSpeedKmh * (activeJourney.boosting ? 1.58 : 1.0);
+    // 压缩时间比例：约 3.8~5.6 秒开完一整段路（快车明显更快、氮气瞬间提速！）
+    const kmPerSec = Math.max(3.6, effKmh * 0.088);
+    activeJourney.traveledKm = Math.min(activeJourney.totalKm, activeJourney.traveledKm + kmPerSec * dt);
+    const remain = Math.max(0, activeJourney.totalKm - activeJourney.traveledKm);
+
+    renderer.setDriveState({
+      driving: true,
+      boosting: activeJourney.boosting,
+      targetSpeedKmh: curStats.cruiseSpeedKmh,
+      displayKm: activeJourney.startKm + activeJourney.traveledKm,
+      legRemainKm: remain,
+    });
+    updateLiveTelemetryDom();
+
+    if (remain <= 0) {
+      completeDrivingJourney(false);
+      return;
+    }
+    activeJourney.rafId = requestAnimationFrame(tick);
+  };
+  activeJourney.rafId = requestAnimationFrame(tick);
+}
 
 let toastTimer = null;
 function showToast(msg) {
@@ -10357,6 +11735,7 @@ if (btnDiamondTop) {
 
 btnHome.addEventListener('click', () => {
   SFX.click();
+  cancelDrivingJourney();
   if (run && run.phase !== 'ended') {
     persistState();
     showToast('已自动保存本世进度，可在封面随时继续驾驶');
@@ -10375,7 +11754,7 @@ elModal.addEventListener('click', (e) => {
 });
 btnToggleView.addEventListener('click', () => {
   SFX.click();
-  viewportMode = viewportMode === 'car' ? 'zone' : 'car';
+  viewportMode = viewportMode === 'live' ? 'art' : 'live';
   renderViewportArt();
 });
 
@@ -10817,6 +12196,7 @@ function openSettingsModal() {
         return;
       }
       clearAllSaves();
+      cancelDrivingJourney();
       meta = normalizeMeta(null);
       savedActiveRun = null;
       run = null;
@@ -10960,8 +12340,10 @@ function renderStartView() {
   if (!isOriginUnlocked(meta, selectedOrigin)) selectedOrigin = 'worker';
   if (!isFingerUnlocked(meta, selectedFinger)) selectedFinger = 'space';
   const cashInfo = getStartingTotalCash(meta, selectedOrigin);
-  if (!isCarUnlocked(meta, selectedCar) || cashInfo.total < getCarPrice(selectedCar, selectedOrigin, meta, 168)) {
-    selectedCar = 'bicycle';
+  const availWithVip = cashInfo.total + (selectedFinger === 'vip_blackcard' ? 35000 : 0);
+  if (!isCarUnlocked(meta, selectedCar) || availWithVip < getCarPrice(selectedCar, selectedOrigin, meta, 168)) {
+    const affordable = VEHICLE_CATALOG.filter((c) => isCarUnlocked(meta, c.id) && availWithVip >= getCarPrice(c.id, selectedOrigin, meta, 168));
+    selectedCar = affordable.length > 0 ? affordable[affordable.length - 1].id : 'bicycle';
   }
   if (selectedAscension > (meta.maxAscensionUnlocked || 0)) selectedAscension = meta.maxAscensionUnlocked || 0;
 
@@ -11326,7 +12708,7 @@ function renderStartView() {
       activeTab = 'terminal';
       prepLocationId = null;
       hwSubTab = 'hub';
-      viewportMode = 'car';
+      viewportMode = 'live';
       persistState();
       render();
     };
@@ -11407,24 +12789,34 @@ function renderViewportArt() {
   const disp = getVehicleDisplay(run);
   const stats = computeVehicleStats(run, meta);
   const isPrep = run.phase === 'prep';
+  const showLive = !isPrep && viewportMode === 'live';
   const vpWrap = elViewportArtImg.closest('.viewport-wrap');
-  if (vpWrap) vpWrap.classList.toggle('in-combat', !!run.activeCombat);
-  const imgSrc = viewportMode === 'zone'
-    ? (isPrep ? SCENE_ASSETS.prepGarage : stats.zone.banner)
-    : disp.imageUrl;
+  if (vpWrap) {
+    vpWrap.classList.toggle('in-combat', !!run.activeCombat);
+    vpWrap.classList.toggle('live-road', showLive);
+  }
+  renderer.setState(run, meta, showLive ? 'live' : 'art');
 
+  const imgSrc = disp.imageUrl;
   if (elViewportArtImg.getAttribute('src') !== imgSrc) {
     elViewportArtImg.setAttribute('src', imgSrc);
   }
-  elViewportArtImg.classList.toggle('driving', !isPrep && run.phase !== 'ended' && viewportMode === 'car');
+  elViewportArtImg.classList.remove('driving');
 
-  btnToggleView.innerHTML = viewportMode === 'car'
-    ? `${icon('radar', 11)} 看战区实景`
-    : `${icon('truck', 11)} 看当前座驾`;
+  if (isPrep) {
+    btnToggleView.classList.add('hidden');
+  } else {
+    btnToggleView.classList.remove('hidden');
+    btnToggleView.innerHTML = showLive
+      ? `${icon('truck', 11)} 看座驾写真`
+      : `${icon('route', 11)} 回实时公路`;
+  }
 
   elViewportTopLeft.innerHTML = `
-    <span class="v-stage-tag">${viewportMode === 'car' ? `[${disp.tierLabel}] ${stats.stageName} · 战力 ${stats.combatPower}` : stats.zone.name}</span>
+    <span class="v-stage-tag">${showLive ? `${stats.zone.short} · [${disp.tierLabel}] ${stats.stageName}` : `[${disp.tierLabel}] ${stats.stageName} · 战力 ${stats.combatPower}`}</span>
   `;
+
+  updateLiveTelemetryDom();
 
   const badges = [
     { html: `${icon('morale', 10)} 士气 ${run.morale}` },
@@ -11591,6 +12983,7 @@ function renderCombatArena(stats) {
     else if (action === 'brace') SFX.shield();
     else if (action === 'flee') SFX.engine();
     else SFX.hit();
+    renderer.triggerCombatFx(action, run.activeCombat?.lastHitFeedback?.text || '');
     haptic(action === 'ult' ? 'heavy' : action === 'ram' || action === 'item' ? 'medium' : 'light');
     showCombatItems = false;
     if (res.ended && res.won) {
@@ -11627,9 +13020,91 @@ function renderCombatArena(stats) {
   };
 }
 
+function renderDrivingPanel() {
+  if (!activeJourney || !run) return;
+  const j = activeJourney;
+  const stats = computeVehicleStats(run, meta);
+  const remain = Math.max(0, j.totalKm - j.traveledKm);
+  const pct = Math.min(100, (j.traveledKm / Math.max(1, j.totalKm)) * 100);
+
+  elTerminal.innerHTML = `
+    <div class="driving-cockpit">
+      <div class="trip-radar-card">
+        <div class="trip-head">
+          <div class="trip-title">${icon('route', 15)} 正在驶向：${j.node.title}</div>
+          <span class="trip-dist-pill" id="tripRemainTxt">距目标 ${remain.toFixed(1)} km</span>
+        </div>
+        <div class="trip-progress-track">
+          <div class="trip-progress-fill" id="tripProgFill" style="width:${pct.toFixed(1)}%"></div>
+        </div>
+        <div class="trip-sub-row">
+          <span id="tripSpeedTxt">实时车速 ${Math.max(18, renderer.getSpeedKmh())} km/h · 已推进 ${j.traveledKm.toFixed(1)}/${j.totalKm}km</span>
+          <span style="color:#7dd3fc">${stats.zone.short}</span>
+        </div>
+      </div>
+
+      <div class="drive-tip-bar">
+        ${icon('bolt', 12)} 实时行驶中：留意上方公路飘过的【柴油桶 / 废铁箱 / 军粮箱】，直接点击路面即可顺手捞取！
+      </div>
+
+      <div>
+        <div class="section-label"><span>行车档位（实时切换车速与车灯）</span><span>巡航 ${stats.cruiseSpeedKmh} km/h</span></div>
+        <div class="stance-bar">
+          ${DRIVING_STANCES.map((st) => `
+            <button class="stance-btn ${run.stance === st.id ? 'active' : ''}" data-live-stance="${st.id}">
+              ${icon(st.icon, 13)} ${st.name}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="drive-action-row">
+        <button class="btn-boost ${j.boosting ? 'active' : ''}" id="btnTurboBoost">
+          ${icon('flame', 16)} ${j.boosting ? '涡轮全开加速中！(点此降速)' : '开启涡轮氮气加速 (1.58x)'}
+        </button>
+        <button class="btn-arrive-now" id="btnArriveInstant">
+          ${icon('bolt', 13)} 直接冲抵
+        </button>
+      </div>
+    </div>
+  `;
+
+  elTerminal.querySelectorAll('[data-live-stance]').forEach((b) => {
+    b.onclick = () => {
+      SFX.click();
+      setDrivingStance(run, b.dataset.liveStance);
+      renderDrivingPanel();
+    };
+  });
+  const btnBoost = document.getElementById('btnTurboBoost');
+  if (btnBoost) {
+    btnBoost.onclick = () => {
+      if (!activeJourney) return;
+      activeJourney.boosting = !activeJourney.boosting;
+      btnBoost.classList.toggle('active', activeJourney.boosting);
+      btnBoost.innerHTML = `${icon('flame', 16)} ${activeJourney.boosting ? '涡轮全开加速中！(点此降速)' : '开启涡轮氮气加速 (1.58x)'}`;
+      if (activeJourney.boosting) { SFX.engine(); haptic('medium'); }
+      else { SFX.click(); }
+    };
+  }
+  const btnArrive = document.getElementById('btnArriveInstant');
+  if (btnArrive) {
+    btnArrive.onclick = () => {
+      SFX.click();
+      completeDrivingJourney(true);
+    };
+  }
+}
+
 function renderMainTerminal() {
   const stats = computeVehicleStats(run, meta);
   const isPrep = run.phase === 'prep';
+
+  // v9.0 实时公路行驶进行中 → 展示实时驾驶控制台（开到了才触发事件！）
+  if (activeJourney) {
+    renderDrivingPanel();
+    return;
+  }
 
   // v5.0 多回合战术车战优先接管中控台！
   if (run.activeCombat) {
@@ -11937,6 +13412,14 @@ function renderHighwayCockpit(stats) {
         </button>
       ` : ''}
 
+      <button class="quick-drive-bar" id="btnQuickDriveNow">
+        <div>
+          <div style="font-size:13.5px;font-weight:900;color:#fde68a">${icon('flame', 14)} 踩下油门出发 · ${run.routeChoices[0]?.title || '继续南下'}</div>
+          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px;font-family:var(--font-mono)">巡航车速 ${stats.cruiseSpeedKmh} km/h · 预计行驶 ${run.routeChoices[0]?.kmDelta || 26}km 抵达前方据点</div>
+        </div>
+        <span class="loc-pill" style="background:rgba(245,158,11,0.3);border-color:#fde68a">发车 →</span>
+      </button>
+
       <div class="loc-action-grid">
         <button class="loc-action-card tall ${bossSoon ? 'highlight' : ''}" data-hw-tab="drive">
           <img class="loc-card-img" src="${bossSoon ? SCENE_ASSETS.monBoss : stats.zone.banner}" alt="选路推进" />
@@ -11998,6 +13481,10 @@ function renderHighwayCockpit(stats) {
       <div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>
     `;
 
+    const btnQuickDrive = document.getElementById('btnQuickDriveNow');
+    if (btnQuickDrive) {
+      btnQuickDrive.onclick = () => startDrivingJourney(0);
+    }
     elTerminal.querySelectorAll('[data-hw-tab]').forEach((b) => {
       b.onclick = () => { SFX.click(); hwSubTab = b.dataset.hwTab; elTerminal.scrollTop = 0; renderTerminalTab(); };
     });
@@ -12051,8 +13538,8 @@ function renderHighwayCockpit(stats) {
                 <div><span class="route-tag">${node.tag}</span></div>
                 <div class="route-desc">${node.desc}</div>
                 <div class="route-foot">
-                  <span>耗油 ${estBurn}L${stats.isOverloaded ? '(超载)' : ''}</span>
-                  <span style="color:var(--amber-hi);font-weight:800">出发 →</span>
+                  <span>前方 ${Math.max(12, (node.kmDelta || 22) + (stats.speedBonus || 0))}km · 耗油 ${estBurn}L${stats.isOverloaded ? '(超载)' : ''}</span>
+                  <span style="color:var(--amber-hi);font-weight:800">踩油门出发 →</span>
                 </div>
               </div>
             </button>
@@ -12223,12 +13710,7 @@ function renderHighwayCockpit(stats) {
     });
     elTerminal.querySelectorAll('[data-route-idx]').forEach((b) => {
       b.onclick = () => {
-        SFX.engine();
-        haptic('light');
-        chooseRouteNode(run, meta, Number(b.dataset.routeIdx));
-        hwSubTab = 'hub';
-        persistState();
-        render();
+        startDrivingJourney(Number(b.dataset.routeIdx));
       };
     });
   } else if (hwSubTab === 'shops') {
@@ -12545,7 +14027,9 @@ function renderPrepMarketsView() {
     btnFlash.onclick = () => {
       const res = buyPrepFlashDeal(run, meta);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg); persistState(); render();
+      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); prepLocationId = null; hwSubTab = 'hub'; }
+      else { SFX.crateOpen('gold'); haptic('medium'); }
+      showToast(res.msg); persistState(); render();
     };
   }
   const btnHustle = document.getElementById('btnPrepHustle');
@@ -12553,7 +14037,9 @@ function renderPrepMarketsView() {
     btnHustle.onclick = () => {
       const res = doPrepHustle(run, meta);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.engine(); haptic('light'); showToast(res.msg); persistState(); render();
+      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); prepLocationId = null; hwSubTab = 'hub'; }
+      else { SFX.engine(); haptic('light'); }
+      showToast(res.msg); persistState(); render();
     };
   }
   elTerminal.querySelectorAll('[data-prep-mod]').forEach((b) => {
@@ -12588,7 +14074,9 @@ function renderPrepMarketsView() {
     b.onclick = () => {
       const res = buyOrUpgradeVehicle(run, meta, b.dataset.buyCar);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.engine(); haptic('heavy'); renderer.triggerWeldSparks(); showToast(res.msg); persistState(); render();
+      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); prepLocationId = null; hwSubTab = 'hub'; }
+      else { SFX.engine(); haptic('heavy'); renderer.triggerWeldSparks(); }
+      showToast(res.msg); persistState(); render();
     };
   });
   elTerminal.querySelectorAll('[data-cashout-id]').forEach((b) => {
@@ -13365,7 +14853,13 @@ function renderBottomTabs() {
   `).join('');
 
   elTabs.querySelectorAll('[data-tab]').forEach((b) => {
-    b.onclick = () => { SFX.click(); activeTab = b.dataset.tab; render(); };
+    b.onclick = () => {
+      if (activeJourney && b.dataset.tab !== 'terminal') {
+        showToast('车辆正在高速行驶中！请先抵达前方站点或点「直接冲抵」');
+        return;
+      }
+      SFX.click(); activeTab = b.dataset.tab; render();
+    };
   });
 }
 
@@ -13436,6 +14930,7 @@ function renderEndingModal() {
   }
   document.getElementById('btnReincarnate').onclick = () => {
     SFX.engine();
+    cancelDrivingJourney();
     elModal.classList.add('hidden');
     run = null;
     removeKey(ACTIVE_RUN_KEY);
