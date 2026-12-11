@@ -2,13 +2,13 @@
 // 与 storyArcs.js 核心 24 幕无缝衔接，总计 110 幕前后因果联通长剧情，全部写入 worldFlags 与 recentWorldEvents，
 // 触发后全球短波频道 NPC 与车组/势力 NPC 均会实时热议你刚刚做出的决定！
 
-import { SCENE_ASSETS } from './catalog.js?v=123';
+import { SCENE_ASSETS } from './catalog.js?v=124';
 
 export const STORY_ARCS_12_META = [
   { id: 'arc_meteor',  name: '主线 · 气象武器阴谋',     stages: 10, desc: '从北极冷核异常到实验塔罪证、轨道炮夺权、议会内鬼审判与极夜天幕逆转' },
   { id: 'arc_zhou',    name: '羁绊 · 老周与小禾寻亲',   stages: 8,  desc: '汽修厂垫药 → 冰桥救小禾 → 隐藏军工车库 → 老周传授终极重甲工艺与方舟团聚' },
   { id: 'arc_grudge',  name: '复仇 · 林薇薇与周豪崩坏', stages: 8,  desc: '前七天结仇 → 第8天断电夜抉择 → 酸雨设伏 → 血雾余党清算与终局跪地求饶' },
-  { id: 'arc_bio',     name: '秘辛 · 极寒变异共生起源', stages: 9,  desc: '冰狼母核 → 731冷库林博士 → 霜骨巨兽驯服/净化 → 人类极寒进化新纪元' },
+  { id: 'arc_bio',     name: '秘辛 · 极寒变异共生起源', stages: 9,  desc: '冰狼母核 → 七号冷库林博士 → 霜骨巨兽驯服/净化 → 人类极寒进化新纪元' },
   { id: 'arc_faction', name: '势力 · 四大阵营冰原争霸', stages: 10, desc: '铁道商盟护镖 → 军工卫星归属 → 酸雨三方会谈 → 方舟席位争夺与冰原联盟总攻' },
   { id: 'arc_loop',    name: '轮回 · 跨世黑匣时间之谜', stages: 8,  desc: '前世暗记 → 红砖水塔密室 → 镜面回声 → 零号量子锚点与时间线真相揭晓' },
   { id: 'arc_arkzero', name: '终章 · 零号方舟撤离协议', stages: 9,  desc: '脱轨零号专列 → 酸雨中继解码 → 零号留守舰队 → 极夜遗迹火种重启' },
@@ -272,8 +272,8 @@ const SAGA_CHAPTER_SEEDS = [
     text: '成百上千头变异雪狼竟没有袭击你的车队，反而集体朝南方狂奔！车载生物雷达显示它们正在追逐某种来自地底的高温地热脉冲。',
     c1: '顺着狼群足迹抄近道！节省大量燃油并捡到晶核×2', r1: { fuel: 20, bioCrystals: 2, km: 14, rep: 8 },
     c2: '采集冰狼脱落的霜骨鳞片加固底盘（护甲上限+18）', r2: { permArmor: 18, scrap: 18, rep: 6 } },
-  { arcId: 'arc_bio', stage: 5, minKm: 390, banner: SCENE_ASSETS.shopBio,         flag: 'bio_s5', fac: 'military', title: '【变异 5/9】731 化工厂泄漏的生物日志', speaker: '第三战区 · 化工外墙',
-    text: '在 731 母厂外围找到沾满酸霜的实验记录：原来变异晶核并非怪物毒素，而是地球生物在绝境中演化出的天然「反极寒生物反应堆」！',
+  { arcId: 'arc_bio', stage: 5, minKm: 390, banner: SCENE_ASSETS.shopBio,         flag: 'bio_s5', fac: 'military', title: '【变异 5/9】七号化工厂泄漏的生物日志', speaker: '第三战区 · 化工外墙',
+    text: '在 七号母厂外围找到沾满酸霜的实验记录：原来变异晶核并非怪物毒素，而是地球生物在绝境中演化出的天然「反极寒生物反应堆」！',
     c1: '将生物反应堆原理同步给林博士（晶核+3、芯片+1）', r1: { bioCrystals: 3, techChips: 1, rep: 10 },
     c2: '提炼一份生物防冻剂加进油箱（柴油+28L、保暖+8）', r2: { fuel: 28, permWarmth: 8, rep: 8 } },
   { arcId: 'arc_bio', stage: 6, minKm: 635, banner: SCENE_ASSETS.zoneBlood,       flag: 'bio_s6', fac: 'survivor', title: '【变异 6/9】血雾中的纯净白鹿变异体', speaker: '第四战区 · 血雾冰湖',

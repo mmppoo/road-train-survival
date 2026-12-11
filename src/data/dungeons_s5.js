@@ -1,7 +1,7 @@
 // 第五战区 · 极夜方舟（820–1000km）：8 座 100% 独立手写多层副本（绝无模板批量生成！）
 // 包含 4 层终极史诗团本「零号方舟 · 极夜遗迹」，每座副本拥有独立环境机制与改装/故事捷径！
 
-import { SCENE_ASSETS } from './catalog.js?v=123';
+import { SCENE_ASSETS } from './catalog.js?v=124';
 
 export const DUNGEONS_S5 = [
   {

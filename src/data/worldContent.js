@@ -1,7 +1,7 @@
 // 《这车我改定了》v10.0 大世界编年史 × 全阶段全球短波聊天 × 深度NPC对话树 × 极寒五大副本
 // 全部内容强联动世界状态标记（worldFlags）、当前天数/战区/载具/势力声望，打造 100h+ 连贯沉浸大世界！
 
-import { SCENE_ASSETS } from './catalog.js?v=123';
+import { SCENE_ASSETS } from './catalog.js?v=124';
 
 // ==========================================
 // 1. 完整大世界编年史时间线（从灾变前 D1 到 极夜终局 & 无尽深渊）
@@ -49,9 +49,9 @@ export const WORLD_CHRONICLE = [
   },
   {
     id: 'chr_d30', minDay: 30, phase: 'highway', era: '第 30-41 天 · 酸雨重工走廊',
-    title: '731 化工厂泄漏与腐蚀酸雪',
+    title: '七号化工厂泄漏与腐蚀酸雪',
     tempTag: '-54℃ · 强酸腐蚀',
-    broadcast: '【黑市加密台】第三战区化工厂冷却塔炸裂，强酸雨雪正大面积腐蚀车漆与底盘！没有复合防爆装甲别往 731 化工母厂深处钻！',
+    broadcast: '【黑市加密台】第三战区化工厂冷却塔炸裂，强酸雨雪正大面积腐蚀车漆与底盘！没有复合防爆装甲别往 七号化工母厂深处钻！',
     secretArchive: '酸雨区是黑市财团「鸦爷」与废土拍卖会的大本营，也是前世仇敌林薇薇、富二代周豪最后盘踞的修罗场。同时，旧世基因学者林博士正藏在冷库中研究极寒共生血清。',
     banner: SCENE_ASSETS.zoneAcid,
   },
@@ -115,7 +115,7 @@ export const GLOBAL_CHAT_STAGES = {
   ],
   zone3: [
     { sender: '渝州老赵', tag: '黑市警告', text: '酸雨区黑市拍卖会二楼穿黑衣服的是托儿！抬到 25 废铁直接撒手坑死他！' },
-    { sender: '黑市鸦爷', tag: '加密广播', text: '731 酸雨化工母厂深处藏着能永久加战力的变异母核，胆子大的车队尽管来【副本】里拿命换！' },
+    { sender: '黑市鸦爷', tag: '加密广播', text: '七号酸雨化工母厂深处藏着能永久加战力的变异母核，胆子大的车队尽管来【副本】里拿命换！' },
     { sender: '港岛阿杰', tag: '六驱长龙', text: '这强酸雪腐蚀太猛了，刚在废土工坊焊了双层防爆装甲才顶住，准备突破 T2 分支重装！' },
     { sender: '基因学者林博士', tag: '微弱信号', text: '如果有人带着第一战区的纯净活体晶核，请务必到酸雨地下冷库找我，我有逆转极寒的血清！' },
     { sender: '铁道商盟哨兵', tag: '通告', text: '商盟声望达到 30 的尊贵盟友，在全冰原五大废土商店一律享永久 8 折！' },
@@ -167,7 +167,7 @@ export const GLOBAL_CHAT_INTERACTIVE = [
   },
   {
     id: 'gci_hw_crystal', phase: 'highway', minKm: 280, sender: '黑市财团·鸦爷', tag: '加密收购',
-    text: '【高价悬赏】急收 2 块黄金换 3 颗纯净【变异晶核】+ 2 枚【铝热燃烧弹】，打通 731 化工母厂副本必备！',
+    text: '【高价悬赏】急收 2 块黄金换 3 颗纯净【变异晶核】+ 2 枚【铝热燃烧弹】，打通 七号化工母厂副本必备！',
     btnLabel: '2黄金换晶核弹药', costType: 'goldLoot', cost: 2,
     reward: { bioCrystals: 3, item: { id: 'it_thermite', qty: 2 }, repSyndicate: 10 },
     resultText: '鸦爷的走私雪地摩托准时送达！变异晶核 +3、铝热燃烧弹 ×2、黑市声望 +10！',
@@ -209,7 +209,7 @@ export const FACTION_LEADERS = [
       prep: '“和平年代不许私改武器，但你先把车架加固、把重型牵引方口装好——第 8 天之后，火炮和装甲才是硬道理！”',
       zone1: '“死城里的暴走铲雪机甲本来是我们的救灾装备，磁暴让它们疯了，用电磁脉冲武器教它们做人！”',
       zone2: '“0714 防空洞是我们撤离前封存的军火库！你有密码的话直接拿走里面的军工芯片，别留给掠夺者！”',
-      zone3: '“731 化工厂的酸雨和变异母皇太危险，我们净化分队损失惨重，需要你这样的重装列车支援！”',
+      zone3: '“七号化工厂的酸雨和变异母皇太危险，我们净化分队损失惨重，需要你这样的重装列车支援！”',
       zone4: '“9901 气象实验塔就是方舟议会瞒天过海的罪证！拿下实验塔副本，我率军工残部为你开路！”',
       zone5: '“太阳磁暴过后，只有你这台重装钢铁巨兽还完好无损！向你致敬，铁血指挥官！”',
     },
@@ -349,8 +349,8 @@ export const DUNGEON_CATALOG = [
   },
   {
     id: 'dng_acidplant',
-    name: '731 酸雨化工母厂',
-    short: '731化工母厂',
+    name: '七号酸雨化工母厂',
+    short: '七号化工母厂',
     zoneReq: 380,
     recommendedPower: 220,
     fuelEntry: 10,
@@ -383,7 +383,7 @@ export const DUNGEON_CATALOG = [
         banner: SCENE_ASSETS.monMutant,
         desc: '吞噬了整座化工厂泄漏原液的恐怖巨兽【蚀骨母皇 · 酸骸巨蜥】破炉而出！它周身酸血沸腾，唯有最硬的陆地列车才能将其斩杀！',
         choices: [
-          { label: '死战 731 关底 Boss「蚀骨母皇 · 酸骸巨蜥」！', tag: '副本关底 Boss · 爆5晶核+黑盒+钻石', kind: 'combat', enemyName: '蚀骨母皇 · 酸骸巨蜥', faction: 'mutant', power: 238, isBoss: true, reward: { bioCrystals: 4, goldLoot: 4 } },
+          { label: '死战 七号关底 Boss「蚀骨母皇 · 酸骸巨蜥」！', tag: '副本关底 Boss · 爆5晶核+黑盒+钻石', kind: 'combat', enemyName: '蚀骨母皇 · 酸骸巨蜥', faction: 'mutant', power: 238, isBoss: true, reward: { bioCrystals: 4, goldLoot: 4 } },
         ],
       },
     ],

@@ -3299,3 +3299,8 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .interior-tabs button:hover { color: var(--text); }
 
 .v-cabin { top: 32px; border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
+
+/* 结局尾声：车上的人后来怎样了 */
+.ending-epilogue { text-align: left; margin: 0 0 12px; padding: 8px 10px; border-left: 2px solid var(--amber); background: rgba(245, 158, 11, 0.06); }
+.ending-epilogue p { margin: 0 0 5px; font-size: 12px; line-height: 1.6; color: #cbd5e1; }
+.ending-epilogue p:last-child { margin-bottom: 0; }

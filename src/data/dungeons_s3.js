@@ -1,12 +1,12 @@
 // 第三战区 · 酸雨重工（380–600km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
 // 每座副本均具备专属环境机制、独特解谜/情报/改装件捷径、独立精英与关底 Boss！
 
-import { SCENE_ASSETS } from './catalog.js?v=123';
+import { SCENE_ASSETS } from './catalog.js?v=124';
 
 export const DUNGEONS_S3 = [
   {
     id: 'dng_21', sector: 's3', zoneReq: 380, recommendedPower: 220, fuelEntry: 10, faction: 'mutant',
-    name: '731 酸雨化工母厂', short: '731化工母厂', banner: SCENE_ASSETS.zoneAcid,
+    name: '七号酸雨化工母厂', short: '七号化工母厂', banner: SCENE_ASSETS.zoneAcid,
     envEffect: '【强酸雾蚀】露天罐区酸雾持续咬穿漆面；携带【林博士样本线索】或启动碱性喷淋可零伤通往母液库',
     storyLink: '联动【极寒变异起源】林博士血清线与蚀骨母皇真相',
     dropSummary: '变异晶核×5 / 永久战力+5 / 绝密黑盒 / 55钻',

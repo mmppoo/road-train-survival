@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=123';
+} from './data/catalog.js?v=124';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=123';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=123';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=123';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=123';
+} from './data/worldContent.js?v=124';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=124';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=124';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=124';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -134,7 +134,7 @@ import {
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=123';
+} from './engine/gameEngine.js?v=124';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -150,11 +150,11 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=123';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=123';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=123';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=123';
-import { icon } from './ui/icons.js?v=123';
+} from './platform/platformBridge.js?v=124';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=124';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=124';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=124';
+import { icon } from './ui/icons.js?v=124';
 
 initPlatform();
 
@@ -4228,10 +4228,11 @@ function renderEndingModal() {
   elModal.innerHTML = `
     <div class="modal-box" style="text-align:center">
       <div class="sheet-handle"></div>
-      <div class="event-speaker">${e.victory ? 'SANCTUARY REACHED // 赤道新纪元' : 'BLACKBOX TRANSMISSION // 转世资产清算'}</div>
+      <div class="event-speaker">${e.victory ? '抵达赤道方舟 · 新纪元' : '黑匣子回传 · 转世资产清算'}</div>
       <div class="grade-badge">${e.grade} 级评定</div>
       <h3 class="modal-title">${e.title}</h3>
       <p class="event-text" style="text-align:left">${e.desc}</p>
+      ${Array.isArray(e.epilogue) && e.epilogue.length ? `<div class="ending-epilogue">${e.epilogue.map((t) => `<p>${t}</p>`).join('')}</div>` : ''}
       <div class="radio-feed" style="text-align:left;margin-bottom:12px">
         • 本世战绩：灾变 ${run.ascension || 0} 级 ｜ 第 ${run.day} 天 ｜ ${run.km}km ｜ 猎杀怪物 ${run.monsterKills || 0} 只<br/>
         ${e.unlockedNextAsc ? `• <strong style="color:#fda4af">新难度解锁：已开启【灾变 ${e.newMaxAsc} 级】！</strong><br/>` : ''}

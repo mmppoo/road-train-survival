@@ -108,6 +108,14 @@ import {
 } from '../src/data/events.js';
 import { HIGHWAY_ZONES } from '../src/data/catalog.js';
 
+
+// 新局开场先弹主线序章，这里替玩家选掉，再做原来的检查
+function newRunPastPrologue(meta, opts) {
+  const run = createNewRun(meta, opts);
+  if (run.pendingEvent?.id === 'main_prologue') chooseEventOption(run, meta, 0);
+  return run;
+}
+
 test('v8.0 15款全系载具（含自行车/电动车/三轮车）与16金手指、6行动实景配置完整性', () => {
   assert.equal(VEHICLE_CATALOG.length, 15);
   assert.equal(GOLDEN_FINGERS.length, 16);
@@ -128,7 +136,7 @@ test('v8.0 15款全系载具（含自行车/电动车/三轮车）与16金手指
 test('v3.0 和平前7天逻辑：原厂车、严禁武装与挂车、恐慌物价递增与防SL刷钱', () => {
   const meta = createInitialMeta();
   meta.vaultCash = 100000;
-  const run = createNewRun(meta, { originId: 'demolition', fingerId: 'space', carId: 'cybertruck' });
+  const run = newRunPastPrologue(meta, { originId: 'demolition', fingerId: 'space', carId: 'cybertruck' });
   assert.equal(run.phase, 'prep');
   assert.equal(getVehicleDisplay(run).tierNum, 1);
   assert.ok(getVehicleDisplay(run).imageUrl.endsWith('car_cybertruck_stock.jpg'));
@@ -159,7 +167,7 @@ test('v3.0 和平前7天逻辑：原厂车、严禁武装与挂车、恐慌物�
 test('v3.0 T1→T2双分支选择→T3终极车魂核心完整三阶进化链路', () => {
   const meta = createInitialMeta();
   meta.vaultCash = 420000;
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'supercar' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'supercar' });
   if (run.pendingEvent) chooseEventOption(run, meta, 0);
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0);
@@ -193,7 +201,7 @@ test('v3.0 T1→T2双分支选择→T3终极车魂核心完整三阶进化链路
 test('v3.0 四大怪物谱系弱点克制、战术炸弹装填、纳米修甲与主动区域狩猎（限2次/天）', () => {
   const meta = createInitialMeta();
   meta.vaultCash = 250000;
-  const run = createNewRun(meta, { originId: 'sapper', fingerId: 'space', carId: 'cybertruck' });
+  const run = newRunPastPrologue(meta, { originId: 'sapper', fingerId: 'space', carId: 'cybertruck' });
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0);
 
@@ -234,7 +242,7 @@ test('v3.0 四大怪物谱系弱点克制、战术炸弹装填、纳米修甲与
 
 test('v3.0 废土五大特种商店交易（军火/商队/基因诊所/地堡工坊/黑匣典当）', () => {
   const meta = createInitialMeta();
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0);
 
@@ -276,7 +284,7 @@ test('v3.0 单局序列化读档、公路防无限搜刮、羁绊与 S+ 真结�
   meta.trailerBlueprints.tr_railgun = 1;
   meta.trailerBlueprints.tr_greenhouse = 1;
 
-  const run = createNewRun(meta, { originId: 'professor', fingerId: 'chrono', carId: 'mining_rig' });
+  const run = newRunPastPrologue(meta, { originId: 'professor', fingerId: 'chrono', carId: 'mining_rig' });
   assert.equal(run.carId, 'mining_rig');
   assert.ok(meta.unlockedAchievements.includes('ach_mining_rig'));
   if (run.pendingEvent) chooseEventOption(run, meta, 0);
@@ -333,7 +341,7 @@ test('v4.0 6条连贯故事链前后因果记忆 + 势力声望折扣 + 跨世�
   assert.equal(getDailyHuntLimit(meta), 3);
   assert.equal(upgradeTechNode(meta, 'tc_rep_start').ok, true);
 
-  const run = createNewRun(meta, { originId: 'demolition', fingerId: 'space', carId: 'wuling', ascension: 0 });
+  const run = newRunPastPrologue(meta, { originId: 'demolition', fingerId: 'space', carId: 'wuling', ascension: 0 });
   assert.equal(run.rep.caravan, 8);
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0); // 溅黑雪 -> 设 worldFlags.ex_abandoned = true!
@@ -394,7 +402,7 @@ test('v4.0 6条连贯故事链前后因果记忆 + 势力声望折扣 + 跨世�
 
 test('v5.0 真实失温热力学、货舱超载、3选1分支路线、守关Boss不可绕过与多回合打断车战', () => {
   const meta = createInitialMeta();
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0);
 
@@ -443,7 +451,7 @@ test('v5.0 真实失温热力学、货舱超载、3选1分支路线、守关Boss
 
 test('v6.0 座驾过载绝技、异常状态(灼烧/感电/破绽)、Boss半血二阶段、车载工作台手搓与前7天捡漏急单', () => {
   const meta = createInitialMeta();
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
 
   // 1. 前7天生存体检、每日捡漏与急单包车货运
   const ready0 = getPrepReadiness(run, meta);
@@ -524,7 +532,7 @@ test('v8.0 出身/载具/16金手指逐个解锁与钻石直购、真实买车�
 
   // 3. 买车真实精准扣款：普通打工人 ¥26,000 买 雅迪电动车(¥3,800) → 精准剩 ¥22,200
   const meta2 = createInitialMeta();
-  const runBike = createNewRun(meta2, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+  const runBike = newRunPastPrologue(meta2, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
   assert.equal(runBike.carId, 'ebike');
   assert.equal(runBike.cash, 26000 - 3800);
 
@@ -557,9 +565,9 @@ test('v8.0 出身/载具/16金手指逐个解锁与钻石直购、真实买车�
   const meta3 = createInitialMeta();
   meta3.fingerLevels.vip_blackcard = 1;
   meta3.fingerLevels.furnace_god = 1;
-  const runVip = createNewRun(meta3, { originId: 'worker', fingerId: 'vip_blackcard', carId: 'wuling' });
+  const runVip = newRunPastPrologue(meta3, { originId: 'worker', fingerId: 'vip_blackcard', carId: 'wuling' });
   assert.equal(runVip.cash, 26000 + 35000 - 18000);
-  const runFurnace = createNewRun(meta3, { originId: 'worker', fingerId: 'furnace_god', carId: 'wuling' });
+  const runFurnace = newRunPastPrologue(meta3, { originId: 'worker', fingerId: 'furnace_god', carId: 'wuling' });
   doPrepAction(runFurnace, meta3, 'skip_to_day8');
   chooseEventOption(runFurnace, meta3, 0);
   assert.ok(computeVehicleStats(runFurnace, meta3).insideTemp > 0, '永燃柴暖炉金手指应令裸车第8天保持温暖');
@@ -590,7 +598,7 @@ test('v8.1 全量零资源防卡死审计 + 决策得失结构化反馈 + 兜底
 
   // 验证决策后自动生成精准得失清单（获得/失去）与反馈卡片
   const meta = createInitialMeta();
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
   run.cash = 10000;
   run.pendingEvent = PREP_EVENTS.find((e) => e.id === 'prep_mechanic');
   const res = chooseEventOption(run, meta, 1); // 花 ¥6,000 换 +28 废铁
@@ -616,7 +624,7 @@ test('v8.1 全量零资源防卡死审计 + 决策得失结构化反馈 + 兜底
 
 test('v10.0 大世界编年史、全阶段全球短波聊天、深度NPC对话与五大极寒多层副本全链路', () => {
   const meta = createInitialMeta();
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
 
   // 1. 世界编年史 + 灾前全球频道
   const chr0 = getWorldChronicleState(run, meta);
@@ -684,7 +692,7 @@ test('v11.0 55座深度副本完整性 + 110幕联通故事链防卡死 + 全球
   assert.equal(SAGA_CHAPTER_SEEDS.length, 86);
   const meta = createInitialMeta();
   meta.runs = 2;
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0);
   run.km = 995;
@@ -771,7 +779,7 @@ test('v11.1 55座极寒副本 100% 独立手写唯一性审计 + 改装件捷径
 
   // 实测 reqUpgrade 改装件捷径门禁：未装紫外强光拦截，装上后放行！
   const meta = createInitialMeta();
-  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+  const run = newRunPastPrologue(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0);
   run.km = 20;

@@ -39,7 +39,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=123';
+} from '../data/catalog.js?v=124';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +51,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=123';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=123';
+} from '../data/events.js?v=124';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=124';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -60,16 +60,17 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=123';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=123';
-import { getNextSagaChapter } from '../data/stories100.js?v=123';
+} from '../data/worldContent.js?v=124';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=124';
+import { getNextSagaChapter } from '../data/stories100.js?v=124';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=124';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=123';
+} from './worldSocialEngine.js?v=124';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -202,6 +203,18 @@ export function serializeRun(run) {
   };
 }
 
+// 剧情事件入口：先主线「冷核」和随车支线，再旧故事链（新主线的局里旧链只放行一条，被主线取代的不再出）
+function nextArcEvent(run, meta) {
+  migrateStory(run);
+  const main = getNextMainStory(run, meta);
+  if (main) return main;
+  // 不放行的旧链在副本里标成「已完成」，旧调度器就会跳过它们去看下一条
+  const masked = { ...(run.arcProgress || {}) };
+  for (const k of Object.keys(masked)) if (k.startsWith('arc_') && k !== 'arc_main' && k !== 'arc_side' && (!allowOldArc(run, k) || !oldArcFresh(run, k))) masked[k] = 99;
+  const view = { ...run, arcProgress: masked };
+  return getNextStoryArcEvent(view, meta) || getNextSagaChapter(view, meta);
+}
+
 // 给现场拼出来的事件挂上「来源」，存档时据此重建（不可枚举，避免混进别的序列化）
 function refEvent(ev, ref) {
   if (ev && typeof ev === 'object') Object.defineProperty(ev, '_ref', { value: ref, enumerable: false, configurable: true });
@@ -234,7 +247,7 @@ export function restorePendingEvent(run, meta) {
     else if (ref.kind === 'prep') ev = PREP_EVENTS.find((e) => e.id === ref.id) || null;
     else if (ref.kind === 'hw') ev = HIGHWAY_EVENTS.find((e) => e.id === ref.id) || null;
     else if (ref.kind === 'arc') {
-      const next = getNextStoryArcEvent(run, meta) || getNextSagaChapter(run, meta);
+      const next = nextArcEvent(run, meta);
       if (next && next.id === ref.id) ev = next;
     }
   } catch (e) {
@@ -695,7 +708,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
     shopBuffs: { attack: 0, maxArmor: 0, warmth: 0, maxTrailers: 0, speedBonus: 0, fuelSave: 0 },
     boughtShopOffers: [],
     worldFlags: {},
-    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0, arc_convoy: 0, arc_ai: 0, arc_refugee: 0, arc_arena: 0 },
+    arcProgress: { arc_main: 0, arc_side: 0, arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0, arc_convoy: 0, arc_ai: 0, arc_refugee: 0, arc_arena: 0 },
     rep: { caravan: initRep, military: initRep, survivor: initRep, syndicate: initRep },
     activeDungeon: null,
     globalChat: [],
@@ -760,6 +773,9 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
   if (actualCar.prestige) {
     run.prestigeEventShown = true;
     run.pendingEvent = refEvent(buildPrestigeCarEvent(actualCar.stockName), { kind: 'prestige', car: actualCar.stockName });
+  } else {
+    const prologue = getNextMainStory(run, meta);
+    if (prologue) run.pendingEvent = prologue;
   }
   return run;
 }
@@ -2177,7 +2193,7 @@ export function buyPrepMarketItem(run, meta, marketId, itemId) {
   pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
 
   if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
-  maybeTriggerPrepEvent(run);
+  maybeTriggerPrepEvent(run, meta);
   return { ok: true, transitioned: false, msg };
 }
 
@@ -2254,7 +2270,7 @@ export function doPrepHustle(run, meta) {
   run.lastResultText = msg;
   pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
   if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
-  maybeTriggerPrepEvent(run);
+  maybeTriggerPrepEvent(run, meta);
   return { ok: true, msg };
 }
 
@@ -2330,7 +2346,7 @@ export function executeCashOut(run, meta, cashOutId) {
   pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
 
   if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
-  maybeTriggerPrepEvent(run);
+  maybeTriggerPrepEvent(run, meta);
   return { ok: true, transitioned: false, msg };
 }
 
@@ -2361,7 +2377,12 @@ export function doPrepAction(run, meta, actionType) {
   return { ok: false, msg: '未知筹备行动' };
 }
 
-function maybeTriggerPrepEvent(run) {
+function maybeTriggerPrepEvent(run, meta) {
+  if (!run.pendingEvent) {
+    migrateStory(run);
+    const prologue = getNextMainStory(run, meta);
+    if (prologue) { run.pendingEvent = prologue; return; }
+  }
   const available = PREP_EVENTS.filter((e) => !run.usedPrepEvents.includes(e.id));
   const triggerRate = run.originId === 'demolition' ? 0.65 : 0.42;
   if (available.length > 0 && Math.random() < triggerRate) {
@@ -2846,6 +2867,8 @@ function buildEndlessRingBoss(ring) {
 }
 
 function pickNextHighwayEvent(run, meta) {
+  migrateStory(run);
+  skipMissedStory(run);
   // 无尽极夜每 250km 触发深渊环带 Boss
   if (run.endlessMode) {
     const nextRing = (run.endlessRing || 0) + 1;
@@ -2862,6 +2885,13 @@ function pickNextHighwayEvent(run, meta) {
     }
   }
 
+  // 主线和支线到点了先演（只在它自己的战区里有效，错过就没了）；路碑残骸不会过期，顺延到下一站
+  const storyFirst = getNextMainStory(run, meta);
+  if (storyFirst) {
+    run.pendingEvent = storyFirst;
+    return;
+  }
+
   const wreck = WRECK_NOTES.find((w) => run.km >= w.km && !run.usedWrecks.includes(w.km));
   if (wreck) {
     run.usedWrecks.push(wreck.km);
@@ -2870,8 +2900,9 @@ function pickNextHighwayEvent(run, meta) {
   }
 
   // v11.0 12 条跨章连贯故事链优先调度（110 幕联通长剧情，大幅压低孤立随机事件！）
-  const arcEv = getNextStoryArcEvent(run, meta) || getNextSagaChapter(run, meta);
+  const arcEv = nextArcEvent(run, meta);
   if (arcEv) {
+    if (arcEv.arcId && arcEv.arcId !== 'arc_main' && arcEv.arcId !== 'arc_side') noteOldArc(run, arcEv.arcId);
     run.pendingEvent = arcEv;
     return;
   }
@@ -3147,7 +3178,8 @@ export function chooseEventOption(run, meta, choiceIndex) {
   checkDefeat(run, meta);
   syncMetaFromRun(run, meta);
 
-  if (ev.isStoryArc && run.phase !== 'ended') {
+  // 主线「冷核」和支线每一幕自己写了频道里别的锚点怎么议论，这里只给旧故事链补通用喊话
+  if (ev.isStoryArc && run.phase !== 'ended' && ev.arcId !== 'arc_main' && ev.arcId !== 'arc_side') {
     const hl = `推进了长线大世界剧情【${ev.title}】！`;
     recordWorldEvent(run, hl, 'story_arc');
     pushReactiveBanterThread(run, meta, hl, 'story_arc', getVehicleDisplay(run).shortName, computeVehicleStats(run, meta));
@@ -3251,7 +3283,11 @@ export function enterEndlessMode(run, meta) {
   return { ok: true, msg: run.lastResultText };
 }
 
-function resolveEndingDescriptor(run, victory) {
+function resolveEndingDescriptor(run, victory, meta) {
+  if (victory && !run.endlessMode) {
+    const story = resolveStoryEnding(run, meta);
+    if (story) return story;
+  }
   if (victory || run.endlessMode) {
     const endlessNote = run.endlessMode ? `（无尽极夜远征最终挺进至 ${run.km}km · 深渊第 ${run.endlessRing} 环带！）` : '';
     if (run.hasWeatherTruth) return { id: 'end_ark_truth', title: '真结局 · 拆穿气象阴谋的新世之主', grade: 'S+', desc: `第 ${run.day} 天，你携血雾观测塔的气象武器铁证与停机密钥轰鸣驶入南方赤道方舟！高空冷核幕后黑手被当众拉下神坛，你成为重启人类春天的真正缔造者！${endlessNote}` };
@@ -3302,7 +3338,12 @@ function finishRun(run, meta, victory) {
     }
   }
 
-  const descObj = resolveEndingDescriptor(run, victory);
+  const descObj = resolveEndingDescriptor(run, victory, meta);
+  if (!victory) {
+    const note = storyDeathNote(run);
+    if (note) descObj.desc = `${descObj.desc}\n${note}`;
+    meta.lastDeath = deathRecord(run);
+  }
   if (!meta.unlockedEndings.includes(descObj.id)) meta.unlockedEndings.push(descObj.id);
 
   const origin = ORIGINS.find((o) => o.id === run.originId);
