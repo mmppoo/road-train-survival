@@ -151,7 +151,8 @@ import {
   haptic,
   requestRewardedAction,
 } from './platform/platformBridge.js?v=119';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=120';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=121';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=121';
 import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=119';
 import { icon } from './ui/icons.js?v=119';
 
@@ -3367,6 +3368,7 @@ function renderTrainAssembly() {
           `;
         }).join('')}
       </div>
+      ${hasInterior(run) ? '<button id="btnEnterCabin" class="small-action-btn ice" style="width:100%;margin-top:8px">进入车厢</button>' : ''}
     </div>
 
     ${t3St.available ? `
@@ -3467,6 +3469,18 @@ function renderTrainAssembly() {
     }).join('')}
   `;
 
+  const btnCabin = elTerminal.querySelector('#btnEnterCabin');
+  if (btnCabin) {
+    btnCabin.onclick = async () => {
+      btnCabin.disabled = true;
+      renderer.setSuspended(true);
+      const view = await openInterior(run, {
+        stats: computeVehicleStats(run, meta),
+        onClose: () => { renderer.setSuspended(false); btnCabin.disabled = false; },
+      }).catch((err) => { console.warn('车内视角打开失败：', err); return null; });
+      if (!view) { renderer.setSuspended(false); btnCabin.disabled = false; showToast('车内画面加载失败'); }
+    };
+  }
   elTerminal.querySelectorAll('[data-evolve-branch]').forEach((b) => {
     b.onclick = () => {
       const res = evolveVehicle(run, meta, b.dataset.evolveBranch);

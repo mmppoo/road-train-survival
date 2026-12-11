@@ -48,6 +48,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
   // 实时 3D 公路画面：能加载就用，加载失败或不支持 WebGL 时继续用下面的 2D 画法
   let scene3d = null;
+  let suspended = false; // 车内视角打开时暂停 3D 公路渲染，避免同时跑两套 3D 画面
   let vehicleDirty = true;
   import('./roadScene3d.js?v=120')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
@@ -992,7 +993,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     // 决定是否渲染全屏 60fps 动态公路场景
     const renderLiveRoad = !isPrep && visualMode === 'live';
     // 战斗时顶部画面会收成一条状态栏，3D 不再渲染
-    const use3d = !!scene3d && renderLiveRoad && !currentRun.activeCombat && !document.hidden;
+    const use3d = !!scene3d && renderLiveRoad && !currentRun.activeCombat && !document.hidden && !suspended;
     if (scene3d) scene3d.setActive(use3d);
 
     if (use3d) {
@@ -1182,5 +1183,6 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     getSpeedKmh: () => Math.round(driveState.speedKmh),
     getPaceFactor: () => (scene3d && scene3d.isActive() ? scene3d.getPaceFactor() : 1),
     is3dActive: () => !!(scene3d && scene3d.isActive()),
+    setSuspended: (v) => { suspended = !!v; },
   };
 }

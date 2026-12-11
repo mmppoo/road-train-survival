@@ -3253,3 +3253,38 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     max-height: 214px;
   }
 }
+
+/* ---------- 车内视角（interiorScene3d.js） ---------- */
+.interior-view {
+  position: fixed; inset: 0; z-index: 900; background: #05070b;
+  font-family: var(--font-ui); color: var(--text);
+}
+.interior-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; opacity: 0; transition: opacity 0.6s ease; }
+.interior-view.ready .interior-canvas { opacity: 1; }
+.interior-canvas:active { cursor: grabbing; }
+.interior-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 14px; letter-spacing: 0.2em; pointer-events: none; transition: opacity 0.4s; }
+.interior-view.ready .interior-loading { opacity: 0; }
+.interior-head {
+  position: absolute; left: 0; right: 0; top: 0; padding: 18px 22px 40px;
+  background: linear-gradient(to bottom, rgba(5, 7, 11, 0.78), rgba(5, 7, 11, 0));
+  pointer-events: none;
+}
+.interior-title { font-size: 18px; font-weight: 600; letter-spacing: 0.12em; }
+.interior-temp { margin-top: 6px; font-size: 13px; color: var(--text-dim); letter-spacing: 0.06em; }
+.interior-temp span { margin: 0 8px; color: var(--text-muted); }
+.interior-temp b { font-family: var(--font-mono); font-weight: 600; }
+.interior-temp b.cold { color: #93c5fd; }
+.interior-temp b.warm { color: var(--amber-hi); }
+.interior-close {
+  position: absolute; top: 16px; right: 18px; padding: 8px 16px;
+  border: 1px solid var(--border-hi); border-radius: 4px; background: rgba(8, 12, 18, 0.7);
+  color: var(--text); font-size: 13px; letter-spacing: 0.1em; cursor: pointer;
+}
+.interior-close:hover { border-color: var(--amber); color: var(--amber-hi); }
+.interior-foot {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 22px 18px;
+  background: linear-gradient(to top, rgba(5, 7, 11, 0.8), rgba(5, 7, 11, 0));
+  pointer-events: none; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+}
+.interior-items { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text); letter-spacing: 0.06em; }
+.interior-hint { font-size: 12px; color: var(--text-muted); }
