@@ -2079,15 +2079,15 @@ export function doPrepHustle(run, meta) {
   const maxHustles = 3;
   const used = run.prepHustleCount || 0;
   if (used >= maxHustles) return { ok: false, msg: '前七天紧急货运急单已跑满 3 次，快去抢物资吧！' };
-  if (run.hoursLeft < 10) return { ok: false, msg: '剩余不足 10 小时，来不及跑急单了！' };
+  if (run.hoursLeft < 16) return { ok: false, msg: '剩余不足 16 小时，来不及跑整趟急单了！' };
 
   const stats = computeVehicleStats(run, meta);
-  const earn = Math.round(9500 + stats.maxCargo * 75 + (run.day || 1) * 1200);
+  const earn = Math.round(11500 + stats.maxCargo * 85 + (run.day || 1) * 1400);
   run.prepHustleCount = used + 1;
   run.cash += earn;
-  run.hoursLeft = Math.max(0, run.hoursLeft - 10);
+  run.hoursLeft = Math.max(0, run.hoursLeft - 16);
   run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
-  const msg = `趁全城抢购潮跑了一趟 10 小时紧急包车货运（运力 ${stats.maxCargo}），净赚现金 +¥${earn.toLocaleString()}！（剩余急单 ${maxHustles - run.prepHustleCount} 次）`;
+  const msg = `趁全城抢购潮跑了一趟 16 小时紧急包车货运（运力 ${stats.maxCargo}），净赚现金 +¥${earn.toLocaleString()}！（剩余急单 ${maxHustles - run.prepHustleCount} 次）`;
   run.lastResultText = msg;
   pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
   if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
@@ -2129,14 +2129,14 @@ export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   run.evolved = false;
   run.evolvedBranch = null;
   run.t3Unlocked = false;
-  run.hoursLeft = Math.max(0, run.hoursLeft - 8);
+  run.hoursLeft = Math.max(0, run.hoursLeft - 18);
   run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
   const newStats = computeVehicleStats(run, meta);
   run.armor = newStats.maxArmor;
   if (!meta.ownedCars.includes(target.id)) meta.ownedCars.push(target.id);
   checkAchievements(run, meta);
 
-  const msg = `4S 店实付扣款 -¥${netCost.toLocaleString()}（旧车抵扣 ¥${tradeIn.toLocaleString()}，耗时 8h），成功提走原厂【${target.stockName}】！余款 ¥${run.cash.toLocaleString()}。`;
+  const msg = `4S 店实付扣款 -¥${netCost.toLocaleString()}（旧车抵扣 ¥${tradeIn.toLocaleString()}，验车办牌耗时 18h），成功提走原厂【${target.stockName}】！余款 ¥${run.cash.toLocaleString()}。`;
   run.lastResultText = msg;
   pushLog(run, msg);
 
@@ -2256,7 +2256,7 @@ export function installChassisUpgrade(run, meta, upgradeId) {
   if (run.phase === 'prep') {
     const vipDisc = run.fingerId === 'vip_blackcard' ? 0.2 : 0;
     const cashCost = Math.max(500, Math.round(up.prepCostCash * (1 - (origin?.carDiscount || 0)) * (1 - wbDiscount - zhouDisc - vipDisc)));
-    const buildHours = up.prepHours || 5;
+    const buildHours = up.prepHours || 12;
     if (run.cash < cashCost) return { ok: false, msg: `现金不足 ¥${cashCost.toLocaleString()}` };
     run.cash -= cashCost;
     run.hoursLeft = Math.max(0, run.hoursLeft - buildHours);
@@ -2846,6 +2846,30 @@ export function chooseEventOption(run, meta, choiceIndex) {
 
   const prevSupplyKeys = run.supplyKeys;
   const prevBlackboxKeys = run.blackboxKeys;
+  const snap = {
+    cash: run.cash || 0,
+    fuel: run.fuel || 0,
+    food: run.food || 0,
+    scrap: run.scrap || 0,
+    med: run.med || 0,
+    armor: run.armor || 0,
+    morale: run.morale || 0,
+    km: run.km || 0,
+    hoursLeft: run.hoursLeft || 0,
+    goldLoot: run.goldLoot || 0,
+    bioCrystals: run.bioCrystals || 0,
+    techChips: run.techChips || 0,
+    crewIds: (run.crew || []).map((c) => c.id),
+    grudgeCount: (run.grudges || []).length,
+    intelCount: run.intel ? run.intel.size : 0,
+    hasWeatherTruth: !!run.hasWeatherTruth,
+    itemCounts: { ...(run.items || {}) },
+    rep: { ...(run.rep || {}) },
+    shopAtk: run.shopBuffs?.attack || 0,
+    shopArm: run.shopBuffs?.maxArmor || 0,
+    shopWarm: run.shopBuffs?.warmth || 0,
+    bp: meta?.blueprintPts || 0,
+  };
 
   const helpers = {
     resolveCombat: (s, power, name, opts) => {
@@ -2887,10 +2911,101 @@ export function chooseEventOption(run, meta, choiceIndex) {
     if (!meta.intel.includes(code)) meta.intel.push(code);
   }
 
+  // 计算本次决定的精准得失清单（让玩家清楚看到获得了什么 / 失去了什么！）
+  const deltas = [];
+  const pushNumDelta = (label, diff, fmt) => {
+    if (!diff) return;
+    deltas.push({
+      label,
+      amountText: fmt ? fmt(diff) : (diff > 0 ? `+${diff}` : `${diff}`),
+      kind: diff > 0 ? 'gain' : 'loss',
+    });
+  };
+  pushNumDelta('现金', (run.cash || 0) - snap.cash, (d) => `${d > 0 ? '+' : '-'}¥${Math.abs(d).toLocaleString()}`);
+  pushNumDelta('柴油', (run.fuel || 0) - snap.fuel, (d) => `${d > 0 ? '+' : ''}${d}L`);
+  pushNumDelta('口粮', (run.food || 0) - snap.food, (d) => `${d > 0 ? '+' : ''}${d}天`);
+  pushNumDelta('废铁', (run.scrap || 0) - snap.scrap);
+  pushNumDelta('药品', (run.med || 0) - snap.med);
+  pushNumDelta('车甲', (run.armor || 0) - snap.armor);
+  pushNumDelta('士气', (run.morale || 0) - snap.morale);
+  pushNumDelta('里程', (run.km || 0) - snap.km, (d) => `${d > 0 ? '+' : ''}${d}km`);
+  pushNumDelta('筹备时间', (run.hoursLeft || 0) - snap.hoursLeft, (d) => `${d > 0 ? '+' : ''}${d}h`);
+  pushNumDelta('黄金', (run.goldLoot || 0) - snap.goldLoot);
+  pushNumDelta('变异晶核', (run.bioCrystals || 0) - snap.bioCrystals);
+  pushNumDelta('军工芯片', (run.techChips || 0) - snap.techChips);
+  pushNumDelta('空投钥匙', deltaSupply);
+  pushNumDelta('绝密黑盒', deltaBB);
+  pushNumDelta('蓝图积分', (meta?.blueprintPts || 0) - snap.bp);
+  pushNumDelta('永久战力', (run.shopBuffs?.attack || 0) - snap.shopAtk);
+  pushNumDelta('护甲上限', (run.shopBuffs?.maxArmor || 0) - snap.shopArm);
+  pushNumDelta('永久保暖', (run.shopBuffs?.warmth || 0) - snap.shopWarm, (d) => `${d > 0 ? '+' : ''}${d}℃`);
+
+  const newCrew = (run.crew || []).filter((c) => !snap.crewIds.includes(c.id));
+  for (const nc of newCrew) deltas.push({ label: '专家入队', amountText: nc.name, kind: 'gain' });
+  for (const it of TACTICAL_ITEMS) {
+    const diff = (run.items?.[it.id] || 0) - (snap.itemCounts[it.id] || 0);
+    if (diff !== 0) deltas.push({ label: it.name, amountText: diff > 0 ? `+${diff}` : `${diff}`, kind: diff > 0 ? 'gain' : 'loss' });
+  }
+  const repNames = { caravan: '商盟声望', military: '军工声望', survivor: '幸存者声望', syndicate: '黑市声望' };
+  for (const [fk, fn] of Object.entries(repNames)) {
+    const diff = (run.rep?.[fk] || 0) - (snap.rep[fk] || 0);
+    if (diff !== 0) deltas.push({ label: fn, amountText: diff > 0 ? `+${diff}` : `${diff}`, kind: diff > 0 ? 'gain' : 'loss' });
+  }
+  if ((run.intel ? run.intel.size : 0) > snap.intelCount) {
+    deltas.push({ label: '黑匣情报', amountText: `+${run.intel.size - snap.intelCount}`, kind: 'info' });
+  }
+  if (!snap.hasWeatherTruth && run.hasWeatherTruth) {
+    deltas.push({ label: '气象武器铁证', amountText: '已掌握', kind: 'info' });
+  }
+  if ((run.grudges || []).length > snap.grudgeCount) {
+    deltas.push({ label: '恩怨簿', amountText: `+${run.grudges.length - snap.grudgeCount}`, kind: 'info' });
+  }
+
   checkMilestoneUnlocks(meta);
   checkAchievements(run, meta);
   checkDefeat(run, meta);
   syncMetaFromRun(run, meta);
+
+  const outcome = (!run.activeCombat && run.phase !== 'ended')
+    ? {
+        title: ev.title,
+        choiceLabel: choice.label,
+        banner: ev.banner || SCENE_ASSETS.prepGarage,
+        text,
+        deltas,
+      }
+    : null;
+  run.lastEventOutcome = outcome;
+
+  return { ok: true, text, deltas, outcome };
+}
+
+export function clearEventOutcome(run) {
+  if (run) run.lastEventOutcome = null;
+}
+
+// 终极防卡死兜底：若任意事件因资源归零导致全部选项不可用，允许安全脱离！
+export function dismissPendingEvent(run) {
+  const ev = run?.pendingEvent;
+  if (!ev) return { ok: false, msg: '当前无待处理事件' };
+  const hasAnyValid = (ev.choices || []).some((c) => {
+    if (c.costCash && run.cash < c.costCash) return false;
+    if (c.check && !c.check(run)) return false;
+    return true;
+  });
+  if (hasAnyValid) return { ok: false, msg: '当前仍有可选决策，请做出选择' };
+  run.pendingEvent = null;
+  run.armedItemId = null;
+  const text = `资源或条件不足，你权衡利弊后选择暂时脱离【${ev.title}】，保存实力继续前行。`;
+  run.lastResultText = text;
+  run.lastEventOutcome = {
+    title: ev.title,
+    choiceLabel: '资源不足 · 暂且撤离',
+    banner: ev.banner || SCENE_ASSETS.prepGarage,
+    text,
+    deltas: [{ label: '安全脱离', amountText: '无损失', kind: 'info' }],
+  };
+  pushLog(run, text);
   return { ok: true, text };
 }
 

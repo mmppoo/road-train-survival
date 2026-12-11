@@ -75,8 +75,23 @@ import {
   getVehicleUltimate,
   scavengeStop,
   chooseEventOption,
+  clearEventOutcome,
+  dismissPendingEvent,
   rollGacha,
 } from '../src/engine/gameEngine.js';
+import {
+  PREP_EVENTS,
+  HIGHWAY_EVENTS,
+  PLAYER_MIRRORS,
+  WRECK_NOTES,
+  buildPrestigeCarEvent,
+  buildDay8ClimaxEvent,
+  buildZoneBossEvent,
+  buildMirrorEncounterEvent,
+  buildWreckEvent,
+  buildMonsterEncounterEvent,
+} from '../src/data/events.js';
+import { HIGHWAY_ZONES } from '../src/data/catalog.js';
 
 test('v8.0 15款全系载具（含自行车/电动车/三轮车）与16金手指、6行动实景配置完整性', () => {
   assert.equal(VEHICLE_CATALOG.length, 15);
@@ -496,7 +511,7 @@ test('v8.0 出身/载具/16金手指逐个解锁与钻石直购、真实买车�
   assert.equal(runBike.carId, 'ebike');
   assert.equal(runBike.cash, 26000 - 3800);
 
-  // 4. 4S 店置换新车：未解锁车型被拦截，已解锁车型精准扣净差价并耗 8h
+  // 4. 4S 店置换新车：未解锁车型被拦截，已解锁车型精准扣净差价并耗 18h
   runBike.cash = 900000;
   assert.equal(buyOrUpgradeVehicle(runBike, meta2, 'supercar').ok, false, '未解锁车型不可在4S店购买');
   const cashBeforeUpgrade = runBike.cash;
@@ -504,17 +519,17 @@ test('v8.0 出身/载具/16金手指逐个解锁与钻石直购、真实买车�
   const upRes = buyOrUpgradeVehicle(runBike, meta2, 'wuling');
   assert.equal(upRes.ok, true);
   assert.equal(runBike.carId, 'wuling');
-  assert.equal(hrsBeforeUpgrade - runBike.hoursLeft, 8, '4S店提车必须耗时 8h');
+  assert.equal(hrsBeforeUpgrade - runBike.hoursLeft, 18, '4S店提车必须耗时 18h');
   assert.ok(cashBeforeUpgrade - runBike.cash > 14000, '4S店置换五菱必须扣除净差价');
 
-  // 5. 汽修改装必须扣除真实施工工时（驻车柴暖 = 4h，雪地胎 = 5h）且刷新天数
+  // 5. 汽修改装必须扣除真实施工工时（驻车柴暖 = 12h，雪地胎 = 16h）且刷新天数
   const hrsBeforeMod = runBike.hoursLeft;
   const modRes = installChassisUpgrade(runBike, meta2, 'heater');
   assert.equal(modRes.ok, true);
-  assert.equal(hrsBeforeMod - runBike.hoursLeft, 4, '安装驻车柴暖必须消耗 4h 施工时间');
+  assert.equal(hrsBeforeMod - runBike.hoursLeft, 12, '安装驻车柴暖必须消耗 12h 施工时间');
 
-  // 6. 剩 3h 时装需 5h 的雪地胎 → 精准归零并切入第 8 天大断电！
-  runBike.hoursLeft = 3;
+  // 6. 剩 10h 时装需 16h 的雪地胎 → 精准归零并切入第 8 天大断电！
+  runBike.hoursLeft = 10;
   const modTrans = installChassisUpgrade(runBike, meta2, 'snow_tires');
   assert.equal(modTrans.ok, true);
   assert.equal(modTrans.transitioned, true);
@@ -531,4 +546,53 @@ test('v8.0 出身/载具/16金手指逐个解锁与钻石直购、真实买车�
   doPrepAction(runFurnace, meta3, 'skip_to_day8');
   chooseEventOption(runFurnace, meta3, 0);
   assert.ok(computeVehicleStats(runFurnace, meta3).insideTemp > 0, '永燃柴暖炉金手指应令裸车第8天保持温暖');
+});
+
+test('v8.1 全量零资源防卡死审计 + 决策得失结构化反馈 + 兜底安全撤离', () => {
+  const zeroRun = {
+    cash: 0, fuel: 0, food: 0, scrap: 0, med: 0, morale: 50, armor: 50,
+    goldLoot: 0, bioCrystals: 0, techChips: 0, intel: new Set(), crew: [],
+    grudges: [{ name: '林薇薇' }], installedUpgrades: [], trailers: [],
+    worldFlags: {}, arcProgress: {}, rep: { caravan: 0, military: 0, survivor: 0, syndicate: 0 },
+    items: {}, shopBuffs: {}, stance: 'normal', km: 500,
+  };
+  const allEvents = [
+    ...PREP_EVENTS,
+    buildPrestigeCarEvent('测试车'),
+    buildDay8ClimaxEvent(zeroRun),
+    ...HIGHWAY_EVENTS,
+    ...HIGHWAY_ZONES.map((z) => buildZoneBossEvent(z)),
+    ...PLAYER_MIRRORS.map((m) => buildMirrorEncounterEvent(m)),
+    ...WRECK_NOTES.map((w) => buildWreckEvent(w)),
+    ...MONSTER_CATALOG.map((m) => buildMonsterEncounterEvent(m, true)),
+  ];
+  for (const ev of allEvents) {
+    const playable = ev.choices.filter((c) => !(c.costCash && zeroRun.cash < c.costCash) && !(c.check && !c.check(zeroRun)));
+    assert.ok(playable.length >= 1, `事件 ${ev.id} (${ev.title}) 在零资源下无可选保底选项，存在卡死风险！`);
+  }
+
+  // 验证决策后自动生成精准得失清单（获得/失去）与反馈卡片
+  const meta = createInitialMeta();
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+  run.cash = 10000;
+  run.pendingEvent = PREP_EVENTS.find((e) => e.id === 'prep_mechanic');
+  const res = chooseEventOption(run, meta, 1); // 花 ¥6,000 换 +28 废铁
+  assert.equal(res.ok, true);
+  assert.ok(res.deltas.some((d) => d.label === '现金' && d.kind === 'loss' && d.amountText === '-¥6,000'));
+  assert.ok(res.deltas.some((d) => d.label === '废铁' && d.kind === 'gain' && d.amountText === '+28'));
+  assert.ok(run.lastEventOutcome && run.lastEventOutcome.deltas.length >= 2);
+  clearEventOutcome(run);
+  assert.equal(run.lastEventOutcome, null);
+
+  // 验证极端合成全锁事件可通过 dismissPendingEvent 安全退出
+  run.cash = 0;
+  run.pendingEvent = {
+    id: 'synth_locked',
+    title: '测试全锁事件',
+    choices: [{ label: '花100万', costCash: 1000000, effect: () => 'x' }],
+  };
+  const dis = dismissPendingEvent(run);
+  assert.equal(dis.ok, true);
+  assert.equal(run.pendingEvent, null);
+  assert.ok(run.lastEventOutcome);
 });

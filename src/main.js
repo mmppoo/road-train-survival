@@ -33,7 +33,7 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=80';
+} from './data/catalog.js?v=81';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -106,10 +106,12 @@ import {
   scavengeStop,
   campRepair,
   chooseEventOption,
+  clearEventOutcome,
+  dismissPendingEvent,
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=80';
+} from './engine/gameEngine.js?v=81';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -125,9 +127,9 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=80';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=80';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=80';
+} from './platform/platformBridge.js?v=81';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=81';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=81';
 import { icon } from './ui/icons.js?v=80';
 
 initPlatform();
@@ -1741,6 +1743,12 @@ function renderMainTerminal() {
       </div>
     ` : '';
 
+    const hasAnyValidChoice = visibleChoices.some(({ c }) => {
+      if (c.costCash && run.cash < c.costCash) return false;
+      if (c.check && !c.check(run)) return false;
+      return true;
+    });
+
     elTerminal.innerHTML = `
       <div class="event-card ${cardClass}">
         ${ev.banner ? `<img class="event-banner" src="${ev.banner}" alt="${ev.title}" />` : ''}
@@ -1780,6 +1788,12 @@ function renderMainTerminal() {
                 </button>
               `;
             }).join('')}
+            ${!hasAnyValidChoice ? `
+              <button class="opt-btn fallback-exit" id="btnDismissLockedEvent">
+                <span class="opt-main">资源/资金不足 · 暂时撤离（免费保底退出）</span>
+                <span class="opt-sub"><span class="opt-tag">防卡死安全撤离 · 无额外损耗</span></span>
+              </button>
+            ` : ''}
           </div>
         </div>
       </div>
@@ -1793,16 +1807,95 @@ function renderMainTerminal() {
         renderMainTerminal();
       };
     });
+    const btnDismiss = document.getElementById('btnDismissLockedEvent');
+    if (btnDismiss) {
+      btnDismiss.onclick = () => {
+        const res = dismissPendingEvent(run);
+        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+        SFX.click();
+        elTerminal.scrollTop = 0;
+        persistState();
+        render();
+      };
+    }
     elTerminal.querySelectorAll('[data-choice-idx]').forEach((b) => {
       b.onclick = () => {
         const res = chooseEventOption(run, meta, Number(b.dataset.choiceIdx));
         if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
         SFX.click();
         haptic('light');
+        if (Array.isArray(res.deltas) && res.deltas.length > 0) {
+          const brief = res.deltas.slice(0, 3).map((d) => `${d.label} ${d.amountText}`).join(' · ');
+          showToast(brief);
+        }
+        elTerminal.scrollTop = 0;
         persistState();
         render();
       };
     });
+    return;
+  }
+
+  // v8.1 决策结果即时反馈卡片（明确展示获得了什么 / 失去了什么！）
+  if (run.lastEventOutcome) {
+    const out = run.lastEventOutcome;
+    const gains = (out.deltas || []).filter((d) => d.kind === 'gain');
+    const losses = (out.deltas || []).filter((d) => d.kind === 'loss');
+    const infos = (out.deltas || []).filter((d) => d.kind === 'info');
+    elTerminal.innerHTML = `
+      <div class="outcome-card">
+        <div class="outcome-hero">
+          <img src="${out.banner || SCENE_ASSETS.prepGarage}" alt="${out.title}" />
+          <div class="outcome-hero-overlay">
+            <span class="outcome-badge">${icon('check', 11)} 决定结算 · 得失清单</span>
+            <div class="outcome-title">${out.title}</div>
+          </div>
+        </div>
+        <div class="outcome-body">
+          <div class="outcome-choice-quote">你的决定：${out.choiceLabel}</div>
+
+          ${(out.deltas && out.deltas.length > 0) ? `
+            <div class="delta-section">
+              ${gains.length > 0 ? `
+                <div class="delta-group-label gain">获得</div>
+                <div class="delta-grid">
+                  ${gains.map((d) => `<span class="delta-pill gain">${d.label} <strong>${d.amountText}</strong></span>`).join('')}
+                </div>
+              ` : ''}
+              ${losses.length > 0 ? `
+                <div class="delta-group-label loss">消耗 / 失去</div>
+                <div class="delta-grid">
+                  ${losses.map((d) => `<span class="delta-pill loss">${d.label} <strong>${d.amountText}</strong></span>`).join('')}
+                </div>
+              ` : ''}
+              ${infos.length > 0 ? `
+                <div class="delta-group-label info">状态与线索变动</div>
+                <div class="delta-grid">
+                  ${infos.map((d) => `<span class="delta-pill info">${d.label} <strong>${d.amountText}</strong></span>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          ` : `
+            <div class="delta-grid">
+              <span class="delta-pill info">无直接资源增减</span>
+            </div>
+          `}
+
+          <div class="outcome-text">${out.text}</div>
+
+          <button class="btn-ignite" id="btnAckOutcome" style="min-height:44px;font-size:13.5px">
+            ${icon('check', 14)} 确认结果并继续
+          </button>
+        </div>
+      </div>
+    `;
+    document.getElementById('btnAckOutcome').onclick = () => {
+      SFX.click();
+      clearEventOutcome(run);
+      elTerminal.scrollTop = 0;
+      persistState();
+      render();
+    };
     return;
   }
 
@@ -2230,17 +2323,17 @@ function renderPrepMarketsView() {
   const flashCost = flashDeal ? Math.max(500, Math.round(flashDeal.cost * (1 - disc))) : 0;
   const hustleLeft = Math.max(0, 3 - (run.prepHustleCount || 0));
   const prepStats = computeVehicleStats(run, meta);
-  const hustleEarn = Math.round(9500 + prepStats.maxCargo * 75 + (run.day || 1) * 1200);
+  const hustleEarn = Math.round(11500 + prepStats.maxCargo * 85 + (run.day || 1) * 1400);
 
   // 主行动地图视图（一屏 2×3 实景行动大图卡，清爽无堆砌！）
   if (!prepLocationId) {
     const locMeta = [
-      { id: 'supermarket', title: '去超市',   ico: 'shop',     pill: news.priceMult > 1 ? `涨价${news.label}` : '囤粮', sub: '真空牛肉 / 自热火锅 / 睡袋', img: SCENE_ASSETS.supermarket, alert: !ready.hasFood },
-      { id: 'pharmacy',    title: '去医院',   ico: 'hospital', pill: '抢药', sub: '抗生素 / 冻伤膏 / 手术箱', img: SCENE_ASSETS.hospital, alert: false },
-      { id: 'gas_hardware',title: '油站五金', ico: 'fuel',     pill: '油+钢', sub: '负35号柴油 / 特种钢板', img: SCENE_ASSETS.gasStation, alert: !ready.hasFuel },
-      { id: 'garage_mod',  title: '汽修改装', ico: 'wrench',   pill: '耗时4-6h', sub: '装柴暖 / 雪地胎 / 防撞梁', img: SCENE_ASSETS.garageMod, alert: !ready.hasWarmth },
-      { id: 'dealership',  title: '4S店提车', ico: 'truck',    pill: '15款车', sub: '换购原厂车（真实扣款）', img: SCENE_ASSETS.dealership, alert: false },
-      { id: 'bank',        title: '金融货运', ico: 'vault',    pill: flashDeal && !flashDeal.bought ? '今日捡漏!' : `急单${hustleLeft}/3`, sub: '急单赚钱 / 捡漏 / 套现信托', img: SCENE_ASSETS.freight, alert: flashDeal && !flashDeal.bought },
+      { id: 'supermarket', title: '去超市',   ico: 'shop',     pill: news.priceMult > 1 ? `10-22h·${news.label}` : '耗时10-22h', sub: '真空牛肉 / 自热火锅 / 睡袋', img: SCENE_ASSETS.supermarket, alert: !ready.hasFood },
+      { id: 'pharmacy',    title: '去医院',   ico: 'hospital', pill: '耗时10-18h', sub: '抗生素 / 冻伤膏 / 手术箱', img: SCENE_ASSETS.hospital, alert: false },
+      { id: 'gas_hardware',title: '油站五金', ico: 'fuel',     pill: '耗时10-20h', sub: '负35号柴油 / 特种钢板', img: SCENE_ASSETS.gasStation, alert: !ready.hasFuel },
+      { id: 'garage_mod',  title: '汽修改装', ico: 'wrench',   pill: '施工12-20h', sub: '装柴暖 / 雪地胎 / 防撞梁', img: SCENE_ASSETS.garageMod, alert: !ready.hasWarmth },
+      { id: 'dealership',  title: '4S店提车', ico: 'truck',    pill: '提车18h', sub: '换购原厂车（真实扣款）', img: SCENE_ASSETS.dealership, alert: false },
+      { id: 'bank',        title: '金融货运', ico: 'vault',    pill: flashDeal && !flashDeal.bought ? '今日捡漏!' : `急单16h(${hustleLeft}/3)`, sub: '急单赚钱 / 捡漏 / 套现信托', img: SCENE_ASSETS.freight, alert: flashDeal && !flashDeal.bought },
     ];
 
     elTerminal.innerHTML = `
@@ -2278,6 +2371,8 @@ function renderPrepMarketsView() {
           <span class="act-sub">余钱 30% 自动存信托</span>
         </button>
       </div>
+
+      ${run.lastResultText ? `<div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>` : ''}
     `;
 
     elTerminal.querySelectorAll('[data-open-loc]').forEach((b) => {
@@ -2341,7 +2436,7 @@ function renderPrepMarketsView() {
 
     bodyHtml = `
       <div class="section-label">
-        <span>旧车抵扣 ¥${tradeIn.toLocaleString()} · 提车扣实付现金+8h</span>
+        <span>旧车抵扣 ¥${tradeIn.toLocaleString()} · 提车扣实付现金+18h</span>
         <span style="color:#fde68a">余 ¥${run.cash.toLocaleString()}</span>
       </div>
       <div class="cat-filter-bar">
@@ -2372,7 +2467,7 @@ function renderPrepMarketsView() {
                   </button>
                 ` : `
                   <button class="small-action-btn" style="width:100%;margin-top:6px" data-buy-car="${c.id}" ${isCur || !canBuy ? 'disabled' : ''}>
-                    ${isCur ? '当前座驾' : canBuy ? `实付 -¥${net.toLocaleString()} (8h)` : `差 ¥${(net - run.cash).toLocaleString()}`}
+                    ${isCur ? '当前座驾' : canBuy ? `实付 -¥${net.toLocaleString()} (18h)` : `差 ¥${(net - run.cash).toLocaleString()}`}
                   </button>
                 `}
               </div>
@@ -2395,8 +2490,8 @@ function renderPrepMarketsView() {
         </div>
       ` : ''}
 
-      <button class="act-btn" id="btnPrepHustle" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.1)" ${hustleLeft <= 0 || run.hoursLeft < 10 ? 'disabled' : ''}>
-        <span class="act-title" style="color:#7dd3fc">${icon('cargo', 13)} 接末日前急单包车货运（耗 10h · 净赚 +¥${hustleEarn.toLocaleString()}）</span>
+      <button class="act-btn" id="btnPrepHustle" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.1)" ${hustleLeft <= 0 || run.hoursLeft < 16 ? 'disabled' : ''}>
+        <span class="act-title" style="color:#7dd3fc">${icon('cargo', 13)} 接末日前急单包车货运（耗 16h · 净赚 +¥${hustleEarn.toLocaleString()}）</span>
         <span class="act-sub">${hustleLeft > 0 ? `利用当前货舱运力(${prepStats.maxCargo})抢赚快钱去4S店换车！余 ${hustleLeft}/3 次` : '前七天急单额度已跑满'}</span>
       </button>
 
@@ -2567,7 +2662,7 @@ function renderTrainAssembly() {
     const lockedInPrep = isPrep && up.phase === 'highway';
     const prepCost = Math.round(up.prepCostCash * (1 - (origin?.carDiscount || 0)) * (1 - wbDiscount - zhouDisc));
     const hwCost = Math.max(6, Math.round(up.scrapCost * (1 - wbDiscount - zhouDisc)));
-    const prepHours = up.prepHours || 5;
+    const prepHours = up.prepHours || 12;
     const costText = isPrep ? `¥${prepCost.toLocaleString()} · ${prepHours}h` : `${hwCost}废铁`;
     const counterTags = (up.counterFactions || []).map((fid) => {
       const f = MONSTER_FACTIONS[fid];

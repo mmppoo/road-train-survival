@@ -97,9 +97,9 @@ export const PREP_NEWS_TICKER = [
 ];
 
 export const CASH_OUT_OPTIONS = [
-  { id: 'co_gadgets',  name: '变卖数码家电与闲置手表', hours: 6,  gain: 18000, desc: '跑一趟二手回收与典当行，快进快出立刻变现。' },
-  { id: 'co_credit',   name: '刷爆各大银行信用卡与消费贷', hours: 10, gain: 48000, desc: '反正第 8 天银行服务器全冻成冰块，额度不刷白不刷！' },
-  { id: 'co_mortgage', name: '低价急抛车位/房产抵押过桥', hours: 16, gain: 95000, demoBonus: 50000, desc: '签加急抵押协议套出大额现金（拆迁户额外多套 ¥50,000）。' },
+  { id: 'co_gadgets',  name: '变卖数码家电与闲置手表', hours: 10, gain: 18000, desc: '跑一趟二手回收与典当行（往返+清点耗时 10h），快进快出立刻变现。' },
+  { id: 'co_credit',   name: '刷爆各大银行信用卡与消费贷', hours: 16, gain: 48000, desc: '跑遍网点与套现渠道（耗时 16h），反正第 8 天银行服务器全冻成冰块！' },
+  { id: 'co_mortgage', name: '低价急抛车位/房产抵押过桥', hours: 24, gain: 95000, demoBonus: 50000, desc: '整日奔走签加急抵押协议套出大额现金（耗时 24h，拆迁户额外多套 ¥50,000）。' },
 ];
 
 export const ORIGINS = [
@@ -542,11 +542,11 @@ export const HIGHWAY_SHOPS = [
 // ==========================================
 export const CHASSIS_UPGRADES = [
   // —— 和平年代汽修厂可合法安装（前 7 天花现金且消耗真实改装工时，第 8 天后花废铁） ——
-  { id: 'heater',      phase: 'any',     name: '驻车柴暖恒温系统', slot: 'cabin',  rarity: 'blue',   prepCostCash: 11000, prepHours: 4, scrapCost: 18, armorBonus: 0,  attackBonus: 0,  warmthBonus: 36, desc: '【合法民用 · 耗时4h】房车标准独立柴油暖风，零下六十度在车里穿短袖吃火锅。' },
-  { id: 'snow_tires',  phase: 'any',     name: '越野雪地钉胎与升高悬架', slot: 'wheel', rarity: 'blue', prepCostCash: 14500, prepHours: 5, scrapCost: 20, armorBonus: 22, attackBonus: 10, warmthBonus: 0, speedBonus: 5, fixesLowClearance: true, desc: '【合法越野 · 耗时5h】升高底盘并换装全地形防滑雪地胎，彻底解决超跑/猎装深雪托底，每日推进 +5km。' },
-  { id: 'bumper',      phase: 'any',     name: '隐藏式加强防撞钢梁', slot: 'front', rarity: 'blue',  prepCostCash: 13000, prepHours: 4, scrapCost: 20, armorBonus: 36, attackBonus: 18, warmthBonus: 0, desc: '【合法加固 · 耗时4h】保险杠内藏高强度槽钢，雪路剐蹭和撞开杂物毫不费力。' },
-  { id: 'solar',       phase: 'any',     name: '车顶折叠光伏电板', slot: 'rear',   rarity: 'purple', prepCostCash: 28000, prepHours: 6, scrapCost: 30, armorBonus: 10, attackBonus: 6,  warmthBonus: 14, fuelSave: 3, desc: '【合法房车 · 耗时6h】车顶太阳能蓄电阵列，大幅减轻柴油发电负担，每日省油 3L。' },
-  { id: 'hitch',       phase: 'any',     name: '合规重型拖车方口', slot: 'hitch',  rarity: 'purple', prepCostCash: 32000, prepHours: 6, scrapCost: 34, armorBonus: 18, attackBonus: 8,  warmthBonus: 0, extraTrailerSlot: 2, desc: '【合法牵引 · 耗时6h】加固大梁牵引方口，为末日后挂接额外 2 节拖挂车厢打好底盘基础。' },
+  { id: 'heater',      phase: 'any',     name: '驻车柴暖恒温系统', slot: 'cabin',  rarity: 'blue',   prepCostCash: 11000, prepHours: 12, scrapCost: 18, armorBonus: 0,  attackBonus: 0,  warmthBonus: 36, desc: '【合法民用 · 施工12h】房车标准独立柴油暖风，零下六十度在车里穿短袖吃火锅。' },
+  { id: 'snow_tires',  phase: 'any',     name: '越野雪地钉胎与升高悬架', slot: 'wheel', rarity: 'blue', prepCostCash: 14500, prepHours: 16, scrapCost: 20, armorBonus: 22, attackBonus: 10, warmthBonus: 0, speedBonus: 5, fixesLowClearance: true, desc: '【合法越野 · 施工16h】升高底盘并换装全地形防滑雪地胎，彻底解决超跑/猎装深雪托底，每日推进 +5km。' },
+  { id: 'bumper',      phase: 'any',     name: '隐藏式加强防撞钢梁', slot: 'front', rarity: 'blue',  prepCostCash: 13000, prepHours: 14, scrapCost: 20, armorBonus: 36, attackBonus: 18, warmthBonus: 0, desc: '【合法加固 · 施工14h】保险杠内藏高强度槽钢，雪路剐蹭和撞开杂物毫不费力。' },
+  { id: 'solar',       phase: 'any',     name: '车顶折叠光伏电板', slot: 'rear',   rarity: 'purple', prepCostCash: 28000, prepHours: 18, scrapCost: 30, armorBonus: 10, attackBonus: 6,  warmthBonus: 14, fuelSave: 3, desc: '【合法房车 · 施工18h】车顶太阳能蓄电阵列，大幅减轻柴油发电负担，每日省油 3L。' },
+  { id: 'hitch',       phase: 'any',     name: '合规重型拖车方口', slot: 'hitch',  rarity: 'purple', prepCostCash: 32000, prepHours: 20, scrapCost: 34, armorBonus: 18, attackBonus: 8,  warmthBonus: 0, extraTrailerSlot: 2, desc: '【合法牵引 · 施工20h】加固大梁牵引方口，为末日后挂接额外 2 节拖挂车厢打好底盘基础。' },
 
   // —— 末日武装爆改（仅限第 8 天断电进入末日后，在公路花废铁焊装！装满 2 件即可触发分支进化！） ——
   { id: 'plow',           phase: 'highway', name: '破冰倒刺重型撞角',   slot: 'plow',   rarity: 'purple', prepCostCash: 0, scrapCost: 24, armorBonus: 44, attackBonus: 32, warmthBonus: 0, counterFactions: ['mutant'], desc: '【末日武装】车头焊满倒刺破冰铲，撞碎雪墙且对【极寒变异兽】额外克制！' },
@@ -639,46 +639,46 @@ export const GOLDEN_FINGERS = [
 
 export const PREP_MARKETS = [
   {
-    id: 'supermarket', name: '仓储大超市', short: '去超市', badge: '囤真空肉 · 罐头 · 睡袋', banner: SCENE_ASSETS.supermarket,
-    desc: '趁暴雪前货架还满，抓紧囤自热火锅、冻牛肉和羽绒睡袋！注意：第 4 天起全城恐慌物价将分阶上涨！',
+    id: 'supermarket', name: '仓储大超市', short: '去超市', badge: '往返排队 10-22h · 囤粮', banner: SCENE_ASSETS.supermarket,
+    desc: '全城抢购排长龙！开车往返加搬货每次需耗时 10~22 小时，请精打细算规划 7 天行程！',
     items: [
-      { id: 'sm_noodle', name: '自热火锅与方便面整箱', cost: 2600, hours: 4, desc: '零下五十度车里吃一口热毛肚，士气瞬间拉满', food: 4, morale: 4 },
-      { id: 'sm_meat',   name: '冷库真空酱牛肉与午餐肉托盘', cost: 6500, hours: 6, desc: '高蛋白耐冻，够撑一整周高强度赶路', food: 9 },
-      { id: 'sm_warm',   name: '极地鹅绒睡袋与暖宝宝大礼包', cost: 5400, hours: 5, desc: '抗寒应急物资，车内士气与备料双补', food: 4, morale: 12, scrap: 5 },
-      { id: 'sm_bulk',   name: '包场扫货 · 搬空仓储超市两排货架', cost: 17500, hours: 10, desc: '直接拉满整车口粮与热饮补给', food: 22, morale: 10 },
+      { id: 'sm_noodle', name: '自热火锅与方便面整箱', cost: 2600, hours: 10, desc: '零下五十度车里吃一口热毛肚，士气瞬间拉满', food: 4, morale: 4 },
+      { id: 'sm_meat',   name: '冷库真空酱牛肉与午餐肉托盘', cost: 6500, hours: 14, desc: '高蛋白耐冻，够撑一整周高强度赶路', food: 9 },
+      { id: 'sm_warm',   name: '极地鹅绒睡袋与暖宝宝大礼包', cost: 5400, hours: 12, desc: '抗寒应急物资，车内士气与备料双补', food: 4, morale: 12, scrap: 5 },
+      { id: 'sm_bulk',   name: '包场扫货 · 搬空仓储超市两排货架', cost: 17500, hours: 22, desc: '直接拉满整车口粮与热饮补给', food: 22, morale: 10 },
     ],
   },
   {
-    id: 'pharmacy', name: '市立医院与大药房', short: '去医院', badge: '抢抗生素 · 急救包 · 冻伤膏', banner: SCENE_ASSETS.hospital,
-    desc: '末日里一盒头孢能换半桶柴油！趁断电前冲进市立医院与连锁大药房，备足抗生素、冻伤膏与战地手术箱。',
+    id: 'pharmacy', name: '市立医院与大药房', short: '去医院', badge: '往返排队 10-18h · 抢药', banner: SCENE_ASSETS.hospital,
+    desc: '医院药房人满为患，往返挂号采购耗时 10~18 小时！备足抗生素与战地手术箱，末日能换半桶油。',
     items: [
-      { id: 'ph_kit', name: '家用冻伤与消炎急救药盒', cost: 3400, hours: 4, desc: '抗生素、退烧药、冻伤膏与净水片', med: 3 },
-      { id: 'ph_pro', name: '院前全套战地手术急救箱', cost: 11500, hours: 7, desc: '重伤冻伤通通能救，流浪商队硬通货', med: 8, morale: 6 },
+      { id: 'ph_kit', name: '家用冻伤与消炎急救药盒', cost: 3400, hours: 10, desc: '抗生素、退烧药、冻伤膏与净水片', med: 3 },
+      { id: 'ph_pro', name: '院前全套战地手术急救箱', cost: 11500, hours: 18, desc: '重伤冻伤通通能救，流浪商队硬通货', med: 8, morale: 6 },
     ],
   },
   {
-    id: 'gas_hardware', name: '加油站与五金城', short: '油站五金', badge: '负35号柴油 · 特种槽钢', banner: SCENE_ASSETS.gasStation,
-    desc: '第八天加油站全断电，趁早灌满负 35 号防冻柴油，顺手在五金城囤足钢板焊条为末日爆改做准备。',
+    id: 'gas_hardware', name: '加油站与五金城', short: '油站五金', badge: '往返装运 10-20h · 油钢', banner: SCENE_ASSETS.gasStation,
+    desc: '油站大排长龙、城郊五金城路途遥远，每次拉货需耗时 10~20 小时！趁早灌满负 35 号柴油与特种钢。',
     items: [
-      { id: 'gh_fuel_s',  name: '防冻 -35# 柴油桶（两桶）', cost: 3800, hours: 4, desc: '零下五十度不挂蜡的救命好油', fuel: 18 },
-      { id: 'gh_fuel_l',  name: '城郊油站整罐防冻柴油', cost: 15500, hours: 8, desc: '副油箱全灌满，足够冲出第一战区', fuel: 56 },
-      { id: 'gh_scrap_s', name: '五金城工字钢、防爆膜与焊条', cost: 4800, hours: 5, desc: '进入末日后焊装重机枪塔与车厢的必备钢料', scrap: 16 },
-      { id: 'gh_scrap_l', name: '包车拉走整批工业特种钢材', cost: 15000, hours: 9, desc: '一步囤够末日爆改与造车厢的硬钢材', scrap: 42 },
+      { id: 'gh_fuel_s',  name: '防冻 -35# 柴油桶（两桶）', cost: 3800, hours: 10, desc: '零下五十度不挂蜡的救命好油', fuel: 18 },
+      { id: 'gh_fuel_l',  name: '城郊油站整罐防冻柴油', cost: 15500, hours: 18, desc: '副油箱全灌满，足够冲出第一战区', fuel: 56 },
+      { id: 'gh_scrap_s', name: '五金城工字钢、防爆膜与焊条', cost: 4800, hours: 12, desc: '进入末日后焊装重机枪塔与车厢的必备钢料', scrap: 16 },
+      { id: 'gh_scrap_l', name: '包车拉走整批工业特种钢材', cost: 15000, hours: 20, desc: '一步囤够末日爆改与造车厢的硬钢材', scrap: 42 },
     ],
   },
   {
-    id: 'garage_mod', name: '专业汽修改装厂', short: '汽修改装', badge: '装柴暖/雪地胎 · 耗时施工', banner: SCENE_ASSETS.garageMod,
-    desc: '和平年代唯一合法施工车间！给爱车加装驻车柴暖、雪地钉胎、防撞钢梁与光伏板，每项改装均需消耗真实施工小时！',
+    id: 'garage_mod', name: '专业汽修改装厂', short: '汽修改装', badge: '工位排队 12-20h · 实装', banner: SCENE_ASSETS.garageMod,
+    desc: '和平年代唯一合法施工车间！加装柴暖、雪地胎、防撞钢梁与光伏板，每项需耗时 12~20 小时施工！',
     isGarageMod: true, items: [],
   },
   {
-    id: 'dealership', name: '都市 4S 店与车市', short: '4S提车', badge: '15款全谱系原厂车 · 8折置换', banner: SCENE_ASSETS.dealership,
-    desc: '从捷安特自行车、雅迪电驴、三轮车到兰博超跑与矿山巨兽！换购新车实付扣款并消耗 8h 办牌提车！',
+    id: 'dealership', name: '都市 4S 店与车市', short: '4S提车', badge: '提车办牌 18h · 8折置换', banner: SCENE_ASSETS.dealership,
+    desc: '从捷安特自行车、雅迪电驴、三轮车到兰博超跑与矿山巨兽！换购新车实付扣款并消耗 18h 验车办牌！',
     isDealership: true, items: [],
   },
   {
-    id: 'bank', name: '金融街与货运站', short: '金融货运', badge: '套现 / 急单赚钱 / 跨世信托', banner: SCENE_ASSETS.freight,
-    desc: '跑急单包车货运赚外快、刷爆信用卡变现、抢购今日限时捡漏，或把余钱存入【跨世离岸信托】留给下世买豪车！',
+    id: 'bank', name: '金融街与货运站', short: '金融货运', badge: '奔波 10-24h · 套现急单', banner: SCENE_ASSETS.freight,
+    desc: '跑急单包车货运（16h）、刷爆信用卡变现（10~24h）、抢今日捡漏（8h），或将余钱存入【跨世离岸信托】！',
     isBank: true, items: [],
   },
 ];
@@ -1038,13 +1038,13 @@ export const CRAFT_RECIPES = [
 ];
 
 export const PREP_FLASH_DEALS = [
-  { day: 1, id: 'fd_day1', title: '【今日限时捡漏】冷库老板跑路半价清仓', cost: 4800, hours: 3, desc: '原价 ¥9,600！直接抢 12 天真空牛肉 + 1 份应急药', give: { food: 12, med: 1 } },
-  { day: 2, id: 'fd_day2', title: '【今日限时捡漏】物流站整桶负35号柴油急转', cost: 6800, hours: 3, desc: '原价 ¥12,000！连夜拉走 42L 抗冻柴油 + 12 废铁', give: { fuel: 42, scrap: 12 } },
-  { day: 3, id: 'fd_day3', title: '【今日限时捡漏】汽配城倒闭处理柴暖套装', cost: 8500, hours: 4, desc: '超值抄底！直接安装【驻车柴暖】并白送 18 废铁（已装则换 36 废铁）', grantUpgrade: 'heater', give: { scrap: 18 } },
-  { day: 4, id: 'fd_day4', title: '【今日限时捡漏】军迷连夜抛售退役战术弹药箱', cost: 6500, hours: 3, desc: '末日保命神箱：铝热燃烧弹×2 + EMP雷×1 + 纳米贴片×1', giveItems: { it_thermite: 2, it_emp: 1, it_nanokit: 1 } },
-  { day: 5, id: 'fd_day5', title: '【今日限时捡漏】金店恐慌折扣抛售投资金条', cost: 11000, hours: 3, desc: '入手 5 块末日足金金条（进末日换顶级军火或结算带去下一世！）', give: { goldLoot: 5 } },
-  { day: 6, id: 'fd_day6', title: '【今日限时捡漏】废钢回收站整车特种槽钢甩卖', cost: 7200, hours: 3, desc: '进末日焊装甲与 T2 进化刚需！直接拉走 52 废铁', give: { scrap: 52 } },
-  { day: 7, id: 'fd_day7', title: '【最后倒计时捡漏】高速服务区逃生大礼包', cost: 6000, hours: 2, desc: '发车前最后补给：柴油 +30L、口粮 +8、药品 +2、士气 +12', give: { fuel: 30, food: 8, med: 2, morale: 12 } },
+  { day: 1, id: 'fd_day1', title: '【今日限时捡漏】冷库老板跑路半价清仓', cost: 4800, hours: 8, desc: '原价 ¥9,600！直接抢 12 天真空牛肉 + 1 份应急药', give: { food: 12, med: 1 } },
+  { day: 2, id: 'fd_day2', title: '【今日限时捡漏】物流站整桶负35号柴油急转', cost: 6800, hours: 8, desc: '原价 ¥12,000！连夜拉走 42L 抗冻柴油 + 12 废铁', give: { fuel: 42, scrap: 12 } },
+  { day: 3, id: 'fd_day3', title: '【今日限时捡漏】汽配城倒闭处理柴暖套装', cost: 8500, hours: 10, desc: '超值抄底！直接安装【驻车柴暖】并白送 18 废铁（已装则换 36 废铁）', grantUpgrade: 'heater', give: { scrap: 18 } },
+  { day: 4, id: 'fd_day4', title: '【今日限时捡漏】军迷连夜抛售退役战术弹药箱', cost: 6500, hours: 8, desc: '末日保命神箱：铝热燃烧弹×2 + EMP雷×1 + 纳米贴片×1', giveItems: { it_thermite: 2, it_emp: 1, it_nanokit: 1 } },
+  { day: 5, id: 'fd_day5', title: '【今日限时捡漏】金店恐慌折扣抛售投资金条', cost: 11000, hours: 8, desc: '入手 5 块末日足金金条（进末日换顶级军火或结算带去下一世！）', give: { goldLoot: 5 } },
+  { day: 6, id: 'fd_day6', title: '【今日限时捡漏】废钢回收站整车特种槽钢甩卖', cost: 7200, hours: 8, desc: '进末日焊装甲与 T2 进化刚需！直接拉走 52 废铁', give: { scrap: 52 } },
+  { day: 7, id: 'fd_day7', title: '【最后倒计时捡漏】高速服务区逃生大礼包', cost: 6000, hours: 6, desc: '发车前最后补给：柴油 +30L、口粮 +8、药品 +2、士气 +12', give: { fuel: 30, food: 8, med: 2, morale: 12 } },
 ];
 
 // ==========================================
