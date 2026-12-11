@@ -8,12 +8,12 @@ import {
   autoResolveFootFight, ramRoadMonster, avoidRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, currencyName,
   heroStats, scaledMonster, ensureHeroMeta, equipHeroGear, layBedding, beddingSlots, useConsumable, regenHeroHp,
   rollSupplyPool, itemDef, comfortBonus, RARITY_NAME,
-} from '../engine/heroEngine.js?v=128';
+} from '../engine/heroEngine.js?v=129';
 import {
   HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
-} from '../data/heroItems.js?v=128';
-import { VEHICLE_CATALOG } from '../data/catalog.js?v=128';
-import { computeVehicleStats } from '../engine/gameEngine.js?v=128';
+} from '../data/heroItems.js?v=129';
+import { VEHICLE_CATALOG } from '../data/catalog.js?v=129';
+import { computeVehicleStats } from '../engine/gameEngine.js?v=129';
 
 const RARITY_COLOR = { blue: '#38bdf8', purple: '#c084fc', gold: '#f59e0b', red: '#f43f5e' };
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
@@ -84,8 +84,9 @@ export function createEncounterUI(ctx) {
   function updateHud(f) {
     const h = ensureHud();
     if (!h) return;
-    if (!f) { h.classList.add('hidden'); return; }
+    if (!f) { h.classList.add('hidden'); document.body.classList.remove('foot-fighting'); return; }
     h.classList.remove('hidden');
+    document.body.classList.add('foot-fighting');
     h.querySelector('.fh-name').textContent = f.name;
     h.querySelector('.fh-mon .fh-bar i').style.width = `${Math.max(0, f.monster.hp / f.monster.maxHp * 100)}%`;
     h.querySelector('.fh-hero .fh-bar i').style.width = `${Math.max(0, f.hero.hp / f.hero.maxHp * 100)}%`;

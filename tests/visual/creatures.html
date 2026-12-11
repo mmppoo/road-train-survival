@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>怪物与商人 · 模型检查页</title>
+<style>
+  html, body { margin: 0; background: #070b12; color: #cbd5e1; font: 13px/1.4 "PingFang SC", sans-serif; }
+  #wrap { position: relative; }
+  canvas { display: block; }
+  .tag { position: absolute; background: rgba(0,0,0,.55); padding: 2px 6px; border-radius: 3px; pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<!--
+  用法：
+    tests/visual/creatures.html                         默认网格陈列全部 13 个（待机）
+    ?state=windup&t=0.6                                 网格里全部切到某个状态的某一时刻
+    ?kind=bear&state=windup&t=0.6                       单独看某个模型某个状态某一时刻
+    ?sheet=bear                                         一张图看某个模型的所有状态（联系表）
+    ?yaw=30                                             镜头绕模型转的角度（度，0 = 正前方）
+    ?size=1600x900                                      画面尺寸
+  页面接口（给自检脚本用）：
+    window.__render()                                   重新渲染当前布局
+    window.__layout(cells, cols)                        cells = [{kind, state, t, yaw}]，重新布局并渲染
+    window.__shot(name)                                 渲染后把画面 POST 到 127.0.0.1:8792 存成 PNG
+-->
+<div id="wrap"><canvas id="cv"></canvas></div>
+<script type="module">
+import * as THREE from '../../vendor/three/three.module.min.js';
+// 加时间戳避免浏览器缓存旧模块
+const { buildCreature, CREATURE_KINDS, CREATURE_INFO, buildSupplyCrate } = await import('../../src/ui/creatureModels.js?v=' + Date.now());
+
+const p = new URLSearchParams(location.search);
+const [W, H] = (p.get('size') || '1600x960').split('x').map(Number);
+const cv = document.getElementById('cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+// 与主场景一致：sRGB 输出、ACES 色调映射、软阴影
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+
+// ---------- 夜晚雪地公路场景 ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0c1422');
+scene.fog = new THREE.FogExp2('#16202e', 0.02);
+
+const hemi = new THREE.HemisphereLight('#5d7696', '#1a1f26', 0.55);
+scene.add(hemi);
+const moon = new THREE.DirectionalLight('#9fb6d6', 0.5);
+moon.position.set(-14, 26, 10);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1024, 1024);
+Object.assign(moon.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 70 });
+moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.02;
+scene.add(moon);
+// 冷白主光：模拟身后车头灯照过来
+const head = new THREE.SpotLight('#eef3ff', 110, 60, 0.42, 0.55, 1.3);
+head.position.set(1.6, 2.2, 13);
+head.target.position.set(0, 0.9, 0);
+head.castShadow = true;
+head.shadow.mapSize.set(1024, 1024);
+head.shadow.bias = -0.0004;
+scene.add(head, head.target);
+// 暖色路灯：右后方的路灯光池
+const lamp = new THREE.PointLight('#ffb066', 38, 26, 1.6);
+lamp.position.set(4.2, 5.6, -2.6);
+lamp.castShadow = true;
+lamp.shadow.mapSize.set(512, 512);
+scene.add(lamp);
+const poleMat = new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.6, metalness: 0.6 });
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.8, 8), poleMat);
+pole.position.set(4.6, 2.9, -2.6); pole.castShadow = true; scene.add(pole);
+const arm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.1), poleMat);
+arm.position.set(4.35, 5.75, -2.6); scene.add(arm);
+const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffd3a0' }));
+bulb.position.copy(lamp.position); scene.add(bulb);
+
+// 地面：雪地 + 一条压实的公路
+const snowGeo = new THREE.PlaneGeometry(80, 80, 60, 60);
+{
+  const pos = snowGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i);
+    const road = Math.abs(x + 0.5) < 3.2 ? 0 : 1;
+    pos.setZ(i, road * (Math.sin(x * 1.3) * Math.cos(y * 0.9) * 0.04 + Math.sin(x * 0.4 + y * 0.7) * 0.06));
+  }
+  snowGeo.computeVertexNormals();
+}
+const snow = new THREE.Mesh(snowGeo, new THREE.MeshStandardMaterial({ color: '#c9d6e2', roughness: 0.92 }));
+snow.rotation.x = -Math.PI / 2;
+snow.receiveShadow = true;
+scene.add(snow);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 80), new THREE.MeshStandardMaterial({ color: '#3a4150', roughness: 0.75, metalness: 0.05 }));
+road.rotation.x = -Math.PI / 2; road.position.set(-0.5, 0.005, 0); road.receiveShadow = true;
+scene.add(road);
+// 路面压雪的车辙和边缘积雪
+for (const x of [-3.6, 2.6]) {
+  const bank = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 60, 3, 8), new THREE.MeshStandardMaterial({ color: '#dfe7ef', roughness: 0.95 }));
+  bank.rotation.x = Math.PI / 2; bank.position.set(x, 0.02, 0); bank.scale.set(1, 1, 0.35); bank.receiveShadow = true;
+  scene.add(bank);
+}
+
+// 参照物：1.8 米人形剪影（深色）放在怪物左后方，?ref=0 关掉
+const showRef = p.get('ref') !== '0';
+const refMan = new THREE.Group();
+{
+  const m = new THREE.MeshStandardMaterial({ color: '#2b3340', roughness: 0.8 });
+  const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.9, 3, 8), m); b.position.y = 1.0; b.castShadow = true;
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), m); h.position.y = 1.67; h.castShadow = true;
+  refMan.add(b, h);
+  refMan.visible = false;
+  scene.add(refMan);
+}
+// 普通物资箱：宝箱怪旁边摆一个对照
+const plainCrate = buildSupplyCrate(THREE);
+plainCrate.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+plainCrate.visible = false;
+scene.add(plainCrate);
+
+// ---------- 模型与布局 ----------
+const pool = new Map(); // 每个格子一个实例（姿态有状态，要单独模拟）
+let cells = [];
+let cols = 5;
+
+function makeCells() {
+  const kind = p.get('kind');
+  const sheet = p.get('sheet');
+  const yaw = +(p.get('yaw') || 0);
+  if (sheet) {
+    const merchant = CREATURE_INFO[sheet] && CREATURE_INFO[sheet].merchant;
+    const list = merchant
+      ? [['idle', 0.5], ['greet', 0.3], ['greet', 0.7], ['greet', 1.2]]
+      : [['idle', 0.5], ['walk', 0.4], ['windup', 0.25], ['windup', 0.9], ['strike', 0.12], ['recover', 0.4], ['hit', 0.06], ['die', 0.5], ['die', 1.4]];
+    cols = merchant ? 4 : 5;
+    return list.map(([state, t]) => ({ kind: sheet, state, t, yaw }));
+  }
+  if (kind) { cols = 1; return [{ kind, state: p.get('state') || 'idle', t: +(p.get('t') || 0.6), yaw }]; }
+  cols = 5;
+  return CREATURE_KINDS.map((k) => ({ kind: k, state: p.get('state') || 'idle', t: +(p.get('t') || 0.6), yaw }));
+}
+
+function getCreature(i, kind) {
+  const key = i + ':' + kind;
+  if (!pool.has(key)) {
+    const c = buildCreature(THREE, kind);
+    c.group.visible = false;
+    scene.add(c.group);
+    pool.set(key, c);
+  }
+  return pool.get(key);
+}
+
+// 从 idle 稳定 1 秒后进入目标状态，按 1/60 秒步进到指定时刻（不依赖 requestAnimationFrame）
+function simulate(c, state, tt) {
+  const dt = 1 / 60;
+  let t = 0;
+  for (let s = 0; s < 1.0; s += dt) { t += dt; c.update(dt, t, 'idle', s); }
+  for (let s = 0; s <= tt + 1e-6; s += dt) { t += dt; c.update(dt, t, state, s); }
+}
+
+const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
+const overlay = document.getElementById('wrap');
+function render() {
+  for (const el of overlay.querySelectorAll('.tag')) el.remove();
+  const rows = Math.ceil(cells.length / cols);
+  const cw = Math.floor(W / cols), ch = Math.floor(H / rows);
+  renderer.setScissorTest(false);
+  renderer.setClearColor('#070b12'); renderer.clear();
+  renderer.setScissorTest(true);
+  cells.forEach((cell, i) => {
+    for (const c of pool.values()) c.group.visible = false;
+    const c = getCreature(i, cell.kind);
+    simulate(c, cell.state, cell.t);
+    c.group.visible = true;
+    const info = CREATURE_INFO[cell.kind];
+    const h = Math.max(info.height, 1.2);
+    // 宝箱怪旁边摆一个普通箱子做对照，人形参照放在左后方
+    plainCrate.visible = cell.kind === 'mimic';
+    plainCrate.position.set(-1.25, 0, -0.2);
+    refMan.visible = showRef && cell.kind !== 'mimic';
+    refMan.position.set(-info.radius - 0.9, 0, -0.9);
+    // 镜头：人物站位高度略俯视，3/4 正面；按格子宽高比自动退远，保证整只能装下（含扑出去的位移）
+    const yaw = (cell.yaw || 0) * Math.PI / 180 + 0.32;
+    cam.aspect = cw / ch; cam.updateProjectionMatrix();
+    const tanH = Math.tan(cam.fov * Math.PI / 360);
+    const isMimic = cell.kind === 'mimic';
+    const fh = isMimic ? 1.5 : h * 1.25 + 0.3;
+    const fw = isMimic ? 3.2 : Math.max(info.radius * 2 + 0.9, h * 0.75);
+    const dist = Math.max(fh / (2 * tanH), fw / (2 * tanH * cam.aspect)) + 0.3;
+    const lookY = isMimic ? 0.4 : h * 0.5;
+    const lookX = isMimic ? -0.3 : -0.3;
+    cam.position.set(lookX + Math.sin(yaw) * dist, lookY + Math.min(1.0, dist * 0.12) + 0.25, Math.cos(yaw) * dist);
+    cam.lookAt(lookX, lookY, 0);
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+    renderer.setViewport(x, H - y - ch, cw, ch);
+    renderer.setScissor(x, H - y - ch, cw, ch);
+    renderer.render(scene, cam);
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.style.left = (x + 6) + 'px'; tag.style.top = (y + 6) + 'px';
+    tag.textContent = `${info.name} ${cell.kind} · ${cell.state} ${cell.t}s`;
+    overlay.appendChild(tag);
+  });
+  window.__labels = cells.map((cell, i) => ({ text: `${CREATURE_INFO[cell.kind].name} · ${cell.state} ${cell.t}s`, x: (i % cols) * cw + 6, y: Math.floor(i / cols) * ch + 18 }));
+}
+
+// 截图：渲染 → 拷进 2D 画布（加上文字标签）→ POST 给本地小服务
+async function shot(name) {
+  render();
+  const c2 = document.createElement('canvas');
+  c2.width = W; c2.height = H;
+  const g = c2.getContext('2d');
+  g.drawImage(cv, 0, 0);
+  g.font = '14px "PingFang SC", sans-serif';
+  for (const l of window.__labels) {
+    const w = g.measureText(l.text).width;
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(l.x - 4, l.y - 14, w + 8, 19);
+    g.fillStyle = '#dbe4ee'; g.fillText(l.text, l.x, l.y);
+  }
+  const data = c2.toDataURL('image/png');
+  const r = await fetch('http://127.0.0.1:8792/', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name, data }) });
+  return r.status;
+}
+
+cells = makeCells();
+render();
+window.__render = render;
+window.__layout = (list, c) => { cells = list; cols = c || Math.min(5, list.length); render(); };
+window.__shot = shot;
+window.__three = THREE;
+window.__build = (k) => buildCreature(THREE, k);
+window.__ready = true;
+</script>
+</body>
+</html>

@@ -3,9 +3,10 @@
 // 由 roadScene3d.js 创建；模型来自 creatureModels.js / heroModel.js / roadsideProps.js（按需加载）。
 // 坐标：车停在右侧路肩（x≈3.4，z=0），车头朝 -Z；打架在车前方的路面上进行。
 
-const FIGHT_HERO = { x: 0.9, z: -5.4 };
-const FIGHT_MON = { x: 0.5, z: -9.2 };
-const CHEST_POS = { x: 0.5, z: -9.2 }; // 和打架时怪物站的位置一样：宝箱怪就从箱子原地扑出来
+// 人物和怪物斜对角站位，镜头在人物右后上方，两个都看得全
+const FIGHT_HERO = { x: 1.5, z: -5.7 };
+const FIGHT_MON = { x: 0.0, z: -9.0 };
+const CHEST_POS = { x: 0.0, z: -9.0 }; // 和打架时怪物站的位置一样：宝箱怪就从箱子原地扑出来
 const SHOP_POS = { x: 7.6, z: -13 };
 
 export function createEncounterStage(THREE, scene, camera) {
@@ -14,10 +15,11 @@ export function createEncounterStage(THREE, scene, camera) {
   const load = () => {
     if (!loading) {
       loading = Promise.all([
-        import('./creatureModels.js?v=128'),
-        import('./heroModel.js?v=128'),
-        import('./roadsideProps.js?v=128'),
-      ]).then(([c, h, p]) => { mods = { c, h, p }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
+        import('./creatureModels.js?v=129'),
+        import('./heroModel.js?v=129'),
+        import('./roadsideProps.js?v=129'),
+        import('./eventProps.js?v=129'),
+      ]).then(([c, h, p, e]) => { mods = { c, h, p, e }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
     }
     return loading;
   };
@@ -28,6 +30,38 @@ export function createEncounterStage(THREE, scene, camera) {
   let prop = null;         // { api, kind }
   let merchant = null;     // { api, kind }
   let heroPos = { x: 3.4, z: -0.4 };
+  // 事件场景：一组演员（怪物 / 幸存者 / 路边摊 / 场景道具），按 key 只建一次
+  let sceneKey = null;
+  let sceneObjs = [];
+  function clearScene() {
+    for (const o of sceneObjs) {
+      if (o.api.light) o.api.light.dispose?.();
+      clearObj(o);
+    }
+    sceneObjs = [];
+    sceneKey = null;
+  }
+  function buildScene(desc) {
+    clearScene();
+    sceneKey = desc.key;
+    for (const a of desc.actors || []) {
+      let api = null;
+      try {
+        if (a.t === 'creature') api = mods.c.buildCreature(THREE, a.kind);
+        else if (a.t === 'npc') api = mods.h.buildHero(THREE, { coat: a.coat, weapon: a.weapon });
+        else if (a.t === 'prop') api = mods.p.buildRoadsideProp(THREE, a.kind);
+        else if (a.t === 'eprop') api = mods.e.buildEventProp(THREE, a.kind);
+      } catch (err) { console.warn('事件场景演员搭建失败：', a, err); }
+      if (!api) continue;
+      api.group.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      api.group.position.set(a.x, 0, a.z);
+      // 怪物、道具正面朝 +Z；人物模型正面朝 -Z，要转过来面向车；路边摊开口朝 +X，由 ry 转向公路
+      api.group.rotation.y = a.ry ?? (a.t === 'npc' ? Math.PI : 0);
+      if (a.s && a.s !== 1) api.group.scale.setScalar(a.s);
+      scene.add(api.group);
+      sceneObjs.push({ api, actor: a, z: a.z });
+    }
+  }
   let heroFacing = 0;
   let camOverride = null;
   const camPos = new THREE.Vector3();
@@ -43,7 +77,7 @@ export function createEncounterStage(THREE, scene, camera) {
       if (m.isMesh) {
         m.geometry?.dispose?.();
         const mats = Array.isArray(m.material) ? m.material : [m.material];
-        for (const mat of mats) { mat?.map?.dispose?.(); mat?.dispose?.(); }
+        for (const mat of mats) mat?.dispose?.(); // 贴图不释放：怪物模块的光晕、警示条贴图是共用的
       }
     });
   }
@@ -96,6 +130,7 @@ export function createEncounterStage(THREE, scene, camera) {
     const kindChanged = (enc?.kind || null) !== (next?.kind || null);
     enc = next;
     if (enc) load();
+    if (!enc || enc.kind !== 'scene') { if (sceneObjs.length) clearScene(); }
     if (!enc) {
       clearObj(hero); hero = null;
       clearObj(creature); creature = null;
@@ -105,6 +140,11 @@ export function createEncounterStage(THREE, scene, camera) {
       return;
     }
     if (kindChanged) localT = 0;
+    if (enc.kind === 'scene') {
+      clearObj(hero); hero = null; clearObj(creature); creature = null;
+      clearObj(prop); prop = null; clearObj(merchant); merchant = null;
+      return;
+    }
     if (enc.kind !== 'shop') { clearObj(merchant); merchant = null; }
     if (enc.kind === 'monster' || enc.kind === 'fight') { if (prop && prop.kind !== 'chest') { clearObj(prop); prop = null; } }
     if (enc.kind === 'shop' && creature) { clearObj(creature); creature = null; }
@@ -120,6 +160,27 @@ export function createEncounterStage(THREE, scene, camera) {
     const carX = ctx.carX ?? 3.4;
     const doorX = carX - 1.1;
 
+    if (enc.kind === 'scene') {
+      if (sceneKey !== enc.key) buildScene(enc);
+      for (const o of sceneObjs) {
+        const a = o.actor;
+        if (a.t === 'creature' && a.state === 'walk') {
+          // 慢慢朝车走过来，走到一定距离停下
+          if (o.z < -10.5) o.z += dt * 0.8;
+          o.api.group.position.z = o.z;
+          o.api.update(dt, t, o.z < -10.5 ? 'walk' : 'idle', localT);
+        } else if (a.t === 'creature' || a.t === 'npc') {
+          o.api.update(dt, t, a.state || 'idle', localT % 2.4);
+        } else {
+          o.api.update?.(dt, t, 0);
+        }
+      }
+      // 停车看事件：车在右前景，镜头拉高看向前方路面上的整场戏
+      camPos.set(1.3, 3.0, 1.2);
+      camLook.set(-0.7, 1.2, -13.5);
+      camOverride = { fov: 56 };
+      return;
+    }
     if (enc.kind === 'monster' || enc.kind === 'fight') {
       const c = ensureCreature(enc.model);
       const f = enc.fight;
@@ -155,13 +216,22 @@ export function createEncounterStage(THREE, scene, camera) {
         h.api.group.rotation.y = heroFacing;
         h.api.update(dt, t, moving && f.heroState === 'idle' ? 'run' : f.heroState, f.heroT);
         // 镜头：人物右后上方，看向怪物
-        camPos.set(heroPos.x + 1.5, 2.25, heroPos.z + 3.9);
-        camLook.set((heroPos.x + mx) / 2, 1.15, mz + 0.4);
+        // 镜头沿「人物→怪物」的方向退到人物身后，再往右侧偏开，从侧后方斜着看两个人
+        const dx = FIGHT_MON.x - FIGHT_HERO.x;
+        const dz = FIGHT_MON.z - FIGHT_HERO.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const ux = dx / len, uz = dz / len;
+        const rx = -uz, rz = ux; // 朝怪物看时的右手方向
+        camPos.set(FIGHT_HERO.x - ux * 3.3 + rx * 1.9, 2.5, FIGHT_HERO.z - uz * 3.3 + rz * 1.9);
+        camLook.set(FIGHT_HERO.x + dx * 0.55, 0.95, FIGHT_HERO.z + dz * 0.55);
         camOverride = { fov: 52 };
       } else {
         if (hero) { clearObj(hero); hero = null; }
         heroPos = { x: doorX, z: -0.4 };
-        camOverride = null; // 怪物拦路时仍用追尾镜头，看它走过来
+        // 怪物拦路：镜头从车旁压低往前看，看它从远处走过来停在车前
+        camPos.set(1.6, 2.2, 0.8);
+        camLook.set(FIGHT_MON.x, 1.1, FIGHT_MON.z);
+        camOverride = { fov: 50 };
       }
       if (prop && enc.fight && enc.fight.fromChest) {
         prop.api.group.visible = false; // 宝箱怪就是那个箱子
@@ -174,16 +244,16 @@ export function createEncounterStage(THREE, scene, camera) {
       p.api.update(dt, t, enc.open01 || 0);
       if (enc.heroOut) {
         const h = ensureHero(enc.gear || { coat: 'cotton', weapon: 'crowbar' });
-        const tx = CHEST_POS.x + 0.2;
-        const tz = CHEST_POS.z + 1.4;
+        const tx = CHEST_POS.x + 1.0;
+        const tz = CHEST_POS.z + 1.0;
         heroPos.x = smoothTo(heroPos.x, tx, 3.5, dt);
         heroPos.z = smoothTo(heroPos.z, tz, 3.5, dt);
         const moving = Math.hypot(tx - heroPos.x, tz - heroPos.z) > 0.2;
         h.api.group.position.set(heroPos.x, 0, heroPos.z);
         h.api.group.rotation.y = Math.atan2(CHEST_POS.x - heroPos.x, CHEST_POS.z - heroPos.z) + Math.PI;
         h.api.update(dt, t, moving ? 'run' : (enc.open01 > 0 ? 'attack1' : 'idle'), moving ? localT : Math.min(0.3, (enc.open01 || 0) * 0.3));
-        camPos.set(heroPos.x + 1.6, 2.0, heroPos.z + 3.2);
-        camLook.set(CHEST_POS.x, 0.5, CHEST_POS.z);
+        camPos.set(CHEST_POS.x + 3.4, 2.6, CHEST_POS.z + 4.4);
+        camLook.set(CHEST_POS.x + 0.3, 0.6, CHEST_POS.z);
         camOverride = { fov: 50 };
       } else {
         if (hero) { clearObj(hero); hero = null; }
@@ -202,8 +272,8 @@ export function createEncounterStage(THREE, scene, camera) {
         m.api.update(dt, t, localT < 1.6 && enc.browsing ? 'greet' : 'idle', localT);
       }
       if (enc.browsing) {
-        camPos.set(2.6, 2.3, -5.2);
-        camLook.set(SHOP_POS.x - 1.2, 1.4, SHOP_POS.z);
+        camPos.set(3.9, 3.4, -6.2); // 抬高到护栏上方
+        camLook.set(SHOP_POS.x - 0.9, 1.1, SHOP_POS.z - 0.4);
         camOverride = { fov: 50 };
       } else camOverride = null;
     }

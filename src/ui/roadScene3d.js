@@ -211,8 +211,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 1400);
   camera.position.set(1.5, 3, 7);
   // 路边遭遇舞台（怪物、人物、宝箱、路边摊）：停车后接管镜头
-  const { createEncounterStage } = await import('./encounterStage.js?v=128');
-  const voxelMod = await import('./voxelCars.js?v=128').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
+  const { createEncounterStage } = await import('./encounterStage.js?v=129');
+  const voxelMod = await import('./voxelCars.js?v=129').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
   const stage = createEncounterStage(THREE, scene, camera);
 
   const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 } };
@@ -1061,7 +1061,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     if (shape.style === 'voxel' && voxelMod) {
       const vc = voxelMod.buildVoxelCar(THREE, carId);
       body.add(vc.body);
-      for (const w of vc.wheels) wheels.push({ spin: w, r: w.userData?.radius || 0.42, sign: -1 });
+      for (const w of vc.wheels) wheels.push({ spin: w, r: w.userData?.r || w.userData?.radius || 0.42, sign: -1 });
       tails.push(...vc.tails);
       roofY = vc.roofY; headY = vc.headY;
       voxelUpdate = vc.update;

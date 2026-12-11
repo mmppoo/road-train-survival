@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>像素特色车 · 预览</title>
+<style>
+  body { margin: 0; background: #05070b; color: #cbd5e1; font: 13px/1.4 "PingFang SC", sans-serif; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<!--
+  用法：
+    tests/visual/voxelcars.html                     2×2 并排看四台车（斜后方 3/4 视角）
+    tests/visual/voxelcars.html?id=px_neon&angle=30  单看一台车；angle = 绕车角度（度），0 = 正后方，90 = 右侧，180 = 正前方
+    cam=chase   用游戏里的追尾机位
+    v=14        车速（米/秒），0 = 停车
+    brake=1     模拟刹车（尾灯强度 ×2.2）
+    w=1280      画面宽度（像素）
+    t=2.5       动画起始时间（秒）
+    still=1     不自动播放，只渲染一帧
+    dist=6 / h=2  环绕机位的距离和高度（米），用于拉近看细节
+    noshadow=1  关闭阴影（排查阴影瑕疵用）
+  页面暴露 window.__render(t) 渲染一帧，window.__shot(name, t) 渲染并把截图发到本地取图服务。
+-->
+<script type="module">
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { buildVoxelCar, VOXEL_CAR_IDS, VOXEL_CAR_INFO } from '../../src/ui/voxelCars.js';
+
+const P = new URLSearchParams(location.search);
+const single = P.get('id');
+const camMode = P.get('cam') || 'orbit';
+const angleDeg = +(P.get('angle') ?? 35);
+const speed = +(P.get('v') ?? 14);
+const brake = P.get('brake') === '1';
+const ids = single ? [single] : VOXEL_CAR_IDS.slice();
+const W0 = +(P.get('w') || (single ? 1280 : 1600));
+const H0 = Math.round(W0 * (single ? 9 / 16 : 10 / 16));
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W0, H0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = P.get('noshadow') !== '1';
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+document.body.appendChild(renderer.domElement);
+
+// 固定种子随机数，保证截图可复现
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+// 环境反射：照搬游戏里的夜空渐变 + 远处灯带
+function makeEnv() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(50, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec3 vP; void main(){ float h = vP.y; vec3 c = mix(vec3(0.10,0.12,0.15), vec3(0.03,0.05,0.10), smoothstep(-0.1, 0.6, h)); c = mix(vec3(0.06,0.06,0.07), c, smoothstep(-0.3, 0.0, h)); gl_FragColor = vec4(c, 1.0); }',
+    }),
+  ));
+  const stripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd7a8').multiplyScalar(6) });
+  const coolMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#bcd4ff').multiplyScalar(3) });
+  for (let i = 0; i < 6; i++) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 0.6), i % 2 ? coolMat : stripMat);
+    const a = (i / 6) * Math.PI * 2;
+    strip.position.set(Math.cos(a) * 30, 14 + (i % 3) * 4, Math.sin(a) * 30);
+    strip.lookAt(0, strip.position.y, 0);
+    envScene.add(strip);
+  }
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fa6c8').multiplyScalar(0.6), side: THREE.DoubleSide }));
+  top.position.y = 40; top.rotation.x = Math.PI / 2;
+  envScene.add(top);
+  const tex = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+  return tex;
+}
+const envTex = makeEnv();
+
+// 雪地 / 路面噪点贴图
+function noiseTex(base, spread, n = 256, rep = 30) {
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const x = c.getContext('2d');
+  const img = x.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    const v = base + (rnd() - 0.5) * spread;
+    img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = Math.min(255, v + 6); img.data[i * 4 + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rep, rep);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const snowTex = noiseTex(225, 40);
+const roadTex = noiseTex(70, 50, 256, 4);
+roadTex.repeat.set(2, 40);
+
+function makeStage(id) {
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2('#16202e', 0.02);
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.75;
+  // 深蓝夜空
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 vP; void main(){ float h = clamp(vP.y, 0.0, 1.0); vec3 c = mix(vec3(0.085,0.12,0.18), vec3(0.015,0.03,0.075), pow(h, 0.55)); gl_FragColor = vec4(c, 1.0); }',
+  }));
+  scene.add(sky);
+  // 星星
+  const sp = [];
+  for (let i = 0; i < 500; i++) {
+    const a = rnd() * Math.PI * 2, e = 0.08 + rnd() * 1.4;
+    sp.push(Math.cos(a) * Math.cos(e) * 280, Math.sin(e) * 280, Math.sin(a) * Math.cos(e) * 280);
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#9fb4d8', size: 1.2, sizeAttenuation: false, fog: false })));
+
+  // 雪地 + 公路
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: snowTex, color: '#c9d6e2', roughness: 0.92 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 400), new THREE.MeshStandardMaterial({ map: roadTex, color: '#3a414b', roughness: 0.62, metalness: 0.05 }));
+  road.rotation.x = -Math.PI / 2;
+  road.position.y = 0.005;
+  road.receiveShadow = true;
+  scene.add(road);
+  const paint = new THREE.MeshStandardMaterial({ color: '#d7dde4', roughness: 0.6 });
+  for (let z = -150; z < 60; z += 6) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, 3), paint);
+    d.position.set(-2.6, 0.01, z); d.receiveShadow = true; scene.add(d);
+  }
+  for (const x of [-4.4, 4.4]) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.01, 400), paint);
+    e.position.set(x, 0.01, 0); scene.add(e);
+  }
+  // 路边积雪堆
+  const bankMat = new THREE.MeshStandardMaterial({ map: snowTex, color: '#d4dfea', roughness: 0.95 });
+  for (const sx of [-1, 1]) {
+    for (let z = -120; z < 40; z += 3.2) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), bankMat);
+      b.scale.set(1.0 + rnd() * 0.6, 0.35 + rnd() * 0.25, 1.8 + rnd() * 0.6);
+      b.position.set(sx * (5.6 + rnd() * 0.6), 0, z);
+      b.receiveShadow = true; b.castShadow = true;
+      scene.add(b);
+    }
+  }
+
+  // 灯光：和游戏同一套强度
+  scene.add(new THREE.HemisphereLight('#5d7696', '#1a1f26', 0.55));
+  const moon = new THREE.DirectionalLight('#9fb6d6', 0.5);
+  moon.position.set(-14, 26, 12);
+  moon.target.position.set(0, 0, -2);
+  moon.castShadow = true;
+  moon.shadow.mapSize.set(2048, 2048);
+  Object.assign(moon.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 70 });
+  moon.shadow.bias = -0.0006;
+  moon.shadow.normalBias = 0.02;
+  scene.add(moon, moon.target);
+
+  const car = buildVoxelCar(THREE, id);
+  scene.add(car.body);
+
+  // 车头冷白光：从车头往前照
+  const head = new THREE.SpotLight('#e6f0ff', 240, 120, 0.5, 0.55, 1.3);
+  head.position.set(0, car.headY + 0.15, -car.L / 2 - 0.1);
+  head.target.position.set(0, 0, -car.L / 2 - 30);
+  head.castShadow = true;
+  head.shadow.mapSize.set(1024, 1024);
+  head.shadow.bias = -0.0004;
+  scene.add(head, head.target);
+
+  // 暖色路灯（灯杆 + 灯头 + 点光源）
+  const lampPos = new THREE.Vector3(4.9, 6.4, -3.5);
+  const postMat = new THREE.MeshStandardMaterial({ color: '#3a4048', metalness: 0.7, roughness: 0.45 });
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 6.6, 0.16), postMat);
+  post.position.set(5.6, 3.3, -3.5); post.castShadow = true; scene.add(post);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.12), postMat);
+  arm.position.set(5.2, 6.55, -3.5); scene.add(arm);
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.26), new THREE.MeshStandardMaterial({ color: '#332211', emissive: '#ffb066', emissiveIntensity: 4 }));
+  bulb.position.copy(lampPos).add(new THREE.Vector3(0, 0.08, 0)); scene.add(bulb);
+  const lamp = new THREE.PointLight('#ffb066', 60, 34, 1.6);
+  lamp.position.copy(lampPos);
+  scene.add(lamp);
+
+  // 镜头旁补光（游戏里的追尾补光）
+  const fill = new THREE.PointLight('#c9d8ff', 3, 14, 1.6);
+  scene.add(fill);
+
+  const camera = new THREE.PerspectiveCamera(single ? 46 : 42, 16 / 9, 0.1, 800);
+  if (camMode === 'chase') {
+    // 照搬游戏追尾机位：FOV 58，高 1.05 + H*0.6，距车尾 2.4 + L*0.62，侧偏 0.35
+    camera.fov = 58;
+    const rearZ = car.L / 2 + 0.15;
+    camera.position.set(0.35, 1.05 + car.H * 0.6, rearZ + 2.4 + car.L * 0.62);
+    camera.lookAt(0, car.H * 0.45, -16);
+  } else {
+    const a = angleDeg * Math.PI / 180;
+    const R = P.get('dist') ? +P.get('dist') : Math.max(6.2, car.L * 1.05 + 3.6);
+    const camY = P.get('h') ? +P.get('h') : car.H * 0.55 + 1.5;
+    camera.position.set(Math.sin(a) * R, camY, Math.cos(a) * R);
+    camera.lookAt(0, car.H * 0.38, 0);
+  }
+  camera.updateProjectionMatrix();
+  fill.position.set(camera.position.x - 0.6, camera.position.y + 0.8, camera.position.z - 0.5);
+  return { id, scene, camera, car };
+}
+
+const stages = ids.map(makeStage);
+
+// 视口：单车全屏，四车 2×2
+function viewports() {
+  if (stages.length === 1) return [[0, 0, W0, H0]];
+  const w = W0 / 2, h = H0 / 2;
+  return [[0, h, w, h], [w, h, w, h], [0, 0, w, h], [w, 0, w, h]];
+}
+
+let curT = +(P.get('t') ?? 2.0);
+let lastT = curT;
+function renderAt(t) {
+  if (t === undefined) t = curT + 1 / 30;
+  const dt = Math.max(0, Math.min(0.1, t - lastT));
+  lastT = curT = t;
+  const vps = viewports();
+  stages.forEach((st, n) => {
+    // 模拟主程序：转车轮、改尾灯
+    for (const w of st.car.wheels) w.rotation.x += -(speed / (w.userData.r || 0.35)) * dt;
+    for (const tl of st.car.tails) {
+      tl.material.emissive.set(speed < 0.5 ? '#ff8a1a' : '#ff2a1a');
+      tl.material.emissiveIntensity = 3 * (brake ? 2.2 : 1);
+    }
+    st.car.update(dt, t, speed);
+    const [x, y, w, h] = vps[n];
+    st.camera.aspect = w / h;
+    st.camera.updateProjectionMatrix();
+    renderer.setViewport(x, y, w, h);
+    renderer.setScissor(x, y, w, h);
+    renderer.render(st.scene, st.camera);
+  });
+}
+
+// 预热：让履带、残影等按时间推进到 t
+const T0 = curT;
+lastT = T0 - 21 / 30;
+for (let k = 0; k < 20; k++) renderAt(T0 - (20 - k) / 30);
+renderAt(T0);
+
+window.__render = (t) => { renderAt(t); return true; };
+window.__shot = async (name, t) => {
+  renderAt(t ?? curT);
+  const c = document.createElement('canvas');
+  c.width = W0; c.height = H0;
+  c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  const url = c.toDataURL('image/png');
+  const r = await fetch('http://127.0.0.1:8791/' + name, { method: 'POST', body: url, headers: { 'Content-Type': 'text/plain' } });
+  return r.text();
+};
+// 统计：每台车的方块数、三角形数、绘制次数，以及实际包围盒
+window.__stats = () => stages.map((st) => {
+  let inst = 0, tris = 0, calls = 0;
+  st.car.body.traverse((o) => {
+    if (!o.isMesh) return;
+    const tri = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    const n = o.isInstancedMesh ? o.count : 1;
+    inst += n; tris += tri * n; calls++;
+  });
+  const box = new THREE.Box3().setFromObject(st.car.body);
+  const sz = box.getSize(new THREE.Vector3());
+  return {
+    id: st.id, name: VOXEL_CAR_INFO[st.id].name, inst, tris, calls,
+    L: st.car.L, W: st.car.W, H: st.car.H, roofY: st.car.roofY, headY: st.car.headY,
+    box: { min: box.min.toArray().map((v) => +v.toFixed(3)), max: box.max.toArray().map((v) => +v.toFixed(3)), size: sz.toArray().map((v) => +v.toFixed(3)) },
+  };
+});
+window.__ready = true;
+
+// 默认自动播放动画（still=1 时只停在一帧，方便截图对比）
+if (P.get('still') !== '1') {
+  let wall = performance.now();
+  const loop = (now) => {
+    const d = Math.min(0.05, (now - wall) / 1000);
+    wall = now;
+    renderAt(curT + d);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

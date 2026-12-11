@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>下车打怪 · 主角与路边道具检查页</title>
+<style>
+  body { margin: 0; background: #0b0f15; color: #cbd5e1; font: 13px/1.4 "PingFang SC", sans-serif; }
+  #wrap { position: relative; display: inline-block; }
+  canvas { display: block; }
+  #tag { position: absolute; left: 8px; top: 6px; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<!--
+  用法：
+  tests/visual/hero.html?view=hero&coat=army&weapon=axe&state=attack3&t=0.2
+      看人物某个动作的某一时刻（镜头在人物斜后上方，接近游戏追尾视角）
+      cam=back（默认）| front | side | top；anim=1 让动作循环播放
+  tests/visual/hero.html?view=prop&kind=shop_yeti&open=0.5
+      看道具（open 只对 chest 有用：0 闭合，1 全开）
+  tests/visual/hero.html?view=all
+      全部陈列
+  size=960x540 画面尺寸
+  页面暴露 window.__render(参数对象)：按参数重建场景并同步渲染一帧，返回 canvas。
+-->
+<div id="wrap"><canvas id="cv"></canvas><div id="tag"></div></div>
+<script type="module">
+import * as THREE from '../../vendor/three/three.module.min.js';
+// 加时间戳避免浏览器缓存旧版模型脚本
+const bust = '?v=' + Date.now();
+const { buildHero, HERO_COATS, HERO_WEAPONS, HERO_STATE_DURATIONS } = await import('../../src/ui/heroModel.js' + bust);
+const { buildRoadsideProp, PROP_KINDS } = await import('../../src/ui/roadsideProps.js' + bust);
+
+const q = Object.fromEntries(new URLSearchParams(location.search));
+const [W, H] = (q.size || '960x540').split('x').map(Number);
+const canvas = document.getElementById('cv');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+canvas.style.width = W + 'px';
+canvas.style.height = H + 'px';
+// 与游戏 roadScene3d.js 保持一致的渲染设置
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0d1520');
+scene.fog = new THREE.FogExp2('#16202e', 0.02);
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.05, 400);
+
+// ---------- 灯光（照抄游戏：半球光、月光、车头灯、跟拍补光、暖色路灯） ----------
+scene.add(new THREE.HemisphereLight('#5d7696', '#1a1f26', 0.55));
+const moon = new THREE.DirectionalLight('#9fb6d6', 0.5);
+moon.position.set(-14, 26, 10);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 70 });
+moon.shadow.bias = -0.0006;
+moon.shadow.normalBias = 0.02;
+scene.add(moon, moon.target);
+// 车头灯：车停在主角身后，冷白光照向前方
+const headlight = new THREE.SpotLight('#eef3ff', 240, 120, 0.5, 0.55, 1.3);
+headlight.castShadow = true;
+headlight.shadow.mapSize.set(1024, 1024);
+headlight.shadow.camera.near = 0.5;
+headlight.shadow.camera.far = 90;
+headlight.shadow.bias = -0.0004;
+scene.add(headlight, headlight.target);
+const chaseFill = new THREE.PointLight('#c9d8ff', 5, 14, 1.6);
+scene.add(chaseFill);
+// 路灯
+const lampLight = new THREE.PointLight('#ffb066', 60, 34, 1.6);
+scene.add(lampLight);
+
+// ---------- 地面：雪地 + 公路 + 路灯杆 ----------
+function noiseTex(base, spread, n = 256, repeat = 20) {
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d');
+  const img = g.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    const v = base + (Math.random() - 0.5) * spread;
+    img.data[i * 4] = v; img.data[i * 4 + 1] = v + 4; img.data[i * 4 + 2] = v + 10; img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const snowMat = new THREE.MeshStandardMaterial({ color: '#dfe7f0', roughness: 0.95, map: noiseTex(225, 30) });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), snowMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 200),
+  new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.85, map: noiseTex(120, 40, 256, 30) }));
+road.rotation.x = -Math.PI / 2;
+road.position.y = 0.005;
+road.receiveShadow = true;
+scene.add(road);
+// 路肩积雪条
+for (const s of [1, -1]) {
+  const bank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 200, 10, 1), snowMat);
+  bank.rotation.x = Math.PI / 2;
+  bank.scale.set(1, 1, 0.35);
+  bank.position.set(s * 3.7, 0.0, 0);
+  bank.receiveShadow = true;
+  scene.add(bank);
+}
+const lampPole = new THREE.Group();
+{
+  const m = new THREE.MeshStandardMaterial({ color: '#30353b', roughness: 0.5, metalness: 0.7 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 6, 8), m);
+  pole.position.y = 3; pole.castShadow = true;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.08), m);
+  arm.position.set(0.65, 5.9, 0); arm.castShadow = true;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.22), new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb066', emissiveIntensity: 3 }));
+  head.position.set(1.25, 5.82, 0);
+  lampPole.add(pole, arm, head);
+  scene.add(lampPole);
+}
+
+// ---------- 动态内容 ----------
+let dyn = new THREE.Group();
+scene.add(dyn);
+let heroes = [];
+let props = [];
+
+function clearDyn() {
+  scene.remove(dyn);
+  heroes.forEach((h) => h.hero.dispose());
+  props.forEach((p) => p.prop.dispose());
+  dyn = new THREE.Group();
+  scene.add(dyn);
+  heroes = [];
+  props = [];
+}
+
+function placeLamp(x, z) {
+  lampPole.position.set(x, 0, z);
+  lampLight.position.set(x + 1.25, 5.6, z);
+}
+
+let P = {};
+function setup(p) {
+  P = { view: 'hero', coat: 'cotton', weapon: 'crowbar', state: 'idle', t: 0, kind: 'shop_yeti', open: 0, cam: 'back', ...p };
+  clearDyn();
+  const tag = [];
+  if (P.view === 'hero') {
+    const hero = buildHero(THREE, { coat: P.coat, weapon: P.weapon });
+    dyn.add(hero.group);
+    heroes.push({ hero, state: P.state });
+    placeLamp(-4.2, -5);
+    const c = { back: [1.2, 2.5, 3.6, 0, 0.9, -0.8], front: [0.9, 1.45, -3.0, 0, 0.95, 0], side: [3.4, 1.3, -0.2, 0, 0.85, -0.2], top: [0.6, 5.5, 1.6, 0, 0.5, -0.3], close: [0.7, 1.9, 2.1, 0, 1.15, -0.3] }[P.cam] || [1.2, 2.5, 3.6, 0, 0.9, -0.8];
+    camera.position.set(c[0], c[1], c[2]);
+    camera.lookAt(c[3], c[4], c[5]);
+    headlight.position.set(0.4, 1.1, 9);
+    headlight.target.position.set(0, 0.6, -6);
+    tag.push(`${P.coat} / ${P.weapon} / ${P.state} @ ${(+P.t).toFixed(2)}s`);
+  } else if (P.view === 'prop') {
+    const prop = buildRoadsideProp(THREE, P.kind);
+    // 摊位放在公路左侧，正面朝 +X（朝公路）
+    const isChest = P.kind === 'chest';
+    prop.group.position.set(isChest ? -1.5 : -5.2, 0, 0);
+    dyn.add(prop.group);
+    props.push({ prop, open: +P.open });
+    placeLamp(-3.9, isChest ? -3 : -4.5);
+    if (isChest) {
+      camera.position.set(0.3, 1.3, 1.3);
+      camera.lookAt(-1.5, 0.3, 0);
+    } else {
+      // pcam=near（默认，斜前方近景）| far（远景，接近开车路过时）
+      if (P.pcam === 'far') { camera.position.set(4.5, 3.2, 7.5); camera.lookAt(-5.0, 1.0, 0); }
+      else { camera.position.set(-0.6, 2.1, 3.6); camera.lookAt(-5.2, 1.15, -0.2); }
+    }
+    headlight.position.set(2.0, 1.1, 9);
+    headlight.target.position.set(-3, 0.8, -2);
+    tag.push(`${P.kind} 宽 ${prop.width} 深 ${prop.depth} 高 ${prop.height}${isChest ? ' 开 ' + P.open : ''}`);
+  } else {
+    // 全部陈列：前排 5 种外衣各配一把武器，后排道具
+    const list = HERO_COATS.map((c, i) => [c, HERO_WEAPONS[i]]);
+    list.push(['heated', 'icepick'], ['army', 'shotgun']);
+    list.forEach(([c, w], i) => {
+      const hero = buildHero(THREE, { coat: c, weapon: w });
+      hero.group.position.set(-4.2 + i * 1.4, 0, 2.5);
+      hero.group.rotation.y = Math.PI;   // 陈列时转过来面向镜头
+      dyn.add(hero.group);
+      heroes.push({ hero, state: P.state === 'idle' ? 'idle' : P.state });
+    });
+    PROP_KINDS.forEach((k, i) => {
+      const prop = buildRoadsideProp(THREE, k);
+      if (k === 'chest') prop.group.position.set(5.6, 0, 2.6);
+      else prop.group.position.set(-9 + (i - 1) * 4.2, 0, -3.5);
+      prop.group.rotation.y = -Math.PI / 2;   // 正面 +X 转向镜头 +Z
+      dyn.add(prop.group);
+      props.push({ prop, open: k === 'chest' ? 0.7 : 0 });
+    });
+    placeLamp(-7.5, 5);
+    camera.position.set(0, 4.2, 12.5);
+    camera.lookAt(0, 1.0, -1);
+    headlight.position.set(0, 2.5, 14);
+    headlight.target.position.set(0, 0.5, -4);
+    tag.push('全部陈列');
+  }
+  // hl=车头灯强度（游戏里约 240）
+  headlight.intensity = P.hl !== undefined ? +P.hl : 240;
+  camera.updateProjectionMatrix();
+  chaseFill.position.set(camera.position.x - 0.6, camera.position.y + 0.8, camera.position.z - 0.5);
+  moon.target.position.set(0, 0, 0);
+  document.getElementById('tag').textContent = tag.join(' ');
+}
+
+// 同步渲染：先把动画推进到目标时刻（分小步走，保证链锯等累计量正确），再画一帧
+function renderAt(t) {
+  const steps = Math.max(1, Math.ceil(t / (1 / 60)));
+  const dt = t / steps;
+  for (let i = 0; i <= steps; i++) {
+    const tt = i * dt;
+    heroes.forEach((h) => h.hero.update(i === 0 ? 0 : dt, 3 + tt, h.state, tt));
+    props.forEach((p) => p.prop.update(i === 0 ? 0 : dt, 3 + tt, p.open));
+  }
+  renderer.render(scene, camera);
+}
+
+window.__render = (p = {}) => {
+  setup({ ...P, ...p });
+  renderAt(+P.t || 0);
+  return canvas;
+};
+window.__scene = scene;
+window.__info = { HERO_COATS, HERO_WEAPONS, HERO_STATE_DURATIONS, PROP_KINDS, REVISION: THREE.REVISION };
+
+window.__render(q);
+
+// anim=1：循环播放当前动作，便于人眼看
+if (q.anim === '1') {
+  let t0 = performance.now();
+  const loop = (now) => {
+    const st = P.state;
+    const dur = HERO_STATE_DURATIONS[st] || 0;
+    let tt = (now - t0) / 1000;
+    const span = dur ? dur + 0.6 : 1e9;
+    tt = tt % span;
+    heroes.forEach((h) => h.hero.update(1 / 60, now / 1000, h.state, Math.min(tt, dur || tt)));
+    props.forEach((p) => p.prop.update(1 / 60, now / 1000, P.view === 'prop' ? +P.open : p.open));
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

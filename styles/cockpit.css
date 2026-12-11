@@ -944,10 +944,10 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   color: var(--text-dim);
 }
 
-/* 4. 底部五键物理拨片 Tab */
+/* 4. 底部六键物理拨片 Tab（手机一行放下） */
 .bottom-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 3px;
   padding: 5px 6px calc(5px + env(safe-area-inset-bottom, 0px));
   background: #0b1018;
@@ -1182,7 +1182,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 ========================================== */
 .cat-filter-bar {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
   margin-bottom: 7px;
 }
@@ -3463,3 +3463,11 @@ body.driving-mode .viewport-wrap {
 .perk.on { opacity: 1; border-style: solid; border-color: var(--amber); background: #241a08; }
 .perk b { font-size: 12px; color: var(--amber-hi); }
 .perk small { font-size: 10.5px; color: var(--text-dim); line-height: 1.4; }
+
+@media (max-width: 420px) {
+  .bottom-tabs .tab-btn { font-size: 10px !important; padding: 0 1px; letter-spacing: -0.3px; }
+}
+/* 下车打怪时藏起行驶信息，免得和血条叠在一起 */
+body.foot-fighting .viewport-telemetry,
+body.foot-fighting .viewport-top-left,
+body.foot-fighting .viewport-badges { display: none !important; }

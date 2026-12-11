@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createInitialMeta, normalizeMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun,
-} from '../src/engine/gameEngine.js?v=128';
+} from '../src/engine/gameEngine.js?v=129';
 import {
   heroStats, gainHeroXp, createFootFight, stepFootFight, footFightInput, autoResolveFootFight, settleFootFight,
   ramRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, rollLegEncounters, rollSupplyPool, grantCarShards,
   useConsumable, layBedding, comfortBonus, scaledMonster,
-} from '../src/engine/heroEngine.js?v=128';
-import { ROAD_MONSTERS, ROADSIDE_SHOPS, SUPPLY_POOLS, CONSUMABLES, BEDDING, HERO_WEAPONS, HERO_COATS, heroXpNeed } from '../src/data/heroItems.js?v=128';
-import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=128';
+} from '../src/engine/heroEngine.js?v=129';
+import { ROAD_MONSTERS, ROADSIDE_SHOPS, SUPPLY_POOLS, CONSUMABLES, BEDDING, HERO_WEAPONS, HERO_COATS, heroXpNeed } from '../src/data/heroItems.js?v=129';
+import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=129';
 
 function seeded(seed = 7) {
   let x = seed;
@@ -216,4 +216,15 @@ test('物品表文字齐全、没有英文和真实品牌', () => {
     const txt = `${x.name}${x.desc || ''}`;
     assert.ok(!/[A-Za-z]{3,}/.test(txt), `${x.id} 文字里有英文：${txt}`);
   }
+});
+
+test('铺进车里的床被会出现在车内视角里', async () => {
+  const { buildLayout } = await import('../src/ui/interiorLayouts.js?v=129');
+  const { meta, run } = fresh('rv');
+  run.carId = 'rv';
+  meta.bedding.b_stove = 1;
+  meta.bedding.b_cot = 1;
+  assert.ok(layBedding(meta, run, 'b_stove').ok);
+  const lay = buildLayout(run);
+  assert.ok(lay.props.some((p) => p.id === 'stove'), `车里没有煤油暖炉：${lay.props.map((p) => p.id)}`);
 });

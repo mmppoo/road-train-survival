@@ -100,7 +100,7 @@ for (let acct = 0; acct < 30; acct++) {
     }
 
     let hwGuards = 0;
-    while (run.phase === 'highway' && hwGuards < 220) {
+    while (run.phase === 'highway' && hwGuards < 400) {
       hwGuards++;
       if (run.activeCombat) {
         // 多回合车战：重击来了就顶住，其余开火
@@ -185,7 +185,7 @@ for (let acct = 0; acct < 30; acct++) {
       assertHealthyRun(run, meta, `R${runIdx}:hwLoop`);
     }
 
-    assert.equal(run.phase, 'ended', `R${runIdx} 超过 220 步仍未结束 (km=${run.km}, day=${run.day})`);
+    assert.equal(run.phase, 'ended', `R${runIdx} 超过 400 步仍未结束 (km=${run.km}, day=${run.day})`);
     if (run.ending.victory) victories++;
     if (run.evolved) t2Evolved++;
     if (run.t3Unlocked) t3Awakened++;

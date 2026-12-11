@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=128';
+} from './data/catalog.js?v=129';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=128';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=128';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=128';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=128';
+} from './data/worldContent.js?v=129';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=129';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=129';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=129';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -147,8 +147,8 @@ import {
   useAutoDriveCard,
   useAutoLootCard,
   autoLootLeg,
-} from './engine/gameEngine.js?v=128';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=128';
+} from './engine/gameEngine.js?v=129';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=129';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -164,13 +164,14 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=128';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=128';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=128';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=128';
-import { icon } from './ui/icons.js?v=128';
-import { createEncounterUI } from './ui/encounterUI.js?v=128';
-import { SUPPLY_POOLS } from './data/heroItems.js?v=128';
+} from './platform/platformBridge.js?v=129';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=129';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=129';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=129';
+import { icon } from './ui/icons.js?v=129';
+import { createEncounterUI } from './ui/encounterUI.js?v=129';
+import { eventSceneFor } from './ui/eventScenes.js?v=129';
+import { SUPPLY_POOLS } from './data/heroItems.js?v=129';
 
 initPlatform();
 
@@ -279,6 +280,19 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
     return { text: ev.near ? '擦身而过' : '' };
   },
 });
+
+// 选择题事件和上方画面同步：底部弹出事件时，上方停车画面演出同一件事（结果卡还在时场景保留）
+let lastSceneEv = null;
+function syncEventStage() {
+  if (activeJourney || !run || run.phase !== 'highway' || run.activeCombat) {
+    if (!activeJourney && lastSceneEv) renderer.setEncounter?.(null);
+    lastSceneEv = null; // 行驶中的遭遇由遭遇界面自己管
+    return;
+  }
+  if (run.pendingEvent) lastSceneEv = run.pendingEvent;
+  else if (!run.lastEventOutcome) lastSceneEv = null;
+  renderer.setEncounter?.(lastSceneEv ? eventSceneFor(lastSceneEv, run) : null);
+}
 
 // 路边遭遇与人物界面（怪物拦路 / 宝箱 / 路边摊 / 下车打怪 / 人物背包 / 四个物资箱）
 let encUIInst = null;
@@ -488,8 +502,9 @@ function startDrivingJourney(nodeIdx) {
   };
 
   renderer.clearRoadPickups();
-  // 3D 画面才有路边遭遇（2D 旧画面没有舞台）
-  if (renderer.is3dActive()) encUI().schedule(activeJourney); else activeJourney.encounters = [];
+  // 路边遭遇要等 3D 画面启动后再排（发车那一刻 3D 可能还没切过来），见行驶循环里的补排
+  activeJourney.encounters = [];
+  activeJourney.encScheduled = false;
   renderer.setState(run, meta, 'live');
   renderer.setDriveState({
     driving: true,
@@ -519,6 +534,12 @@ function startDrivingJourney(nodeIdx) {
       activeJourney.statsAge = 0;
     }
     const curStats = activeJourney.curStats;
+    // 3D 画面刚启动：补排这段路的遭遇，并把驾驶面板换成 3D 版（踏板、道具卡）
+    if (!activeJourney.encScheduled && renderer.is3dActive()) {
+      activeJourney.encScheduled = true;
+      encUI().schedule(activeJourney);
+      renderDrivingPanel();
+    }
     // 路边遭遇：停车期间不推进里程，只跑打架 / 开箱动画
     if (encUI().maybeTrigger(activeJourney)) {
       encUI().tick(dt);
@@ -1459,6 +1480,7 @@ function render() {
   elStart.classList.add('hidden');
   elCockpit.classList.remove('hidden');
   renderer.setState(run, meta);
+  syncEventStage();
   renderHud();
   renderViewportArt();
   renderTerminalTab();
@@ -1723,9 +1745,9 @@ function renderStartView() {
                 <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 油耗${c.fuelBurn}L · 挂钩${c.maxTrailers}</div>
                 ${!unlocked ? `
                   <div class="pick-desc" style="color:#fda4af;margin-top:2px">${c.unlockText}</div>
-                  <button class="btn-diamond-unlock" data-buy-car-unlock="${c.id}">
+                  ${c.unlockType === 'shard' ? `<div class="pick-desc" style="color:#f9a8d4">碎片 ${meta.carShards?.[c.id] || 0}/30（物资抽卡 · 载具碎片箱）</div>` : `<button class="btn-diamond-unlock" data-buy-car-unlock="${c.id}">
                     ${icon('diamond', 11)} ${c.diamondCost} 钻解锁资格
-                  </button>
+                  </button>`}
                 ` : `
                   <div class="pick-foot" style="${!canBuy ? 'color:#fca5a5' : ''}">
                     ${canBuy ? `提车实付 -¥${price.toLocaleString()}` : `现金差 ¥${(price - cashInfo.total - vipBonus).toLocaleString()}`}
@@ -3287,11 +3309,10 @@ function renderPrepMarketsView() {
               <div class="car-card-body">
                 <div class="pick-desc" style="color:#fff;font-weight:700">${c.stockName}</div>
                 <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 油耗${c.fuelBurn}L</div>
-                ${!unlocked ? `
+                ${!unlocked ? (c.unlockType === 'shard' ? `<div class="pick-desc" style="color:#f9a8d4">碎片 ${meta.carShards?.[c.id] || 0}/30 解锁</div>` : `
                   <button class="btn-diamond-unlock" data-dealer-unlock="${c.id}">
                     ${icon('diamond', 11)} ${c.diamondCost} 钻解锁资格
-                  </button>
-                ` : `
+                  </button>`) : `
                   <button class="small-action-btn" style="width:100%;margin-top:6px" data-buy-car="${c.id}" ${isCur || !canBuy ? 'disabled' : ''}>
                     ${isCur ? '当前座驾' : canBuy ? `实付 -¥${net.toLocaleString()} (18h)` : `差 ¥${(net - run.cash).toLocaleString()}`}
                   </button>

@@ -5,7 +5,7 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
-import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=128';
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=129';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -42,7 +42,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=128';
+} from '../data/catalog.js?v=129';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -54,8 +54,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=128';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=128';
+} from '../data/events.js?v=129';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=129';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -63,18 +63,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=128';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=128';
-import { getNextSagaChapter } from '../data/stories100.js?v=128';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=128';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=128';
+} from '../data/worldContent.js?v=129';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=129';
+import { getNextSagaChapter } from '../data/stories100.js?v=129';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=129';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=129';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=128';
+} from './worldSocialEngine.js?v=129';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -296,6 +296,7 @@ export function deserializeRun(raw) {
     heroHp: Number.isFinite(raw.heroHp) ? raw.heroHp : null,
     warmBuff: raw.warmBuff && typeof raw.warmBuff === 'object' ? { warm: Number(raw.warmBuff.warm) || 0, untilDay: Number(raw.warmBuff.untilDay) || 0 } : null,
     heroTutorialDone: !!raw.heroTutorialDone,
+    beddingView: Array.isArray(raw.beddingView) ? raw.beddingView.filter((x) => typeof x === 'string') : [],
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,
     worldFlags: { ...(raw.worldFlags || {}) },
@@ -590,6 +591,7 @@ export function unlockCarWithDiamonds(meta, carId) {
   const c = VEHICLE_CATALOG.find((x) => x.id === carId);
   if (!c) return { ok: false, msg: '未找到该车型' };
   if (isCarUnlocked(meta, carId)) return { ok: false, msg: '该车型购车资格已解锁' };
+  if (c.unlockType === 'shard') return { ok: false, msg: `【${c.shortName}】只能靠攒满 30 片碎片解锁` };
   const cost = c.diamondCost || 120;
   if ((meta.diamonds || 0) < cost) return { ok: false, msg: `钻石不足（需 ${cost} 钻，当前 ${meta.diamonds || 0} 钻）` };
   meta.diamonds -= cost;
@@ -794,6 +796,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
     runNumber: meta.runs + 1,
     ascension: ascLv,
     grit: gritStacksFor(meta, ascLv, !!weeklyInfo),
+    beddingView: Array.isArray(meta.beddingLaid) ? meta.beddingLaid.slice(0, 4) : [],
     weekly: weeklyInfo,
     endlessMode: false,
     endlessRing: 0,

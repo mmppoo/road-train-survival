@@ -4,9 +4,9 @@ import {
   HERO_BASE, HERO_PER_LEVEL, heroXpNeed, HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING,
   CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, SUPPLY_POOLS, ROAD_MONSTERS, MIMIC_CHANCE,
   ROADSIDE_SHOPS, ENCOUNTER_RATES, HERO_PERKS,
-} from '../data/heroItems.js?v=128';
-import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=128';
-import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=128';
+} from '../data/heroItems.js?v=129';
+import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=129';
+import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=129';
 
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
 const RARITY_ORDER = ['blue', 'purple', 'gold', 'red'];
@@ -147,11 +147,13 @@ export function layBedding(meta, run, id) {
   if (!(meta.bedding[id] > 0)) return { ok: false, msg: '还没有这件寝具' };
   if (meta.beddingLaid.includes(id)) {
     meta.beddingLaid = meta.beddingLaid.filter((x) => x !== id);
+    if (run) run.beddingView = meta.beddingLaid.slice(0, beddingSlots(run));
     return { ok: true, msg: `收起了【${itemDef(id).name}】` };
   }
   const slots = beddingSlots(run);
   if (meta.beddingLaid.length >= slots) return { ok: false, msg: `这台车里只铺得下 ${slots} 件，先收起一件` };
   meta.beddingLaid.push(id);
+  if (run) run.beddingView = meta.beddingLaid.slice(0, slots);
   return { ok: true, msg: `把【${itemDef(id).name}】铺进车里` };
 }
 

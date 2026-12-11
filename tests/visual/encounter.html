@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>路边遭遇 · 整合检查页</title>
+<style>
+  body { margin: 0; background: #0b0f15; color: #cbd5e1; font: 13px/1.4 "PingFang SC", sans-serif; }
+  .cell { position: relative; width: 390px; height: 360px; background: #06090e; overflow: hidden; }
+  .cell canvas#vehicleCanvas { display: none; }
+  .road3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<!--
+  用法：tests/visual/encounter.html?car=wuling&km=60&mode=fight&mon=rm_wolf&coat=army&weapon=axe
+  mode：fight 下车打怪（托管自动打）/ monster 怪物拦路 / chest 物资箱（open=0~1）/ mimic 宝箱怪 / shop 路边摊（shop=rs_yeti）
+  window.__step(秒) 推进模拟；window.__cap() 返回当前画面的 dataURL
+-->
+<div class="cell" id="cell"><canvas id="vehicleCanvas"></canvas></div>
+<script type="module">
+import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=129';
+import * as G from '../../src/engine/gameEngine.js?v=129';
+import * as H from '../../src/engine/heroEngine.js?v=129';
+import { eventSceneFor } from '../../src/ui/eventScenes.js?v=129';
+import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=129';
+const p = new URLSearchParams(location.search);
+const cell = document.getElementById('cell');
+if (p.get('size')) { const [w, h] = p.get('size').split('x').map(Number); cell.style.width = w + 'px'; cell.style.height = h + 'px'; }
+const sc = await createRoadScene3D(cell, {});
+sc.setActive(true);
+const meta = G.createInitialMeta();
+meta.hero.weapons[p.get('weapon') || 'crowbar'] = 1; meta.hero.coats[p.get('coat') || 'cotton'] = 1;
+meta.hero.weapon = p.get('weapon') || 'crowbar'; meta.hero.coat = p.get('coat') || 'cotton';
+const run = { carId: p.get('car') || 'wuling', trailers: [], installedUpgrades: [], km: +(p.get('km') || 60), stance: 'cruise', weatherId: p.get('w') || '', ascension: 0, phase: 'highway' };
+const drive = { driving: false, speedKmh: 0, pickupsCollected: 2, legRemainKm: 5, displayKm: run.km };
+const mode = p.get('mode') || 'fight';
+let fight = null;
+if (mode === 'fight' || mode === 'mimic') fight = H.createFootFight(run, meta, mode === 'mimic' ? 'rm_mimic' : (p.get('mon') || 'rm_wolf'), { fromChest: mode === 'mimic' });
+// mode=event&ev=hw_stealth_slap / boss_z1_city&fac=human / main_ch5 ……：看选择题事件在上方画面演成什么样
+const evObj = (() => {
+  const id = p.get('ev') || 'hw_stealth_slap';
+  return HIGHWAY_EVENTS.find((e) => e.id === id) || { id, faction: p.get('fac') || undefined, title: p.get('title') || '' };
+})();
+function encFor() {
+  if (mode === 'event') return eventSceneFor(evObj, run);
+  if (fight) return { kind: 'fight', model: fight.model, fight: { heroState: fight.hero.state, heroT: fight.hero.t, monsterState: fight.monster.state, monsterT: fight.monster.t, coat: fight.hero.coat, weapon: fight.hero.weapon, fromChest: fight.fromChest } };
+  if (mode === 'monster') return { kind: 'monster', model: H.scaledMonster(run, p.get('mon') || 'rm_wolf').model };
+  if (mode === 'chest') return { kind: 'chest', open01: +(p.get('open') || 0), heroOut: p.get('hero') !== '0', gear: { coat: meta.hero.coat, weapon: meta.hero.weapon } };
+  const shop = H.roadsideShopDef(p.get('shop') || 'rs_yeti');
+  return { kind: 'shop', prop: shop.prop, merchant: shop.merchant, browsing: p.get('browse') !== '0' };
+}
+await sc.preloadEncounter();
+sc.setEncounter(encFor());
+// 先让车停到路肩
+for (let i = 0; i < 90; i++) sc.frame(1 / 30, { run, drive, stats: {} });
+window.__step = (sec, forceState) => {
+  const n = Math.round(sec * 30);
+  for (let i = 0; i < n; i++) {
+    if (fight && !fight.result) { H.autoFootInput(fight, 0.7); H.stepFootFight(fight, 1 / 30); fight.events.length = 0; }
+    if (fight && forceState) { const [who, st, t] = forceState; const o = who === 'hero' ? fight.hero : fight.monster; o.state = st; o.t = t; }
+    sc.setEncounter(encFor());
+    sc.frame(1 / 30, { run, drive, stats: {} });
+  }
+  return fight ? { hero: fight.hero.state, mon: fight.monster.state, hp: Math.round(fight.hero.hp), mhp: Math.round(fight.monster.hp), result: fight.result } : 'ok';
+};
+window.__cap = () => {
+  const d = sc.debug();
+  d.renderer.render(d.scene, d.camera);
+  const c = document.createElement('canvas'); c.width = d.renderer.domElement.width; c.height = d.renderer.domElement.height;
+  c.getContext('2d').drawImage(d.renderer.domElement, 0, 0);
+  return c.toDataURL('image/jpeg', 0.86);
+};
+window.__fight = () => fight;
+window.__ready = true;
+</script>
+</body>
+</html>
