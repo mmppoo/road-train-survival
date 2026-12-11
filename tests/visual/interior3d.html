@@ -10,7 +10,7 @@
 <body>
 <!--
   用法：tests/visual/interior3d.html?car=tricycle&evo=trike_gunboat&t3=0&in=18&out=-42
-  car：车型编号；evo：进化分支；t3=1 表示已解锁 T3；in / out：车内、车外温度；layout：直接指定布局（如 sample_blender）
+  car：车型编号；evo：进化分支；t3=1 表示已解锁 T3；in / out：车内、车外温度；layout：直接指定布局（如 sample_blender）；ups：已装改装件；tr：挂车厢编号（逗号分隔）；room：main 或 t0、t1…
 -->
 <script type="module">
 import { openInterior } from '../../src/ui/interiorScene3d.js';
@@ -19,8 +19,10 @@ const run = {
   carId: p.get('car') || 'tricycle',
   evolved: !!p.get('evo'), evolvedBranch: p.get('evo') || null,
   t3Unlocked: p.get('t3') === '1',
+  installedUpgrades: (p.get('ups') || '').split(',').filter(Boolean),
+  trailers: (p.get('tr') || '').split(',').filter(Boolean),
 };
-const view = await openInterior(run, { layoutId: p.get('layout') || undefined, stats: { insideTemp: +(p.get('in') ?? 18), outsideTemp: +(p.get('out') ?? -42) } });
+const view = await openInterior(run, { layoutId: p.get('layout') || undefined, room: p.get('room') || 'main', stats: { insideTemp: +(p.get('in') ?? 18), outsideTemp: +(p.get('out') ?? -42) } });
 window.__interior = view;
 if (!view) document.body.textContent = '该形态还没有车内布局';
 </script>

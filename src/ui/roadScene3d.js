@@ -83,6 +83,8 @@ const VEHICLE_MODELS = {
   tricycle: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
   // 进化形态：编号 = 进化分支编号（T3 用 <车型>_t3），有模型就换，没有就继续用原厂模型
   trike_gunboat: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
+  trike_haven: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
+  tricycle_t3: { tailRedMin: 0.18, rearFrac: 0.85, tailY: 0.3, tailX: 0.4 },
 };
 // 当前这辆车该用哪套模型：T3 > 进化分支 > 原厂
 export function vehicleModelId(run) {
@@ -1065,26 +1067,9 @@ export async function createRoadScene3D(container, hooks = {}) {
       box(0.1, 0.1, 0.25, chrome, W * 0.3, bodyBottom + 0.05, L / 2 + 0.05, body);
       headY = bodyBottom + shellH * 0.35;
 
-      // 改装件外观
-      if (ups.includes('turret')) {
-        const tg = new THREE.Group();
-        tg.position.set(0, roofY + 0.1, -L * 0.05);
-        box(0.9, 0.35, 0.9, dark, 0, 0.18, 0, tg);
-        const barrel = box(0.12, 0.12, 1.6, dark, 0, 0.3, -0.9, tg);
-        barrel.rotation.x = 0.05;
-        body.add(tg);
-      }
-      if (ups.includes('solar')) box(W * 0.85, 0.05, Math.min(L * 0.5, 3), new THREE.MeshStandardMaterial({ color: '#1b2a4a', roughness: 0.15, metalness: 0.8 }), 0, roofY + 0.14, L * 0.12, body);
-      if (ups.includes('searchlight')) {
-        box(W * 0.75, 0.14, 0.18, dark, 0, roofY + 0.2, -L * 0.32, body);
-        box(W * 0.7, 0.1, 0.03, new THREE.MeshStandardMaterial({ color: '#0a1a2a', emissive: '#bfe6ff', emissiveIntensity: 2 }), 0, roofY + 0.2, -L * 0.32 - 0.1, body);
-      }
-      if (ups.includes('armor_plate') || shape.armored) {
+      // 改装件外观：统一由 attachMods 挂精模（见下），这里只保留运钞车自带的侧板
+      if (shape.armored && !ups.includes('armor_plate')) {
         for (const sx of [-1, 1]) box(0.06, shellH * 0.35, L * 0.7, stdMat('#4b5058', { metal: 0.75, rough: 0.5 }), sx * (W / 2 + 0.05), bodyBottom + shellH * 0.3, 0, body);
-      }
-      if (ups.includes('plow')) {
-        const plow = box(W * 1.25, 0.7, 0.18, stdMat('#8a5a1f', { metal: 0.7, rough: 0.5 }), 0, bodyBottom + 0.1, -L / 2 - 0.4, body);
-        plow.rotation.x = 0.35;
       }
     }
 
@@ -1127,7 +1112,7 @@ export async function createRoadScene3D(container, hooks = {}) {
 
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
     return {
-      group: g, body, wheels, tails, trailers, riderHead,
+      group: g, body, wheels, tails, trailers, riderHead, run,
       L, W, H, roofY, headY, two: shape.style === 'two', trike: shape.style === 'trike',
       totalLen: prevRear + L / 2,
     };
@@ -1145,6 +1130,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     vehicle = buildVehicle(run);
     vehicleKey = key;
     scene.add(vehicle.group);
+    attachMods(vehicle, run, { L: vehicle.L, W: vehicle.W, H: vehicle.roofY }, null);
     const pending = modelId ? fetchVehicleModel(modelId) : null;
     if (pending) {
       const forKey = key;
@@ -1158,6 +1144,91 @@ export async function createRoadScene3D(container, hooks = {}) {
           if (vehicle && vehicleKey === forKey && !vehicle.detail) applyDetailedModel(vehicle, data, fallbackId);
         }).catch(() => {});
       });
+    }
+  }
+
+  // ---------- 改装件精模（Blender 脚本建：scripts/blender/build_props.py 里的 mod_*） ----------
+  // 每件模型正面朝 +x、原点在底面中心；装到车上时转到车头 -Z，按车宽 / 车长缩放。
+  // 进化形态精模自带的部件（比如重炮铁驴的炮塔和撞角）不再重复挂。
+  const MOD_SPEC = {
+    turret:         { file: 'mod_turret', at: 'roof', w: 0.62, order: 2 },
+    rail_cannon:    { file: 'mod_rail', at: 'roof', w: 0.34, order: 3 },
+    flamethrower:   { file: 'mod_flame', at: 'roof', w: 0.42, order: 1 },
+    searchlight:    { file: 'mod_lightbar', at: 'roof', w: 0.82, order: 0 },
+    solar:          { file: 'mod_solar', at: 'roof', w: 0.78, order: 4 },
+    emp_shield:     { file: 'mod_emp', at: 'roof', w: 0.2, order: 5 },
+    nitro:          { file: 'mod_nitro', at: 'roof', w: 0.36, order: 6 },
+    heater:         { file: 'mod_exhaust', at: 'roofSide', order: 7 },
+    plow:           { file: 'mod_plow', at: 'front', w: 1.05 },
+    bumper:         { file: 'mod_bumper', at: 'front', w: 0.95 },
+    armor_plate:    { file: 'mod_armor', at: 'sides', h: 0.22 },
+    reactive_armor: { file: 'mod_reactive', at: 'sides', h: 0.24, out: 0.07 },
+  };
+  const MODEL_BUILTIN = {
+    trike_gunboat: ['turret', 'plow', 'armor_plate', 'bumper'],
+    tricycle_t3: ['turret', 'plow', 'searchlight', 'armor_plate', 'bumper'],
+    trike_haven: ['heater'],
+  };
+  const modCache = {};
+  function fetchMod(file) {
+    if (!modCache[file]) {
+      if (!gltfLoaderPromise) gltfLoaderPromise = import('../../vendor/three/addons/loaders/GLTFLoader.js').then((m) => new m.GLTFLoader());
+      const url = new URL(`../../assets/models/mods/${file}/model.glb`, import.meta.url).href;
+      modCache[file] = gltfLoaderPromise.then((loader) => new Promise((res, rej) => loader.load(url, (g) => {
+        g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        res(g.scene);
+      }, undefined, rej)));
+      modCache[file].catch((err) => console.warn('改装件模型加载失败：', file, err));
+    }
+    return modCache[file];
+  }
+  function attachMods(v, run, dims, modelId) {
+    if (v.modGroup) { v.group.remove(v.modGroup); v.modGroup = null; }
+    const builtin = new Set(MODEL_BUILTIN[modelId] || []);
+    const ups = (run?.installedUpgrades || []).filter((u) => MOD_SPEC[u] && !builtin.has(u));
+    if (ups.includes('plow') && ups.includes('bumper')) ups.splice(ups.indexOf('bumper'), 1); // 撞角和防撞梁都装了只显示撞角
+    if (!ups.length || v.two) return;
+    const mg = new THREE.Group();
+    v.modGroup = mg;
+    v.group.add(mg);
+    const { L, W, H } = dims;
+    const roofItems = ups.filter((u) => MOD_SPEC[u].at === 'roof').sort((a, b) => MOD_SPEC[a].order - MOD_SPEC[b].order);
+    const mine = v;
+    for (const u of ups) {
+      const spec = MOD_SPEC[u];
+      fetchMod(spec.file).then((src) => {
+        if (vehicle !== mine || mine.modGroup !== mg) return;
+        const place = (obj, x, y, z, rotY, sx, sy, sz) => {
+          obj.position.set(x, y, z);
+          obj.rotation.y = rotY;
+          obj.scale.set(sx, sy, sz);
+          mg.add(obj);
+        };
+        const fwd = Math.PI / 2; // 模型 +x（车头）转到游戏 -Z
+        if (spec.at === 'roof') {
+          // 车顶从车头到车尾排开：第 i 件放在 15%~85% 之间等分的位置
+          const i = roofItems.indexOf(u), n = roofItems.length;
+          // 精模自带炮塔时，车顶中段让给炮塔，其余件挪到车尾那一段
+          const [u0, u1] = builtin.has('turret') ? [0.62, 0.9] : [0.18, 0.82];
+          const zf = -L / 2 + L * (u0 + (u1 - u0) * (n === 1 ? 0.4 : i / (n - 1)));
+          const k = Math.max(0.45, Math.min(1.4, (W * spec.w) / 0.84));
+          place(src.clone(), 0, H - 0.02, zf, fwd, k, k, k);
+        } else if (spec.at === 'roofSide') {
+          place(src.clone(), W * 0.32, H - 0.02, L * 0.3, fwd, 1, 1, 1);
+        } else if (spec.at === 'front') {
+          // 按车宽放大，但高度不超过车高的 28%，免得像一面盾牌立在车头
+          const k = (W * spec.w) / 1.1;
+          const ky = Math.min(k, (H * 0.28) / 0.53);
+          place(src.clone(), 0, 0.06, -L / 2 + 0.05 * k, fwd, k, ky, k);
+        } else if (spec.at === 'sides') {
+          for (const sgn of [-1, 1]) {
+            const o = src.clone();
+            // 板子沿车长拉伸，高度按车高
+            // 锚点里的车宽含后视镜，车身本体约为它的 86%
+            place(o, sgn * (W * 0.43 + (spec.out || 0.03)), H * 0.12, 0, sgn > 0 ? 0 : Math.PI, 1, (H * spec.h) / 0.4, L * 0.62);
+          }
+        }
+      }).catch(() => {});
     }
   }
 
@@ -1235,6 +1306,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     v.tailY = anchors.height * (cfgV.tailY ?? 0.58);
     v.tailX = anchors.width * (cfgV.tailX ?? 0.43);
     v.tails = v.tails.filter((t) => !v.body.getObjectById(t.id));
+    attachMods(v, v.run, { L: anchors.length, W: anchors.width, H: anchors.height }, carId);
   }
 
   // 车灯的体积光锥
@@ -1841,5 +1913,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     resetForLeg() { pickupCooldown = rand(1.2, 2.2); steerTarget = 1.7; }, // 发车后先回到右侧车道
     getPaceFactor: () => paceFactor,
     isOffroad: () => offroad > 0.5,
+    // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
+    debug: () => ({ scene, camera, renderer, vehicle }),
   };
 }

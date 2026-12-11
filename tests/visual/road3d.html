@@ -16,7 +16,7 @@
 <!--
   用法：tests/visual/road3d.html?cars=ebike,truck&tr=tr_medical&x=1&km=50&ups=turret,searchlight
   cars：车型编号，逗号分隔（同一页最多 8 个，浏览器对 WebGL 画面数量有限制）
-  tr：每辆车挂的车厢编号；x：手指横向位置 0~1（1 = 拖到最右，检查是否穿出护栏）；km：所在里程（决定战区）
+  orbit：从车头斜前方看车的角度（度），检查改装件；tr：每辆车挂的车厢编号；x：手指横向位置 0~1（1 = 拖到最右，检查是否穿出护栏）；km：所在里程（决定战区）
 -->
 <div class="grid" id="grid"></div>
 <script type="module">
@@ -57,11 +57,22 @@ function loop(now) {
   for (const s of scenes) {
     if (x !== null && tt > 0.3) s.sc.steerToScreenX(+x);
     s.sc.frame(dt, { run: s.run, drive: s.drive, stats: {} });
+    // orbit=角度（度）：从车头斜前方看车，检查改装件装配（0 = 正前方，90 = 正侧面）
+    if (p.get('orbit') !== null) {
+      const d = s.sc.debug();
+      const v = d.vehicle; if (!v) continue;
+      const a = (+p.get('orbit')) * Math.PI / 180, R = Math.max(4.5, (v.L || 4) * 1.5);
+      const c = v.group.position;
+      d.camera.position.set(c.x + Math.sin(a) * R, (v.H || 2) * 1.2 + 0.8, c.z - Math.cos(a) * R);
+      d.camera.lookAt(c.x, (v.H || 2) * 0.5, c.z);
+      d.renderer.render(d.scene, d.camera);
+    }
   }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 window.__ready = () => scenes.length;
+window.__scenes = scenes;
 </script>
 </body>
 </html>

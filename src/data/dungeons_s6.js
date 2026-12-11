@@ -1,7 +1,7 @@
 // 第六战区 · 无尽极夜深渊环带（1000–2000km+）：7 座 100% 独立手写终极深渊团本！
 // 包含 4 层最终大结局团本「终焉环带 · 零号创世熔炉」，专为百小时毕业车神打造的巅峰挑战！
 
-import { SCENE_ASSETS } from './catalog.js?v=119';
+import { SCENE_ASSETS } from './catalog.js?v=122';
 
 export const DUNGEONS_S6 = [
   {

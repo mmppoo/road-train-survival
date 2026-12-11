@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=119';
+} from './data/catalog.js?v=122';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=119';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=119';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=119';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=119';
+} from './data/worldContent.js?v=122';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=122';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=122';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=122';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -134,7 +134,7 @@ import {
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=119';
+} from './engine/gameEngine.js?v=122';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -150,11 +150,11 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=119';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=121';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=121';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=119';
-import { icon } from './ui/icons.js?v=119';
+} from './platform/platformBridge.js?v=122';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=122';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=122';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=122';
+import { icon } from './ui/icons.js?v=122';
 
 initPlatform();
 
@@ -208,6 +208,7 @@ const elViewportTopLeft = document.getElementById('viewportTopLeft');
 const elViewportTelemetry = document.getElementById('viewportTelemetry');
 const elViewportBadges = document.getElementById('viewportBadges');
 const btnToggleView = document.getElementById('btnToggleView');
+const btnCabin = document.getElementById('btnCabin');
 const btnDiamondTop = document.getElementById('btnDiamondTop');
 const btnHome = document.getElementById('btnHome');
 const btnGuide = document.getElementById('btnGuide');
@@ -651,6 +652,19 @@ elModal.addEventListener('click', (e) => {
     elModal.classList.add('hidden');
   }
 });
+// 车内视角：行驶画面右上角与进化改装页都能进；打开时暂停 3D 公路渲染
+let cabinOpen = false;
+async function openCabin() {
+  if (cabinOpen || !run) return;
+  cabinOpen = true;
+  SFX.click();
+  renderer.setSuspended(true);
+  const done = () => { cabinOpen = false; renderer.setSuspended(false); };
+  const view = await openInterior(run, { stats: computeVehicleStats(run, meta), onClose: done })
+    .catch((err) => { console.warn('车内视角打开失败：', err); return null; });
+  if (!view) { done(); showToast('车内画面加载失败'); }
+}
+btnCabin.addEventListener('click', openCabin);
 btnToggleView.addEventListener('click', () => {
   SFX.click();
   viewportMode = viewportMode === 'live' ? 'art' : 'live';
@@ -1820,6 +1834,8 @@ function renderViewportArt() {
   }
   elViewportArtImg.classList.remove('driving');
 
+  btnCabin.classList.toggle('hidden', !hasInterior(run));
+  btnCabin.innerHTML = `${icon('crate', 11)} 进入车厢`;
   if (isPrep) {
     btnToggleView.classList.add('hidden');
   } else {
@@ -3345,7 +3361,7 @@ function renderTrainAssembly() {
         </div>
         <div class="evolve-arrow">&gt;&gt;</div>
         <div class="evolve-thumb-box" style="${run.evolved ? 'border-color:#22c55e' : ''}">
-          <img src="${car.evoImageUrl}" alt="${car.evoName}" />
+          <img src="${run.evolved ? disp.imageUrl : car.evoImageUrl}" alt="${car.evoName}" />
           <span class="evolve-thumb-lbl">T2/T3 重装 · ${car.evoShortName}</span>
         </div>
       </div>
@@ -3469,18 +3485,8 @@ function renderTrainAssembly() {
     }).join('')}
   `;
 
-  const btnCabin = elTerminal.querySelector('#btnEnterCabin');
-  if (btnCabin) {
-    btnCabin.onclick = async () => {
-      btnCabin.disabled = true;
-      renderer.setSuspended(true);
-      const view = await openInterior(run, {
-        stats: computeVehicleStats(run, meta),
-        onClose: () => { renderer.setSuspended(false); btnCabin.disabled = false; },
-      }).catch((err) => { console.warn('车内视角打开失败：', err); return null; });
-      if (!view) { renderer.setSuspended(false); btnCabin.disabled = false; showToast('车内画面加载失败'); }
-    };
-  }
+  const btnEnterCabin = elTerminal.querySelector('#btnEnterCabin');
+  if (btnEnterCabin) btnEnterCabin.onclick = openCabin;
   elTerminal.querySelectorAll('[data-evolve-branch]').forEach((b) => {
     b.onclick = () => {
       const res = evolveVehicle(run, meta, b.dataset.evolveBranch);
