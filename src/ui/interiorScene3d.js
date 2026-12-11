@@ -27,7 +27,27 @@ const LAYOUTS = {
     lamp: { x: 0.05, z: -0.2, drop: 0.38 },
     turret: { x: 0.35, z: 0.15, r: 0.3 },
     slits: [{ x: -0.2, y: 1.2 }, { x: 0.55, y: 1.2 }], // 右墙观察缝
+    moon: { x: 0.75, y: 2.55, dz: 2.5, tx: 0.0, ty: 0.55, tz: -0.45 },
     camera: { x: -1.15, y: 1.15, z: 0.1, lookX: 1.3, lookY: 0.62, lookZ: -0.1 },
+  },
+  // Blender 自建家具的样品车厢（只在检查页用 ?layout=sample_blender 打开，用来验家具质量）
+  sample_blender: {
+    title: '家具样品 · 自建模型',
+    room: { L: 3.6, W: 2.2, H: 1.95 },
+    facilities: ['上下铺', '双门储物柜', '皮面长沙发', '折叠小桌', '角钢货架', '铸铁煤炉'],
+    props: [
+      { id: 'bunk', x: 0.2, z: -0.675, rot: -Math.PI / 2 },
+      { id: 'locker', x: -1.3, z: -0.85, rot: -Math.PI / 2 },
+      { id: 'sofa_bench', x: 0.2, z: 0.78, rot: Math.PI / 2 },
+      { id: 'fold_table', x: 0.2, z: 0.05, rot: Math.PI / 2 },
+      { id: 'shelf', x: 1.6, z: 0.62, rot: Math.PI },
+      { id: 'stove', x: 1.5, z: -0.15, rot: Math.PI, chimney: true, fire: true },
+    ],
+    rug: { x: 0.2, z: 0.1, w: 1.6, d: 1.0 },
+    lamp: { x: 0.25, z: 0.0, drop: 0.42, power: 3.8 },
+    slits: [{ x: -0.4, y: 1.4 }, { x: 0.8, y: 1.4 }],
+    moon: { x: 0.8, y: 2.9, dz: 2.5, tx: 0.1, ty: 0.5, tz: -0.5 },
+    camera: { x: -1.62, y: 1.3, z: 0.15, lookX: 1.8, lookY: 0.6, lookZ: -0.1 },
   },
 };
 
@@ -96,7 +116,7 @@ function normalFromImage(img, strength, size = 512) {
  * opts: { stats, onClose }
  */
 export async function openInterior(run, opts = {}) {
-  const modelId = vehicleModelId(run);
+  const modelId = opts.layoutId || vehicleModelId(run);
   const layout = LAYOUTS[modelId];
   if (!layout) return null;
   if (!THREE) THREE = await import('../../vendor/three/three.module.min.js');
@@ -250,9 +270,11 @@ export async function openInterior(run, opts = {}) {
   const tur = layout.turret;
   {
     const s = rectShape(L, W);
-    const hole = new THREE.Path();
-    hole.absarc(tur.x + L / 2, tur.z + W / 2, tur.r, 0, Math.PI * 2, true);
-    s.holes.push(hole);
+    if (tur) {
+      const hole = new THREE.Path();
+      hole.absarc(tur.x + L / 2, tur.z + W / 2, tur.r, 0, Math.PI * 2, true);
+      s.holes.push(hole);
+    }
     wall(s, wallMat, (m) => { m.rotation.x = Math.PI / 2; m.position.set(-L / 2, H, -W / 2); });
   }
 
@@ -323,7 +345,7 @@ export async function openInterior(run, opts = {}) {
   }
 
   // 炮塔座圈：顶上圆口的钢圈 + 关着的舱盖 + 手摇转盘
-  {
+  if (tur) {
     const g = new THREE.Group();
     g.position.set(tur.x, H, tur.z);
     const ring = new THREE.Mesh(track(new THREE.TorusGeometry(tur.r, 0.035, 12, 48)), steelMat);
@@ -372,7 +394,7 @@ export async function openInterior(run, opts = {}) {
     ringM.rotation.x = Math.PI / 2; ringM.position.y = y; ringM.castShadow = true;
     lampHead.add(ringM);
   }
-  const lampLight = new THREE.PointLight('#ffb466', 2.6, 7, 2);
+  const lampLight = new THREE.PointLight('#ffb466', lampCfg.power || 2.6, 7, 2);
   lampLight.position.y = -0.1;
   lampLight.castShadow = true;
   lampLight.shadow.mapSize.set(1024, 1024);
@@ -387,9 +409,10 @@ export async function openInterior(run, opts = {}) {
 
   // 冷月光：从右墙观察缝外打进来
   // 位置取在观察缝外、沿“缝 → 床面”的连线上，冷光才能穿过缝落到床和地板上
+  const mc = layout.moon;
   const moon = new THREE.SpotLight('#8fb6ff', 60, 12, 0.42, 0.5, 1.2);
-  moon.position.set(0.75, 2.55, W / 2 + 2.5);
-  moon.target.position.set(0.0, 0.55, -0.45);
+  moon.position.set(mc.x, mc.y, W / 2 + mc.dz);
+  moon.target.position.set(mc.tx, mc.ty, mc.tz);
   moon.castShadow = true;
   moon.shadow.mapSize.set(2048, 2048);
   moon.shadow.bias = -0.0008;
@@ -398,6 +421,17 @@ export async function openInterior(run, opts = {}) {
   scene.add(new THREE.HemisphereLight('#3c4a60', '#2a1d14', 0.3));
 
   // ---------- 家具精模 ----------
+  const normalCache = new Map();
+  function propNormal(map) {
+    if (!normalCache.has(map.image)) {
+      const n = track(new THREE.CanvasTexture(normalFromImage(map.image, 1.6)));
+      n.flipY = map.flipY;
+      n.wrapS = n.wrapT = THREE.RepeatWrapping;
+      n.anisotropy = Math.min(8, maxAniso);
+      normalCache.set(map.image, n);
+    }
+    return normalCache.get(map.image);
+  }
   let fireLight = null;
   const fireBase = new THREE.Vector3();
   const loaded = await Promise.allSettled(layout.props.map((p) => loadProp(p.id)));
@@ -408,7 +442,15 @@ export async function openInterior(run, opts = {}) {
     obj.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true; o.receiveShadow = true;
-        if (o.material) { o.material.envMapIntensity = 0.6; }
+        if (o.material) {
+          o.material.envMapIntensity = 0.6;
+          // 自建家具只带颜色贴图：现场算一张法线贴图，让木纹、帆布纹、漆面磕碰在灯下有起伏
+          if (size.made === 'blender' && o.material.map?.image && !o.material.normalMap) {
+            o.material.normalMap = propNormal(o.material.map);
+            o.material.normalScale = new THREE.Vector2(0.8, 0.8);
+            o.material.needsUpdate = true;
+          }
+        }
       }
     });
     obj.rotation.y = p.rot || 0;
