@@ -33,12 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=100';
+} from './data/catalog.js?v=110';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=100';
+} from './data/worldContent.js?v=110';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=110';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=110';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=110';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -119,13 +122,16 @@ import {
   interactGlobalChatPost,
   getNpcConversation,
   chooseNpcTopic,
+  sendGlobalChatMessage,
+  sendNpcChatMessage,
+  findDungeonById,
   enterDungeon,
   resolveDungeonRoom,
   extractDungeon,
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=100';
+} from './engine/gameEngine.js?v=110';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -141,10 +147,10 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=100';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=100';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=100';
-import { icon } from './ui/icons.js?v=100';
+} from './platform/platformBridge.js?v=110';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=110';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=110';
+import { icon } from './ui/icons.js?v=110';
 
 initPlatform();
 
@@ -168,6 +174,7 @@ let activeHwShopId = 'shop_arms';
 let socialSubTab = 'chronicle'; // 'chronicle' | 'npc' | 'factions' | 'rank' | 'grudge'
 let activeNpcId = 'npc_luchen';
 let selectedDungeonTier = 1;
+let selectedDungeonSector = 'all';
 let bbSubTab = 'vault';        // 'vault' | 'tech' | 'codex' | 'bestiary' | 'intel'
 let activeGachaPool = 'supply';
 let viewportMode = 'live';     // 'live' (60fps实时公路) | 'art' (座驾立绘写真)
@@ -201,7 +208,7 @@ const btnHome = document.getElementById('btnHome');
 const btnGuide = document.getElementById('btnGuide');
 const btnSettings = document.getElementById('btnSettings');
 
-elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v10.0</span>`;
+elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v11.0</span>`;
 btnHome.innerHTML = `${icon('home', 15)} <span>封面</span>`;
 btnGuide.innerHTML = `${icon('guide', 16)}`;
 btnSettings.innerHTML = `${icon('settings', 16)}`;
@@ -1133,12 +1140,37 @@ function openGlobalChatModal() {
           }).join('')}
         </div>
 
-        <button id="btnCloseChat" class="btn-secondary" style="width:100%;min-height:42px;margin-top:10px">关闭短波频道</button>
+        <div class="mention-chips">
+          ${['@鸦爷 怎么暴富', '@雷震 Boss怎么打', '@陆沉 缺油怎么办', '@林清 车里好冷', '@老王 评价下我车', '@白教授 副本和真相'].map((q) => `
+            <button class="mention-chip" data-quick-gchat="${q}">${q}</button>
+          `).join('')}
+        </div>
+
+        <div class="chat-input-row">
+          <input id="inputGlobalChat" class="chat-input" type="text" maxlength="120" placeholder="输入发言内容（支持 @鸦爷/@雷震/@陆沉/@老王）..." />
+          <button id="btnSendGlobalChat" class="chat-send-btn">发送</button>
+        </div>
+
+        <button id="btnCloseChat" class="btn-secondary" style="width:100%;min-height:40px;margin-top:8px">关闭短波频道</button>
       </div>
     `;
     const close = () => { elModal.classList.add('hidden'); render(); };
     const cx = document.getElementById('btnCloseChatX'); if (cx) cx.onclick = close;
     const cb = document.getElementById('btnCloseChat'); if (cb) cb.onclick = close;
+    const doSendFree = (txt) => {
+      const res = sendGlobalChatMessage(run, meta, txt);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+      SFX.crateOpen('blue'); haptic('light'); showToast(res.msg); persistState(); draw();
+    };
+    const inp = document.getElementById('inputGlobalChat');
+    const btnSend = document.getElementById('btnSendGlobalChat');
+    if (btnSend && inp) {
+      btnSend.onclick = () => doSendFree(inp.value);
+      inp.onkeydown = (e) => { if (e.key === 'Enter') doSendFree(inp.value); };
+    }
+    elModal.querySelectorAll('[data-quick-gchat]').forEach((b) => {
+      b.onclick = () => doSendFree(b.dataset.quickGchat);
+    });
     elModal.querySelectorAll('[data-chat-act]').forEach((b) => {
       b.onclick = () => {
         const res = sendGlobalChatAction(run, meta, b.dataset.chatAct);
@@ -2062,7 +2094,7 @@ function renderMainTerminal() {
   // v10.0 极寒多层副本探索中接管中控台（多房间推进 + 情报捷径 + 携宝撤离！）
   if (run.activeDungeon && !run.activeDungeon.waitingCombat) {
     const ad = run.activeDungeon;
-    const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+    const dng = findDungeonById(ad.dungeonId);
     const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
     const room = dng?.rooms?.[ad.roomIdx];
     if (dng && room) {
@@ -2498,10 +2530,10 @@ function renderHighwayCockpit(stats) {
 
       <button class="quick-drive-bar" id="btnOpenDungeonHub" style="border-color:rgba(192,132,252,0.65);background:linear-gradient(90deg,rgba(168,85,247,0.22),rgba(56,189,248,0.14))">
         <div>
-          <div style="font-size:13px;font-weight:900;color:#e9d5ff">${icon('skull', 14)} 极寒五大深度副本 · 普通 / 困难 / 炼狱</div>
-          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">冷链枢纽 / 0714防空洞 / 731化工母厂 / 9901实验塔 / 零号方舟遗迹（累计通关 ${meta.totalDungeonClears || 0} 次）</div>
+          <div style="font-size:13px;font-weight:900;color:#e9d5ff">${icon('skull', 14)} 极寒 55 座深度副本 · 普通 / 困难 / 炼狱</div>
+          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">六大战区 55 遗迹团本 × 3 阶难度（已首通 ${Object.keys(meta.dungeonClears || {}).filter((k) => k.startsWith('dng_')).length}/55 · 累计 ${meta.totalDungeonClears || 0} 次）</div>
         </div>
-        <span class="loc-pill" style="background:rgba(168,85,247,0.3);border-color:#d8b4fe;color:#f3e8ff">进本 →</span>
+        <span class="loc-pill" style="background:rgba(168,85,247,0.3);border-color:#d8b4fe;color:#f3e8ff">55副本 →</span>
       </button>
 
       <div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>
@@ -2666,9 +2698,13 @@ function renderHighwayCockpit(stats) {
       </div>
     `;
   } else if (hwSubTab === 'dungeon') {
+    const uniqueCleared = DUNGEONS_55.filter((d) => (meta.dungeonClears?.[d.id] || 0) > 0).length;
+    const filteredDngs = selectedDungeonSector === 'all'
+      ? DUNGEONS_55
+      : DUNGEONS_55.filter((d) => d.sector === selectedDungeonSector);
     heroImg = SCENE_ASSETS.zoneBlood;
-    heroTitle = '极寒五大深度副本（多房间 · 3阶难度）';
-    heroSub = '剧情/密码深度联动 · 搜打撤可随时携宝撤离 · 爆海量钻石、芯片、晶核与蓝图积分！';
+    heroTitle = `极寒 55 座深度副本（已首通 ${uniqueCleared}/55）`;
+    heroSub = '6 大战区 × 3 阶难度 = 165 重挑战 · 密码/剧情捷径 · 可随时携宝撤离！';
     bodyHtml = `
       <div class="sub-tabs" style="margin-bottom:4px">
         ${DUNGEON_DIFFICULTIES.map((df) => `
@@ -2677,8 +2713,13 @@ function renderHighwayCockpit(stats) {
           </button>
         `).join('')}
       </div>
+      <div class="cat-filter-bar" style="margin-bottom:4px">
+        ${DUNGEON_SECTORS.map((sec) => `
+          <button class="cat-pill ${selectedDungeonSector === sec.id ? 'active' : ''}" data-dng-sec="${sec.id}">${sec.label}</button>
+        `).join('')}
+      </div>
       <div class="option-list">
-        ${DUNGEON_CATALOG.map((dng) => {
+        ${filteredDngs.map((dng) => {
           const clearedTier = meta.dungeonClears?.[dng.id] || 0;
           const kmUnlocked = (run.km || 0) >= dng.zoneReq;
           const tierUnlocked = selectedDungeonTier <= Math.min(3, clearedTier + 1);
@@ -2686,12 +2727,12 @@ function renderHighwayCockpit(stats) {
           const recPow = Math.round(dng.recommendedPower * diff.powerMult);
           const canEnter = kmUnlocked && tierUnlocked && run.fuel >= dng.fuelEntry;
           return `
-            <div class="list-card" style="${!kmUnlocked ? 'opacity:0.56' : 'border-color:rgba(192,132,252,0.4)'}">
+            <div class="list-card" style="${!kmUnlocked ? 'opacity:0.54' : 'border-color:rgba(192,132,252,0.4)'}">
               <img class="list-thumb" src="${dng.banner}" alt="${dng.name}" />
               <div class="list-card-info">
                 <div class="list-card-title">
                   <span>${dng.name}</span>
-                  <span class="pick-tag">${dng.rooms.length}层 · 推战${recPow}</span>
+                  <span class="pick-tag">${dng.rooms.length}层·推战${recPow}</span>
                   ${clearedTier > 0 ? `<span class="pick-tag" style="background:rgba(34,197,94,0.2);color:#86efac">已破T${clearedTier}</span>` : ''}
                 </div>
                 <div class="list-card-desc" style="color:#7dd3fc">${dng.storyLink}</div>
@@ -2830,6 +2871,9 @@ function renderHighwayCockpit(stats) {
   } else if (hwSubTab === 'dungeon') {
     elTerminal.querySelectorAll('[data-dng-tier]').forEach((b) => {
       b.onclick = () => { SFX.click(); selectedDungeonTier = Number(b.dataset.dngTier); renderTerminalTab(); };
+    });
+    elTerminal.querySelectorAll('[data-dng-sec]').forEach((b) => {
+      b.onclick = () => { SFX.click(); selectedDungeonSector = b.dataset.dngSec; renderTerminalTab(); };
     });
     elTerminal.querySelectorAll('[data-enter-dng]').forEach((b) => {
       b.onclick = () => {
@@ -3447,8 +3491,8 @@ function renderSocialAndRank() {
         </div>
       `).join('')}
 
-      <div class="section-label" style="margin-top:4px"><span>8 条跨阶段联通故事链（前后因果强关联）</span></div>
-      ${STORY_ARCS_META.map((arc) => {
+      <div class="section-label" style="margin-top:4px"><span>12 条跨阶段联通故事链（共 ${TOTAL_SAGA_CHAPTERS} 幕连贯剧情）</span></div>
+      ${STORY_ARCS_12_META.map((arc) => {
         const cur = run.arcProgress?.[arc.id] || 0;
         const done = cur >= arc.stages;
         return `
@@ -3466,7 +3510,7 @@ function renderSocialAndRank() {
     `;
   } else if (socialSubTab === 'npc') {
     const npcList = [
-      ...FACTION_LEADERS.map((l) => ({ id: l.id, name: l.name, sub: l.role, portrait: l.portrait })),
+      ...ALL_WORLD_NPCS.map((l) => ({ id: l.id, name: l.name, sub: l.role, portrait: l.portrait })),
       ...run.crew.map((c) => {
         const def = CREW_CATALOG.find((x) => x.id === c.id);
         return { id: c.id, name: c.name, sub: `车组·${c.role}`, portrait: def?.portrait || SCENE_ASSETS.prepGarage };
@@ -3475,7 +3519,7 @@ function renderSocialAndRank() {
     if (!npcList.some((x) => x.id === activeNpcId)) activeNpcId = npcList[0].id;
     const conv = getNpcConversation(run, meta, activeNpcId);
     content = `
-      <div class="section-label"><span>选择联络对象（按当前阶段与剧情动态适配对话）</span><span>${npcList.length} 人在线</span></div>
+      <div class="section-label"><span>12 位深度联络对象（记忆你的车况/副本/剧情 · 支持自由对话）</span><span>${npcList.length} 在线</span></div>
       <div class="cat-filter-bar">
         ${npcList.map((n) => `
           <button class="cat-pill ${activeNpcId === n.id ? 'active' : ''}" data-pick-npc="${n.id}">${n.name}</button>
@@ -3492,12 +3536,35 @@ function renderSocialAndRank() {
               </div>
             </div>
             <div class="outcome-choice-quote" style="color:#e2e8f0;font-size:12px;margin-top:4px">${conv.greeting}</div>
-            <div class="option-list" style="margin-top:4px">
+
+            ${conv.chatLog?.length > 0 ? `
+              <div class="npc-chat-history" id="npcChatHistory">
+                ${conv.chatLog.map((m) => `
+                  <div class="chat-bubble ${m.isPlayer ? 'me' : ''}" style="padding:6px 8px">
+                    <div class="chat-bubble-head"><span class="chat-sender">${m.sender}</span><span class="chat-time">${m.timeTag || ''}</span></div>
+                    <div class="chat-bubble-text">${m.text}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div class="mention-chips">
+              ${['推荐打哪个副本？', '我油不够了怎么办', '评价下我现在这台车', '最近发生了什么大事？', '绝密密码有哪些线索', '谢谢你一直帮我！'].map((q) => `
+                <button class="mention-chip" data-quick-nchat="${q}">${q}</button>
+              `).join('')}
+            </div>
+
+            <div class="chat-input-row">
+              <input id="inputNpcChat" class="chat-input" type="text" maxlength="120" placeholder="自由输入想对 ${conv.name} 说的话..." />
+              <button id="btnSendNpcChat" class="chat-send-btn">对话</button>
+            </div>
+
+            <div class="option-list" style="margin-top:6px">
               ${conv.topics.map((tp) => `
                 <button class="opt-btn" data-npc-topic="${tp.id}" ${tp.done || tp.reqFail ? 'disabled' : ''}>
                   <span class="opt-main">${tp.label}</span>
                   <span class="opt-sub">
-                    ${tp.done ? '<span class="opt-tag" style="color:#86efac">本世已深聊</span>' : tp.reqFail ? `<span style="color:#fca5a5">${tp.reqFail}</span>` : '<span class="opt-tag">点击深入对话 · 领情报/补给</span>'}
+                    ${tp.done ? '<span class="opt-tag" style="color:#86efac">本世已深聊</span>' : tp.reqFail ? `<span style="color:#fca5a5">${tp.reqFail}</span>` : '<span class="opt-tag">专属深度话题 · 领情报/补给</span>'}
                   </span>
                 </button>
               `).join('')}
@@ -3652,6 +3719,24 @@ function renderSocialAndRank() {
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
       SFX.crateOpen('blue'); haptic('light'); showToast(res.text); persistState(); render();
     };
+  });
+  const doSendNpc = (txt) => {
+    const res = sendNpcChatMessage(run, meta, activeNpcId, txt);
+    if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+    SFX.click(); haptic('light');
+    if (res.bonusMsg) showToast(res.bonusMsg);
+    persistState(); render();
+    const box = document.getElementById('npcChatHistory');
+    if (box) box.scrollTop = box.scrollHeight;
+  };
+  const npcInp = document.getElementById('inputNpcChat');
+  const npcBtn = document.getElementById('btnSendNpcChat');
+  if (npcBtn && npcInp) {
+    npcBtn.onclick = () => doSendNpc(npcInp.value);
+    npcInp.onkeydown = (e) => { if (e.key === 'Enter') doSendNpc(npcInp.value); };
+  }
+  elTerminal.querySelectorAll('[data-quick-nchat]').forEach((b) => {
+    b.onclick = () => doSendNpc(b.dataset.quickNchat);
   });
   elTerminal.querySelectorAll('[data-crew-talk]').forEach((b) => {
     b.onclick = () => {

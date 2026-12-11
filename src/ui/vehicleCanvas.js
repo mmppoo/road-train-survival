@@ -2,8 +2,8 @@
 // 支持：5大战区多层视差滚动公路、实时车速与里程标牌、15款载具轮廓+全部改装件可视化+拖挂车厢编队、
 // 前方地标逼近与刹车入站、行驶中可点击拾取路边油桶/废铁箱、以及实时车战炮火/冲撞/绝技动画！
 
-import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=100';
-import { TRAILER_CATALOG } from '../data/catalog.js?v=100';
+import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=110';
+import { TRAILER_CATALOG } from '../data/catalog.js?v=110';
 
 const W = 640;
 const H = 300;

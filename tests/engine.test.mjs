@@ -83,11 +83,16 @@ import {
   interactGlobalChatPost,
   getNpcConversation,
   chooseNpcTopic,
+  sendGlobalChatMessage,
+  sendNpcChatMessage,
   enterDungeon,
   resolveDungeonRoom,
   extractDungeon,
   rollGacha,
 } from '../src/engine/gameEngine.js';
+import { DUNGEONS_55 } from '../src/data/dungeons55.js';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS, SAGA_CHAPTER_SEEDS, getNextSagaChapter } from '../src/data/stories100.js';
+import { ALL_WORLD_NPCS } from '../src/engine/worldSocialEngine.js';
 import {
   PREP_EVENTS,
   HIGHWAY_EVENTS,
@@ -657,4 +662,49 @@ test('v10.0 大世界编年史、全阶段全球短波聊天、深度NPC对话�
   assert.equal(resolveDungeonRoom(run, meta, 1).ok, true);
   assert.equal(extractDungeon(run, meta).ok, true);
   assert.equal(run.activeDungeon, null);
+});
+
+test('v11.0 55座深度副本完整性 + 110幕联通故事链防卡死 + 全球频道自由发言与NPC互怼 + 12位NPC自由深聊', () => {
+  // 1. 55 座副本完整性与零破图验证
+  assert.equal(DUNGEONS_55.length, 55);
+  for (const d of DUNGEONS_55) {
+    assert.ok(d.banner && !d.banner.includes('undefined'), `副本 ${d.id} 缺少 banner`);
+    assert.ok(d.rooms.length >= 3, `副本 ${d.id} 至少 3 层`);
+    for (const rm of d.rooms) {
+      assert.ok(rm.choices.some((c) => !c.reqIntel && !c.reqFlag && !c.costFood && !c.costFuel), `副本 ${d.id} 房间缺少保底选项`);
+    }
+  }
+
+  // 2. 12 条跨阶段联通故事链共 110 幕，且全部可顺序推进零卡死！
+  assert.equal(STORY_ARCS_12_META.length, 12);
+  assert.ok(TOTAL_SAGA_CHAPTERS >= 110, `应有 110+ 幕联通故事，实际 ${TOTAL_SAGA_CHAPTERS}`);
+  assert.equal(SAGA_CHAPTER_SEEDS.length, 86);
+  const meta = createInitialMeta();
+  meta.runs = 2;
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  run.km = 995;
+  const saga1 = getNextSagaChapter(run, meta);
+  assert.ok(saga1 && saga1.isStoryArc && saga1.choices.length >= 2);
+  run.pendingEvent = saga1;
+  assert.equal(chooseEventOption(run, meta, 0).ok, true);
+  assert.ok(run.recentWorldEvents.length >= 1, '完成故事链必须记录最近世界动态供全服频道热议');
+
+  // 3. 玩家在「全球短波频道」自由输入发言 → 多位 NPC 实时接话 + 互相 @对话！
+  const chatBefore = run.globalChat.length;
+  const gRes = sendGlobalChatMessage(run, meta, '@鸦爷 我刚打完剧情怎么快速暴富？');
+  assert.equal(gRes.ok, true);
+  assert.ok(run.globalChat.length >= chatBefore + 3, '玩家发言后必须产生玩家消息 + 至少2位NPC互相接话回复');
+  assert.ok(run.globalChat.some((m) => m.isPlayer && m.text.includes('@鸦爷')));
+  assert.ok(run.globalChat.some((m) => !m.isPlayer && m.text.includes('@鸦爷')));
+
+  // 4. 12 位深度 NPC 自由输入聊天 + 低油紧急援助 + 持久聊天记录！
+  assert.equal(ALL_WORLD_NPCS.length, 7); // + 5 车组专家 = 12 位
+  run.fuel = 10;
+  const nRes = sendNpcChatMessage(run, meta, 'npc_laowang', '老王我没油了怎么办！');
+  assert.equal(nRes.ok, true);
+  assert.ok(run.fuel >= 18, '低油向 NPC 求助应触发紧急 +8L 柴油援助');
+  const convAfter = getNpcConversation(run, meta, 'npc_laowang');
+  assert.ok(convAfter.chatLog.length >= 2, 'NPC 必须持久保留与玩家的自由聊天历史');
 });

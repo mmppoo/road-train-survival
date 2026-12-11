@@ -1,7 +1,7 @@
 // 《这车我改定了》v4.0 非孤立事件核心：6 条跨阶段连贯故事链（世界状态机 + 前后因果记忆 + 4 大势力声望检定）
 // 每一条故事链均由 2~4 幕组成，横跨「前 7 天 → 第一至第五战区 → 终局」，后续事件会真实记住你前面救了谁、得罪了谁、帮了哪个势力！
 
-import { SCENE_ASSETS, MONSTER_FACTIONS } from './catalog.js?v=100';
+import { SCENE_ASSETS, MONSTER_FACTIONS } from './catalog.js?v=110';
 
 function addRep(s, factionId, delta) {
   if (!s.rep) s.rep = { caravan: 0, military: 0, survivor: 0, syndicate: 0 };

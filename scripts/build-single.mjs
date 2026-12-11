@@ -9,9 +9,12 @@ const root = path.resolve(__dirname, '..');
 const moduleOrder = [
   'src/data/catalog.js',
   'src/data/worldContent.js',
+  'src/data/dungeons55.js',
+  'src/data/stories100.js',
   'src/data/events.js',
   'src/data/storyArcs.js',
   'src/platform/platformBridge.js',
+  'src/engine/worldSocialEngine.js',
   'src/engine/gameEngine.js',
   'src/ui/icons.js',
   'src/ui/sfx.js',

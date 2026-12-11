@@ -39,7 +39,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=100';
+} from '../data/catalog.js?v=110';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +51,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=100';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=100';
+} from '../data/events.js?v=110';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=110';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -60,7 +60,16 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=100';
+} from '../data/worldContent.js?v=110';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=110';
+import { getNextSagaChapter } from '../data/stories100.js?v=110';
+import {
+  ALL_WORLD_NPCS,
+  recordWorldEvent,
+  pushReactiveBanterThread,
+  sendGlobalFreeText,
+  sendNpcFreeText,
+} from './worldSocialEngine.js?v=110';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -210,7 +219,7 @@ export function deserializeRun(raw) {
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,
     worldFlags: { ...(raw.worldFlags || {}) },
-    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0, ...(raw.arcProgress || {}) },
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0, arc_convoy: 0, arc_ai: 0, arc_refugee: 0, arc_arena: 0, ...(raw.arcProgress || {}) },
     rep: { caravan: 0, military: 0, survivor: 0, syndicate: 0, ...(raw.rep || {}) },
     activeDungeon: raw.activeDungeon && typeof raw.activeDungeon === 'object' ? { ...raw.activeDungeon } : null,
     globalChat: Array.isArray(raw.globalChat) ? raw.globalChat : [],
@@ -218,6 +227,9 @@ export function deserializeRun(raw) {
     chatUsedActions: Array.isArray(raw.chatUsedActions) ? raw.chatUsedActions : [],
     chatClaimedIds: Array.isArray(raw.chatClaimedIds) ? raw.chatClaimedIds : [],
     npcTopicsUsed: Array.isArray(raw.npcTopicsUsed) ? raw.npcTopicsUsed : [],
+    recentWorldEvents: Array.isArray(raw.recentWorldEvents) ? raw.recentWorldEvents : [],
+    npcChatLogs: raw.npcChatLogs && typeof raw.npcChatLogs === 'object' ? { ...raw.npcChatLogs } : {},
+    npcFreeBonusUsed: Array.isArray(raw.npcFreeBonusUsed) ? raw.npcFreeBonusUsed : [],
     armedItemId: null,
     activeCombat: raw.activeCombat && typeof raw.activeCombat === 'object'
       ? {
@@ -637,7 +649,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
     shopBuffs: { attack: 0, maxArmor: 0, warmth: 0, maxTrailers: 0, speedBonus: 0, fuelSave: 0 },
     boughtShopOffers: [],
     worldFlags: {},
-    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0 },
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0, arc_convoy: 0, arc_ai: 0, arc_refugee: 0, arc_arena: 0 },
     rep: { caravan: initRep, military: initRep, survivor: initRep, syndicate: initRep },
     activeDungeon: null,
     globalChat: [],
@@ -645,6 +657,9 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
     chatUsedActions: [],
     chatClaimedIds: [],
     npcTopicsUsed: [],
+    recentWorldEvents: [],
+    npcChatLogs: {},
+    npcFreeBonusUsed: [],
     huntsToday: 0,
     huntDay: -1,
     monsterKills: 0,
@@ -1543,12 +1558,18 @@ function finalizeTacticalVictory(run, meta, c) {
   if (run.activeDungeon && run.activeDungeon.waitingCombat) {
     run.activeDungeon.waitingCombat = false;
     run.activeDungeon.logs.unshift(`击破房间强敌【${c.enemyName}】！${gains.join('、')}`);
-    const dng = DUNGEON_CATALOG.find((d) => d.id === run.activeDungeon.dungeonId);
+    const dng = findDungeonById(run.activeDungeon.dungeonId);
     if (dng && run.activeDungeon.roomIdx + 1 >= dng.rooms.length) {
       completeDungeonRun(run, meta);
     } else if (dng) {
       run.activeDungeon.roomIdx += 1;
     }
+  } else if (c.isBoss) {
+    const disp = getVehicleDisplay(run);
+    const st = computeVehicleStats(run, meta);
+    const hl = `驾驶【${disp.name}】在 ${run.km}km 正面击毁强敌【${c.enemyName}】！`;
+    recordWorldEvent(run, hl, 'boss_kill');
+    pushReactiveBanterThread(run, meta, hl, 'boss_kill', disp.name, st);
   }
 
   checkMilestoneUnlocks(meta);
@@ -2202,6 +2223,8 @@ export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   const msg = `4S 店实付扣款 -¥${netCost.toLocaleString()}（旧车抵扣 ¥${tradeIn.toLocaleString()}，验车办牌耗时 18h），成功提走原厂【${target.stockName}】！余款 ¥${run.cash.toLocaleString()}。`;
   run.lastResultText = msg;
   pushLog(run, msg);
+  recordWorldEvent(run, `在 4S 店提走原厂【${target.stockName}】`, 'car_bought');
+  pushReactiveBanterThread(run, meta, target.stockName, 'car_bought', target.stockName, newStats);
 
   if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
   if (target.prestige && !run.prestigeEventShown) {
@@ -2333,6 +2356,8 @@ export function installChassisUpgrade(run, meta, upgradeId) {
     const msg = `汽修厂施工完成：【${up.name}】（扣款 -¥${cashCost.toLocaleString()} · 施工耗时 ${buildHours}h · 剩余 ${run.hoursLeft}h）！`;
     run.lastResultText = msg;
     pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
+    recordWorldEvent(run, `在汽修厂加装【${up.name}】`, 'mod_installed');
+    pushReactiveBanterThread(run, meta, up.name, 'mod_installed', getVehicleDisplay(run).shortName, computeVehicleStats(run, meta));
     let transitioned = false;
     if (run.hoursLeft <= 0) { transitionToDay8(run, meta); transitioned = true; }
     return { ok: true, transitioned, hoursSpent: buildHours, msg };
@@ -2763,8 +2788,8 @@ function pickNextHighwayEvent(run, meta) {
     return;
   }
 
-  // v4.0 6 条跨章连贯故事链优先调度（非孤立事件，强前后因果！）
-  const arcEv = getNextStoryArcEvent(run, meta);
+  // v11.0 12 条跨章连贯故事链优先调度（110 幕联通长剧情，大幅压低孤立随机事件！）
+  const arcEv = getNextStoryArcEvent(run, meta) || getNextSagaChapter(run, meta);
   if (arcEv) {
     run.pendingEvent = arcEv;
     return;
@@ -3036,6 +3061,12 @@ export function chooseEventOption(run, meta, choiceIndex) {
   checkAchievements(run, meta);
   checkDefeat(run, meta);
   syncMetaFromRun(run, meta);
+
+  if (ev.isStoryArc && run.phase !== 'ended') {
+    const hl = `推进了长线大世界剧情【${ev.title}】！`;
+    recordWorldEvent(run, hl, 'story_arc');
+    pushReactiveBanterThread(run, meta, hl, 'story_arc', getVehicleDisplay(run).shortName, computeVehicleStats(run, meta));
+  }
 
   const outcome = (!run.activeCombat && run.phase !== 'ended')
     ? {
@@ -3545,22 +3576,35 @@ export function sendGlobalChatAction(run, meta, actionType) {
   return { ok: true, msg: toastMsg };
 }
 
-// 深度 NPC 对话系统（4 大势力首领 + 5 位车组专家，按阶段/世界事件动态适配！）
+// 深度 NPC 对话系统（7 大世界首领/学者/车神 + 5 位车组专家 = 12 位深度 NPC，支持自由输入聊天！）
+export function sendGlobalChatMessage(run, meta, text) {
+  return sendGlobalFreeText(run, meta, text, getVehicleDisplay(run), computeVehicleStats(run, meta));
+}
+
+export function sendNpcChatMessage(run, meta, npcId, text) {
+  return sendNpcFreeText(run, meta, npcId, text, getVehicleDisplay(run), computeVehicleStats(run, meta));
+}
+
 export function getNpcConversation(run, meta, npcId) {
   const stageKey = getWorldStageKey(run);
   const stageShort = stageKey.startsWith('prep') ? 'prep' : stageKey;
   const used = Array.isArray(run?.npcTopicsUsed) ? run.npcTopicsUsed : [];
+  const chatLog = Array.isArray(run?.npcChatLogs?.[npcId]) ? run.npcChatLogs[npcId] : [];
 
-  const leader = FACTION_LEADERS.find((l) => l.id === npcId);
+  const leader = ALL_WORLD_NPCS.find((l) => l.id === npcId);
   if (leader) {
     const repVal = run?.rep?.[leader.factionId] || 0;
+    const latestEv = run?.recentWorldEvents?.[0]?.text || '';
+    const baseGreet = leader.stageGreetings[stageShort] || leader.stageGreetings.zone1;
+    const greeting = latestEv ? `${baseGreet}（听说你刚「${latestEv.slice(0, 26)}」，干得漂亮！）` : baseGreet;
     return {
       id: leader.id,
       name: leader.name,
       role: leader.role,
       portrait: leader.portrait,
       badge: `声望 ${repVal}`,
-      greeting: leader.stageGreetings[stageShort] || leader.stageGreetings.zone1,
+      greeting,
+      chatLog,
       topics: leader.topics.map((tp) => {
         const key = `${leader.id}_${tp.id}`;
         const done = used.includes(key);
@@ -3599,6 +3643,7 @@ export function getNpcConversation(run, meta, npcId) {
       portrait: crewDef.portrait,
       badge: `好感 ${member.bond}/100`,
       greeting: dynamicGreeting,
+      chatLog,
       topics: topics.map((tp) => ({ ...tp, key: `${crewDef.id}_${tp.id}`, done: used.includes(`${crewDef.id}_${tp.id}`), reqFail: '' })),
     };
   }
@@ -3631,7 +3676,7 @@ export function chooseNpcTopic(run, meta, npcId, topicId) {
     run.intel.add(rw.intel);
     if (!meta.intel.includes(rw.intel)) meta.intel.push(rw.intel);
   }
-  const leader = FACTION_LEADERS.find((l) => l.id === npcId);
+  const leader = ALL_WORLD_NPCS.find((l) => l.id === npcId);
   if (leader && tp.repDelta) {
     run.rep[leader.factionId] = Math.min(100, (run.rep[leader.factionId] || 0) + tp.repDelta);
   }
@@ -3639,10 +3684,28 @@ export function chooseNpcTopic(run, meta, npcId, topicId) {
   if (member && tp.bondDelta) {
     member.bond = Math.min(100, member.bond + tp.bondDelta);
   }
+  if (!run.npcChatLogs) run.npcChatLogs = {};
+  if (!Array.isArray(run.npcChatLogs[npcId])) run.npcChatLogs[npcId] = [];
+  const timeTag = run.phase === 'prep' ? `第${run.day}天` : `第${run.day}天·${run.km}km`;
+  run.npcChatLogs[npcId].push({ sender: '你', text: tp.label, isPlayer: true, timeTag });
+  run.npcChatLogs[npcId].push({ sender: conv.name, text: tp.text, isPlayer: false, timeTag });
 
   run.lastResultText = tp.text;
   pushLog(run, `[深度对话·${conv.name}] ${tp.text}`);
   return { ok: true, text: tp.text };
+}
+
+const LEGACY_DNG_MAP = {
+  dng_coldchain: 'dng_01',
+  dng_bunker0714: 'dng_11',
+  dng_acidplant: 'dng_21',
+  dng_weathertower: 'dng_31',
+  dng_arkzero: 'dng_41',
+};
+
+export function findDungeonById(dungeonId) {
+  const mapped = LEGACY_DNG_MAP[dungeonId] || dungeonId;
+  return DUNGEONS_55.find((d) => d.id === mapped) || DUNGEON_CATALOG.find((d) => d.id === dungeonId) || null;
 }
 
 // ==========================================
@@ -3673,17 +3736,19 @@ function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
 function completeDungeonRun(run, meta) {
   const ad = run.activeDungeon;
   if (!ad) return;
-  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const dng = findDungeonById(ad.dungeonId);
   const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
   if (!dng) { run.activeDungeon = null; return; }
 
   const clearNotes = applyDungeonRewardObj(run, meta, dng.clearReward, diff.rewardMult, ad.lootBag);
   if (!meta.dungeonClears) meta.dungeonClears = {};
   const prevTier = meta.dungeonClears[dng.id] || 0;
-  if (ad.tier > prevTier) meta.dungeonClears[dng.id] = ad.tier;
+  if (ad.tier > prevTier) {
+    meta.dungeonClears[dng.id] = ad.tier;
+    if (ad.rawId && ad.rawId !== dng.id) meta.dungeonClears[ad.rawId] = ad.tier;
+  }
   meta.totalDungeonClears = (meta.totalDungeonClears || 0) + 1;
 
-  // 首通高难或普通掉落车魂 3 选 1 机会！
   if (ad.tier >= 2 && (!run.pendingRelicChoices || run.pendingRelicChoices.length === 0)) {
     offerRelicDraft(run);
   }
@@ -3700,6 +3765,8 @@ function completeDungeonRun(run, meta) {
     deltas,
   };
   pushLog(run, msg);
+  recordWorldEvent(run, `打通副本【${dng.name} · ${diff.badge}】`, 'dungeon_clear');
+  pushReactiveBanterThread(run, meta, `${dng.name} · ${diff.badge}`, 'dungeon_clear', getVehicleDisplay(run).shortName, computeVehicleStats(run, meta));
   checkMilestoneUnlocks(meta);
   checkAchievements(run, meta);
   syncMetaFromRun(run, meta);
@@ -3709,7 +3776,7 @@ export function enterDungeon(run, meta, dungeonId, tier = 1) {
   if (!run || run.phase !== 'highway' || run.pendingEvent || run.activeCombat || run.activeDungeon) {
     return { ok: false, msg: '请在公路空闲状态进入极寒副本' };
   }
-  const dng = DUNGEON_CATALOG.find((d) => d.id === dungeonId);
+  const dng = findDungeonById(dungeonId);
   if (!dng) return { ok: false, msg: '未找到该副本' };
   if ((run.km || 0) < dng.zoneReq) return { ok: false, msg: `需行驶至 ${dng.zoneReq}km 对应战区方可解锁该副本` };
   const maxUnlockedTier = Math.min(3, (meta?.dungeonClears?.[dng.id] || 0) + 1);
@@ -3720,6 +3787,7 @@ export function enterDungeon(run, meta, dungeonId, tier = 1) {
   const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === tier) || DUNGEON_DIFFICULTIES[0];
   run.activeDungeon = {
     dungeonId: dng.id,
+    rawId: dungeonId,
     tier,
     roomIdx: 0,
     lootBag: {},
@@ -3735,7 +3803,7 @@ export function enterDungeon(run, meta, dungeonId, tier = 1) {
 export function resolveDungeonRoom(run, meta, choiceIdx) {
   const ad = run?.activeDungeon;
   if (!ad || ad.waitingCombat) return { ok: false, msg: '当前无待抉择副本房间' };
-  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const dng = findDungeonById(ad.dungeonId);
   const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
   const room = dng?.rooms?.[ad.roomIdx];
   const ch = room?.choices?.[choiceIdx];
@@ -3767,7 +3835,6 @@ export function resolveDungeonRoom(run, meta, choiceIdx) {
     });
   }
 
-  // 搜刮/解密/绕过房间
   const dmg = ch.armorDmg ? Math.round(ch.armorDmg * (run.installedUpgrades.includes('armor_plate') ? 0.5 : 1)) : 0;
   if (dmg > 0) run.armor = Math.max(1, run.armor - dmg);
   const notes = applyDungeonRewardObj(run, meta, ch.reward || {}, diff.rewardMult, ad.lootBag);
@@ -3787,7 +3854,7 @@ export function resolveDungeonRoom(run, meta, choiceIdx) {
 export function extractDungeon(run, meta) {
   const ad = run?.activeDungeon;
   if (!ad || ad.waitingCombat) return { ok: false, msg: '当前无法撤离副本' };
-  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const dng = findDungeonById(ad.dungeonId);
   const bagEntries = Object.entries(ad.lootBag || {}).map(([k, v]) => `${k}+${v}`);
   run.activeDungeon = null;
   const msg = `见好就收！你果断驾驶列车撤离【${dng?.name || '副本'}】，带走已搜获战利品：${bagEntries.join('、') || '平安返航'}！`;

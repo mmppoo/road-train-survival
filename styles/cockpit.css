@@ -3163,3 +3163,67 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   color: #dbeafe;
   line-height: 1.48;
 }
+.mention-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 7px 0 6px;
+}
+.mention-chips::-webkit-scrollbar { display: none; }
+.mention-chip {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(14, 165, 233, 0.14);
+  color: #7dd3fc;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chat-input-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(8, 12, 20, 0.9);
+  color: #f8fafc;
+  font-size: 12.5px;
+  outline: none;
+}
+.chat-input:focus {
+  border-color: #fde047;
+}
+.chat-send-btn {
+  padding: 0 14px;
+  min-height: 38px;
+  border-radius: 9px;
+  border: 1px solid rgba(245, 158, 11, 0.75);
+  background: linear-gradient(180deg, #f59e0b, #d97706);
+  color: #0b0f17;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.npc-chat-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 185px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 6px;
+  border-radius: 9px;
+  background: rgba(6, 10, 18, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
