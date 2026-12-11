@@ -77,6 +77,15 @@ import {
   chooseEventOption,
   clearEventOutcome,
   dismissPendingEvent,
+  getWorldChronicleState,
+  refreshGlobalChat,
+  sendGlobalChatAction,
+  interactGlobalChatPost,
+  getNpcConversation,
+  chooseNpcTopic,
+  enterDungeon,
+  resolveDungeonRoom,
+  extractDungeon,
   rollGacha,
 } from '../src/engine/gameEngine.js';
 import {
@@ -308,7 +317,7 @@ test('v4.0 6条连贯故事链前后因果记忆 + 势力声望折扣 + 跨世�
   assert.equal(ASCENSION_TIERS.length, 11);
   assert.equal(WASTELAND_FACTIONS.length, 4);
   assert.equal(TECH_TREE.length, 12);
-  assert.equal(STORY_ARCS_META.length, 6);
+  assert.equal(STORY_ARCS_META.length, 8);
 
   const meta = createInitialMeta();
   meta.runs = 2; // 触发第 2 世+ 的轮回故事链
@@ -595,4 +604,57 @@ test('v8.1 全量零资源防卡死审计 + 决策得失结构化反馈 + 兜底
   assert.equal(dis.ok, true);
   assert.equal(run.pendingEvent, null);
   assert.ok(run.lastEventOutcome);
+});
+
+test('v10.0 大世界编年史、全阶段全球短波聊天、深度NPC对话与五大极寒多层副本全链路', () => {
+  const meta = createInitialMeta();
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+
+  // 1. 世界编年史 + 灾前全球频道
+  const chr0 = getWorldChronicleState(run, meta);
+  assert.equal(chr0.totalCount, 9);
+  assert.ok(chr0.currentChapter.id === 'chr_d1');
+  const prepMsgs = refreshGlobalChat(run, meta);
+  assert.ok(prepMsgs.length >= 5);
+  assert.equal(sendGlobalChatAction(run, meta, 'flex_car').ok, true);
+  assert.equal(interactGlobalChatPost(run, meta, 'gci_prep_tip').ok, true);
+
+  // 2. 深度 NPC 对话（4大势力首领随阶段动态适配）
+  const convPrep = getNpcConversation(run, meta, 'npc_luchen');
+  assert.ok(convPrep && convPrep.greeting.includes('囤'));
+  assert.equal(chooseNpcTopic(run, meta, 'npc_luchen', 't_world').ok, true);
+  assert.equal(chooseNpcTopic(run, meta, 'npc_luchen', 't_world').ok, false, '同话题不可无限重复刷');
+
+  // 3. 切入第 8 天，验证全球频道与 NPC 对话自动切换至冰封死城阶段！
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  const hwMsgs = refreshGlobalChat(run, meta);
+  assert.equal(run.chatStageKey, 'zone1');
+  assert.ok(hwMsgs.some((m) => m.interactiveId === 'gci_hw_sos' || m.sender.includes('死城') || m.sender.includes('老王') || m.highlight));
+  const convZone1 = getNpcConversation(run, meta, 'npc_luchen');
+  assert.ok(convZone1.greeting.includes('冰封死城'));
+
+  // 4. 极寒多层副本全通关（普通 T1 -> 3层推进 -> 关底 Boss 战 -> 自动通关解锁 T2 困难 + 奖钻石/蓝图！）
+  run.fuel = 80;
+  run.armor = 500;
+  run.shopBuffs.attack = 300;
+  const diaBefore = meta.diamonds;
+  assert.equal(enterDungeon(run, meta, 'dng_coldchain', 1).ok, true);
+  assert.equal(run.activeDungeon.roomIdx, 0);
+  assert.equal(resolveDungeonRoom(run, meta, 1).ok, true); // 第1层解密无伤
+  assert.equal(run.activeDungeon.roomIdx, 1);
+  assert.equal(resolveDungeonRoom(run, meta, 1).ok, true); // 第2层绕过
+  assert.equal(run.activeDungeon.roomIdx, 2);
+  assert.equal(resolveDungeonRoom(run, meta, 0).ok, true); // 第3层 Boss 战！
+  assert.ok(run.activeCombat);
+  autoResolveCombat(run, meta);
+  assert.equal(run.activeDungeon, null, '击败副本关底 Boss 必须自动完成副本结算');
+  assert.equal(meta.dungeonClears.dng_coldchain, 1, '通关 T1 必须解锁困难 T2 资格');
+  assert.ok(meta.diamonds >= diaBefore + 25, '副本通关必须发放钻石奖励');
+
+  // 5. 副本搜打撤安全撤离测试（进入 T2 困难搜完第1层后携宝撤离）
+  assert.equal(enterDungeon(run, meta, 'dng_coldchain', 2).ok, true);
+  assert.equal(resolveDungeonRoom(run, meta, 1).ok, true);
+  assert.equal(extractDungeon(run, meta).ok, true);
+  assert.equal(run.activeDungeon, null);
 });

@@ -39,7 +39,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=90';
+} from '../data/catalog.js?v=100';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +51,16 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=90';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=90';
+} from '../data/events.js?v=100';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=100';
+import {
+  WORLD_CHRONICLE,
+  GLOBAL_CHAT_STAGES,
+  GLOBAL_CHAT_INTERACTIVE,
+  FACTION_LEADERS,
+  DUNGEON_DIFFICULTIES,
+  DUNGEON_CATALOG,
+} from '../data/worldContent.js?v=100';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -129,6 +137,8 @@ export function createInitialMeta() {
     unlockedEndings: [],
     claimedPassKm: [],
     defeatedLeaderboardIds: [],
+    dungeonClears: {},
+    totalDungeonClears: 0,
     firstTopupClaimed: false,
   };
 }
@@ -166,6 +176,8 @@ export function normalizeMeta(saved) {
     unlockedEndings: Array.isArray(saved.unlockedEndings) ? Array.from(new Set(saved.unlockedEndings)) : [],
     claimedPassKm: Array.isArray(saved.claimedPassKm) ? Array.from(new Set(saved.claimedPassKm)) : [],
     defeatedLeaderboardIds: Array.isArray(saved.defeatedLeaderboardIds) ? Array.from(new Set(saved.defeatedLeaderboardIds)) : [],
+    dungeonClears: { ...(saved.dungeonClears || {}) },
+    totalDungeonClears: Number(saved.totalDungeonClears) || 0,
   };
 }
 
@@ -198,8 +210,14 @@ export function deserializeRun(raw) {
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,
     worldFlags: { ...(raw.worldFlags || {}) },
-    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, ...(raw.arcProgress || {}) },
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0, ...(raw.arcProgress || {}) },
     rep: { caravan: 0, military: 0, survivor: 0, syndicate: 0, ...(raw.rep || {}) },
+    activeDungeon: raw.activeDungeon && typeof raw.activeDungeon === 'object' ? { ...raw.activeDungeon } : null,
+    globalChat: Array.isArray(raw.globalChat) ? raw.globalChat : [],
+    chatStageKey: raw.chatStageKey || '',
+    chatUsedActions: Array.isArray(raw.chatUsedActions) ? raw.chatUsedActions : [],
+    chatClaimedIds: Array.isArray(raw.chatClaimedIds) ? raw.chatClaimedIds : [],
+    npcTopicsUsed: Array.isArray(raw.npcTopicsUsed) ? raw.npcTopicsUsed : [],
     armedItemId: null,
     activeCombat: raw.activeCombat && typeof raw.activeCombat === 'object'
       ? {
@@ -619,8 +637,14 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
     shopBuffs: { attack: 0, maxArmor: 0, warmth: 0, maxTrailers: 0, speedBonus: 0, fuelSave: 0 },
     boughtShopOffers: [],
     worldFlags: {},
-    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0 },
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0 },
     rep: { caravan: initRep, military: initRep, survivor: initRep, syndicate: initRep },
+    activeDungeon: null,
+    globalChat: [],
+    chatStageKey: '',
+    chatUsedActions: [],
+    chatClaimedIds: [],
+    npcTopicsUsed: [],
     huntsToday: 0,
     huntDay: -1,
     monsterKills: 0,
@@ -670,6 +694,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
   };
 
   checkAchievements(run, meta);
+  refreshGlobalChat(run, meta);
 
   if (actualCar.prestige) {
     run.prestigeEventShown = true;
@@ -1513,6 +1538,19 @@ function finalizeTacticalVictory(run, meta, c) {
   const msg = `战术大捷！历经 ${c.turn} 回合彻底击毁【${c.enemyName}】！${weatherTag}收获：${gains.join('、') || '平安过关'}！`;
   run.lastResultText = msg;
   pushLog(run, msg);
+
+  // 若本场战斗在【极寒副本】内，战胜后自动推进到下一房间或完成副本领取丰厚通关奖励！
+  if (run.activeDungeon && run.activeDungeon.waitingCombat) {
+    run.activeDungeon.waitingCombat = false;
+    run.activeDungeon.logs.unshift(`击破房间强敌【${c.enemyName}】！${gains.join('、')}`);
+    const dng = DUNGEON_CATALOG.find((d) => d.id === run.activeDungeon.dungeonId);
+    if (dng && run.activeDungeon.roomIdx + 1 >= dng.rooms.length) {
+      completeDungeonRun(run, meta);
+    } else if (dng) {
+      run.activeDungeon.roomIdx += 1;
+    }
+  }
+
   checkMilestoneUnlocks(meta);
   checkAchievements(run, meta);
   syncMetaFromRun(run, meta);
@@ -1548,6 +1586,9 @@ export function executeCombatTurn(run, meta, actionType, itemId = null) {
     if (glancing > 0) run.lastDamageSource = 'combat';
     if (c.isBoss) run.km = Math.max(0, run.km - 20);
     run.activeCombat = null;
+    if (run.activeDungeon && run.activeDungeon.waitingCombat) {
+      run.activeDungeon = null;
+    }
     const msg = `拉烟急退脱离【${c.enemyName}】！（耗油 6L${glancing > 0 ? `，被流弹擦伤 -${glancing}甲` : '，极速/隐蔽完美零伤脱战！'}）`;
     run.lastResultText = msg;
     pushLog(run, msg);
@@ -2245,6 +2286,7 @@ export function transitionToDay8(run, meta) {
   run.lastResultText = '全城电网彻底瘫痪，气温断崖跌破 -42℃！货币沦为废纸，现已解锁末日武装焊装、拖挂车厢、多回合战术车战与三岔路探索！';
   pushLog(run, '[第 8 天] 全城断电！零下四十度极寒降临，正式驶入第一战区「冰封死城高架」！');
   run.routeChoices = generateRouteChoices(run, meta);
+  refreshGlobalChat(run, meta);
   checkAchievements(run, meta);
   syncMetaFromRun(run, meta);
   return { ok: true, transitioned: true, msg: run.lastResultText };
@@ -2642,6 +2684,7 @@ export function driveForward(run, meta, routeNode = null) {
   }
 
   run.routeChoices = generateRouteChoices(run, meta);
+  refreshGlobalChat(run, meta);
   syncMetaFromRun(run, meta);
   return { ok: true, ended: false };
 }
@@ -3291,4 +3334,474 @@ function grantGachaDrop(meta, poolId, rarity) {
     return { rarity: pick.rarity, type: 'trailer', id: pick.id, imageUrl: pick.imageUrl, name: `${pick.name} 升星`, isNew: false, detail: `升至 ${curStar + 1}星！全属性 +18%！` };
   }
   return { rarity: pick.rarity, type: 'trailer', id: pick.id, imageUrl: pick.imageUrl, name: `${pick.name} 碎片`, isNew: false, detail: `碎片进度 ${meta.trailerShards[pick.id]}/${need}（满自动升 ${curStar + 1}星）` };
+}
+
+
+// ==========================================
+// v10.0 大世界编年史 × 全阶段全球短波聊天 × 深度 NPC 对话 × 极寒五大副本引擎
+// ==========================================
+export function getWorldStageKey(run) {
+  if (!run) return 'prep_early';
+  if (run.phase === 'prep') return (run.day || 1) >= 4 ? 'prep_panic' : 'prep_early';
+  const km = run.km || 0;
+  if (km >= 820) return 'zone5';
+  if (km >= 600) return 'zone4';
+  if (km >= 380) return 'zone3';
+  if (km >= 180) return 'zone2';
+  return 'zone1';
+}
+
+export function getWorldChronicleState(run, meta) {
+  const curDay = run?.day || 1;
+  const bestDay = Math.max(curDay, meta?.bestDay || 0);
+  const chapters = WORLD_CHRONICLE.map((ch) => ({
+    ...ch,
+    unlocked: bestDay >= ch.minDay || (ch.phase === 'highway' && run?.phase === 'highway' && curDay >= ch.minDay),
+    isCurrent: false,
+  }));
+  let currentIdx = 0;
+  for (let i = chapters.length - 1; i >= 0; i--) {
+    if (curDay >= chapters[i].minDay) { currentIdx = i; break; }
+  }
+  if (chapters[currentIdx]) chapters[currentIdx].isCurrent = true;
+  return {
+    chapters,
+    currentChapter: chapters[currentIdx] || chapters[0],
+    unlockedCount: chapters.filter((c) => c.unlocked).length,
+    totalCount: chapters.length,
+  };
+}
+
+export function refreshGlobalChat(run, meta) {
+  if (!run) return [];
+  if (!Array.isArray(run.globalChat)) run.globalChat = [];
+  if (!Array.isArray(run.chatClaimedIds)) run.chatClaimedIds = [];
+
+  const stageKey = getWorldStageKey(run);
+  const disp = getVehicleDisplay(run);
+  const timeTag = run.phase === 'prep' ? `第${run.day}天·余${run.hoursLeft}h` : `第${run.day}天·${run.km}km`;
+
+  if (run.chatStageKey !== stageKey) {
+    run.chatStageKey = stageKey;
+    const pool = GLOBAL_CHAT_STAGES[stageKey] || GLOBAL_CHAT_STAGES.zone1;
+    for (const m of pool) {
+      run.globalChat.unshift({
+        id: `gc_${stageKey}_${m.sender}_${run.globalChat.length}`,
+        sender: m.sender,
+        tag: m.tag,
+        text: m.text,
+        timeTag,
+        isPlayer: false,
+      });
+    }
+    // 注入一条实时点名玩家当前座驾/战绩的动态频道消息！
+    const reactiveText = run.phase === 'prep'
+      ? `刚在城西看见个狠人全款提了台【${disp.shortName}】，还在满城扫牛肉和防冻柴油，真要变天了？`
+      : `【实时目击】有人在 ${run.km}km 附近看见一台【${disp.name}】${run.trailers.length > 0 ? `拖着 ${run.trailers.length} 节重装车厢` : ''}碾碎暴雪狂飙过去！战力爆表！`;
+    run.globalChat.unshift({
+      id: `gc_react_${stageKey}_${Date.now()}`,
+      sender: '短波路况观察员',
+      tag: '实时动态',
+      text: reactiveText,
+      timeTag,
+      isPlayer: false,
+      highlight: true,
+    });
+  }
+
+  // 检查当前阶段是否有可互动的全球求助/交易帖
+  for (const ip of GLOBAL_CHAT_INTERACTIVE) {
+    if (run.chatClaimedIds.includes(ip.id)) continue;
+    const phaseOk = ip.phase === run.phase;
+    const kmOk = !ip.minKm || (run.km || 0) >= ip.minKm;
+    const exists = run.globalChat.some((x) => x.interactiveId === ip.id);
+    if (phaseOk && kmOk && !exists) {
+      run.globalChat.unshift({
+        id: `gci_msg_${ip.id}`,
+        sender: ip.sender,
+        tag: ip.tag,
+        text: ip.text,
+        timeTag,
+        interactiveId: ip.id,
+        btnLabel: ip.btnLabel,
+      });
+    }
+  }
+
+  if (run.globalChat.length > 40) run.globalChat = run.globalChat.slice(0, 40);
+  return run.globalChat;
+}
+
+export function interactGlobalChatPost(run, meta, interactiveId) {
+  if (!run) return { ok: false, msg: '无进行中对局' };
+  const ip = GLOBAL_CHAT_INTERACTIVE.find((x) => x.id === interactiveId);
+  if (!ip) return { ok: false, msg: '该频道消息已过期' };
+  if (!Array.isArray(run.chatClaimedIds)) run.chatClaimedIds = [];
+  if (run.chatClaimedIds.includes(interactiveId)) return { ok: false, msg: '你已经响应过该频道委托' };
+
+  const curVal = Number(run[ip.costType] || 0);
+  const costLabels = { cash: '现金', fuel: '柴油', scrap: '废铁', goldLoot: '黄金', techChips: '军工芯片' };
+  if (curVal < ip.cost) {
+    return { ok: false, msg: `${costLabels[ip.costType] || ip.costType}不足（需 ${ip.cost}，当前 ${curVal}）` };
+  }
+
+  run[ip.costType] -= ip.cost;
+  run.chatClaimedIds.push(interactiveId);
+  const rw = ip.reward || {};
+  if (rw.food) run.food += rw.food;
+  if (rw.fuel) run.fuel += rw.fuel;
+  if (rw.scrap) run.scrap += rw.scrap;
+  if (rw.goldLoot) run.goldLoot += rw.goldLoot;
+  if (rw.bioCrystals) run.bioCrystals = (run.bioCrystals || 0) + rw.bioCrystals;
+  if (rw.techChips) run.techChips = (run.techChips || 0) + rw.techChips;
+  if (rw.morale) run.morale = Math.min(100, run.morale + rw.morale);
+  if (rw.supplyKeys) meta.supplyKeys += rw.supplyKeys;
+  if (rw.blackboxKeys) meta.blackboxKeys += rw.blackboxKeys;
+  if (rw.item) run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty;
+  if (rw.intel) {
+    run.intel.add(rw.intel);
+    if (!meta.intel.includes(rw.intel)) meta.intel.push(rw.intel);
+  }
+  if (rw.repSurvivor) run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + rw.repSurvivor);
+  if (rw.repCaravan) run.rep.caravan = Math.min(100, (run.rep.caravan || 0) + rw.repCaravan);
+  if (rw.repSyndicate) run.rep.syndicate = Math.min(100, (run.rep.syndicate || 0) + rw.repSyndicate);
+  if (rw.repMilitary) run.rep.military = Math.min(100, (run.rep.military || 0) + rw.repMilitary);
+
+  const timeTag = run.phase === 'prep' ? `第${run.day}天` : `第${run.day}天·${run.km}km`;
+  run.globalChat.unshift({
+    id: `gci_reply_${Date.now()}`,
+    sender: '你（车载电台）',
+    tag: '已响应',
+    text: `已接单响应【${ip.sender}】：${ip.resultText}`,
+    timeTag,
+    isPlayer: true,
+  });
+  run.lastResultText = ip.resultText;
+  pushLog(run, `[全球频道] ${ip.resultText}`);
+  return { ok: true, msg: ip.resultText };
+}
+
+export function sendGlobalChatAction(run, meta, actionType) {
+  if (!run) return { ok: false, msg: '无进行中对局' };
+  if (!Array.isArray(run.chatUsedActions)) run.chatUsedActions = [];
+  const dailyKey = `${actionType}_d${run.day}`;
+  if (run.chatUsedActions.includes(dailyKey)) {
+    return { ok: false, msg: '今日已发送过同类广播，明天再来或推进路段刷新！' };
+  }
+
+  const disp = getVehicleDisplay(run);
+  const stats = computeVehicleStats(run, meta);
+  const timeTag = run.phase === 'prep' ? `第${run.day}天` : `第${run.day}天·${run.km}km`;
+  let myText = '';
+  let replySender = '';
+  let replyText = '';
+  let toastMsg = '';
+
+  if (actionType === 'flex_car') {
+    myText = `晒一下我的座驾：【${disp.name}】（战力 ${stats.combatPower}，车厢 ${run.trailers.length} 节）！有没有同路车队？`;
+    const isStarter = ['bicycle', 'ebike', 'tricycle'].includes(run.carId);
+    replySender = isStarter ? '老王的武装五菱' : '北境孤狼';
+    replyText = isStarter
+      ? `卧槽？！大哥你真骑【${disp.shortName}】在极寒里硬刚啊？佩服佩服，祝你早日进 4S 店或爆改觉醒！`
+      : `好家伙！【${disp.name}】战力都干到 ${stats.combatPower} 了！全频大佬求带冲赤道方舟！`;
+    run.morale = Math.min(100, run.morale + 6);
+    toastMsg = '全球频道晒车引发热议！车队士气 +6！';
+  } else if (actionType === 'sos_broadcast') {
+    myText = `【路况共享】目前在 ${run.phase === 'prep' ? '市区抢购前线' : `${stats.zone.short} ${run.km}km`}，前方温度 ${stats.outsideTemp}℃，大家注意装柴暖避开低趴托底！`;
+    replySender = '自由幸存者·林清';
+    replyText = '感谢兄弟分享实时路况！沿途幸存者都记下你的车牌号了，顺路给你留了点热干粮！';
+    run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + 5);
+    run.morale = Math.min(100, run.morale + 5);
+    run.food += 1;
+    toastMsg = '共享路况获全服点赞！幸存者声望 +5、口粮 +1、士气 +5！';
+  } else if (actionType === 'buy_rumor') {
+    if ((run.goldLoot || 0) < 1) return { ok: false, msg: '向暗网购买绝密情报需要 1 块末日黄金' };
+    run.goldLoot -= 1;
+    myText = '【暗网悬赏】出 1 块足金，求购前方防空洞/拍卖会/气象塔的真实密码或军工物资坐标！';
+    replySender = '黑市鸦爷';
+    const codes = ['bunker_0714', 'auction_scam', 'tower_9901'];
+    const missing = codes.find((c) => !run.intel.has(c));
+    if (missing) {
+      run.intel.add(missing);
+      if (!meta.intel.includes(missing)) meta.intel.push(missing);
+      const codeNames = { bunker_0714: '0714军工防空洞密码', auction_scam: '酸雨黑市二楼拍卖托儿暗号', tower_9901: '9901血雾实验塔门禁密钥' };
+      replyText = `爽快！已私发绝密档案【${codeNames[missing]}】，永久写入你的跨世黑匣子！`;
+      toastMsg = `购得绝密黑匣情报【${codeNames[missing]}】！`;
+    } else {
+      run.techChips = (run.techChips || 0) + 1;
+      run.scrap += 16;
+      replyText = '三大绝密你全有了！那这 1 块黄金折算成 1 枚走私军工芯片 + 16 废铁给你送过去！';
+      toastMsg = '情报已全齐，鸦爷改赠军工芯片 +1、废铁 +16！';
+    }
+  } else {
+    return { ok: false, msg: '未知广播类型' };
+  }
+
+  run.chatUsedActions.push(dailyKey);
+  run.globalChat.unshift({ id: `gc_me_${Date.now()}`, sender: '你（车载电台）', tag: '已发送', text: myText, timeTag, isPlayer: true });
+  run.globalChat.unshift({ id: `gc_re_${Date.now() + 1}`, sender: replySender, tag: '即时回复', text: replyText, timeTag, isPlayer: false, highlight: true });
+  run.lastResultText = toastMsg;
+  pushLog(run, `[全球频道] ${toastMsg}`);
+  return { ok: true, msg: toastMsg };
+}
+
+// 深度 NPC 对话系统（4 大势力首领 + 5 位车组专家，按阶段/世界事件动态适配！）
+export function getNpcConversation(run, meta, npcId) {
+  const stageKey = getWorldStageKey(run);
+  const stageShort = stageKey.startsWith('prep') ? 'prep' : stageKey;
+  const used = Array.isArray(run?.npcTopicsUsed) ? run.npcTopicsUsed : [];
+
+  const leader = FACTION_LEADERS.find((l) => l.id === npcId);
+  if (leader) {
+    const repVal = run?.rep?.[leader.factionId] || 0;
+    return {
+      id: leader.id,
+      name: leader.name,
+      role: leader.role,
+      portrait: leader.portrait,
+      badge: `声望 ${repVal}`,
+      greeting: leader.stageGreetings[stageShort] || leader.stageGreetings.zone1,
+      topics: leader.topics.map((tp) => {
+        const key = `${leader.id}_${tp.id}`;
+        const done = used.includes(key);
+        let reqFail = '';
+        if (tp.reqRep) {
+          for (const [fk, need] of Object.entries(tp.reqRep)) {
+            if ((run?.rep?.[fk] || 0) < need) reqFail = `需声望 ≥ ${need}`;
+          }
+        }
+        return { ...tp, key, done, reqFail };
+      }),
+    };
+  }
+
+  // 车组专家动态多阶段对话
+  const crewDef = CREW_CATALOG.find((c) => c.id === npcId);
+  const member = run?.crew?.find((c) => c.id === npcId);
+  if (crewDef && member) {
+    const wf = run.worldFlags || {};
+    let dynamicGreeting = crewDef.lines.normal;
+    if (npcId === 'zhou' && wf.xiaohe_saved) dynamicGreeting = '“小禾在后舱睡得可香了！只要咱们车灯不灭，我老周豁出命也给你焊出最硬的钢铁方舟！”';
+    else if (npcId === 'shenqiu' && wf.meteor_truth_taken) dynamicGreeting = '“气象塔罪证已经锁进车载加密盘！下一步就是冲进赤道方舟当众撕开议会的伪善面具！”';
+    else if (npcId === 'suwan' && wf.bio_symbiote) dynamicGreeting = '“极寒共生血清和全员体征融合得非常稳定，零下七十度也冻不垮我们！”';
+    else if (member.bond >= 70) dynamicGreeting = crewDef.lines.highBond;
+
+    const topics = [
+      { id: 'crew_stage', label: `聊一聊【${stageShort === 'prep' ? '灾前筹备' : computeVehicleStats(run, meta).zone.short}】的局势与对策`, reward: { morale: 6 }, bondDelta: 8, text: `${crewDef.name}望向窗外风雪：“这一段路最考验车队耐力，保持柴暖不断、打断 Boss 蓄力重击，咱们一定能杀穿！”（好感 +8，士气 +6）` },
+      { id: 'crew_craft', label: '请教专属检修/战地技巧（领一份实用补给）', reward: npcId === 'zhou' ? { scrap: 12 } : npcId === 'suwan' ? { med: 1 } : npcId === 'afei' ? { goldLoot: 1 } : { fuel: 10 }, bondDelta: 6, text: `${crewDef.name}利落地帮你整理出一批应急战备物资递到你手里！（好感 +6，获得专属补给！）` },
+      { id: 'crew_heart', label: '深夜烤火深聊心事（大幅提升羁绊好感）', reward: { morale: 10 }, bondDelta: 15, text: `炉火噼啪作响，${crewDef.name}敞开心扉讲述了末日前最难忘的往事，车厢里暖意融融。（好感 +15，士气 +10）` },
+    ];
+
+    return {
+      id: crewDef.id,
+      name: crewDef.name,
+      role: crewDef.role,
+      portrait: crewDef.portrait,
+      badge: `好感 ${member.bond}/100`,
+      greeting: dynamicGreeting,
+      topics: topics.map((tp) => ({ ...tp, key: `${crewDef.id}_${tp.id}`, done: used.includes(`${crewDef.id}_${tp.id}`), reqFail: '' })),
+    };
+  }
+  return null;
+}
+
+export function chooseNpcTopic(run, meta, npcId, topicId) {
+  const conv = getNpcConversation(run, meta, npcId);
+  if (!conv) return { ok: false, msg: '无法联系该 NPC' };
+  const tp = conv.topics.find((t) => t.id === topicId);
+  if (!tp) return { ok: false, msg: '无效对话话题' };
+  if (tp.done) return { ok: false, msg: '本世已聊过该话题' };
+  if (tp.reqFail) return { ok: false, msg: tp.reqFail };
+
+  if (!Array.isArray(run.npcTopicsUsed)) run.npcTopicsUsed = [];
+  run.npcTopicsUsed.push(tp.key);
+
+  const rw = tp.reward || {};
+  if (rw.scrap) run.scrap += rw.scrap;
+  if (rw.fuel) run.fuel += rw.fuel;
+  if (rw.food) run.food += rw.food;
+  if (rw.med) run.med += rw.med;
+  if (rw.morale) run.morale = Math.min(100, run.morale + rw.morale);
+  if (rw.goldLoot) run.goldLoot += rw.goldLoot;
+  if (rw.techChips) run.techChips = (run.techChips || 0) + rw.techChips;
+  if (rw.supplyKeys) meta.supplyKeys += rw.supplyKeys;
+  if (rw.blackboxKeys) meta.blackboxKeys += rw.blackboxKeys;
+  if (rw.item) run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty;
+  if (rw.intel) {
+    run.intel.add(rw.intel);
+    if (!meta.intel.includes(rw.intel)) meta.intel.push(rw.intel);
+  }
+  const leader = FACTION_LEADERS.find((l) => l.id === npcId);
+  if (leader && tp.repDelta) {
+    run.rep[leader.factionId] = Math.min(100, (run.rep[leader.factionId] || 0) + tp.repDelta);
+  }
+  const member = run.crew.find((c) => c.id === npcId);
+  if (member && tp.bondDelta) {
+    member.bond = Math.min(100, member.bond + tp.bondDelta);
+  }
+
+  run.lastResultText = tp.text;
+  pushLog(run, `[深度对话·${conv.name}] ${tp.text}`);
+  return { ok: true, text: tp.text };
+}
+
+// ==========================================
+// 极寒五大深度多层副本引擎（多房间探索 + 情报捷径 + 搜打撤撤离 + 3阶难度！）
+// ==========================================
+function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
+  const notes = [];
+  const addBag = (k, v) => { if (bag) bag[k] = (bag[k] || 0) + v; };
+  if (rw.scrap) { const v = Math.round(rw.scrap * mult); run.scrap += v; addBag('废铁', v); notes.push(`废铁+${v}`); }
+  if (rw.fuel) { const v = Math.round(rw.fuel * mult); run.fuel += v; addBag('柴油L', v); notes.push(`柴油+${v}L`); }
+  if (rw.food) { const v = Math.round(rw.food * mult); run.food += v; addBag('口粮', v); notes.push(`口粮+${v}`); }
+  if (rw.goldLoot) { const v = Math.max(1, Math.round(rw.goldLoot * mult)); run.goldLoot += v; addBag('黄金', v); notes.push(`黄金+${v}`); }
+  if (rw.bioCrystals) { const v = Math.max(1, Math.round(rw.bioCrystals * mult)); run.bioCrystals = (run.bioCrystals || 0) + v; addBag('晶核', v); notes.push(`晶核+${v}`); }
+  if (rw.techChips) { const v = Math.max(1, Math.round(rw.techChips * mult)); run.techChips = (run.techChips || 0) + v; addBag('芯片', v); notes.push(`芯片+${v}`); }
+  if (rw.morale) { run.morale = Math.min(100, run.morale + rw.morale); notes.push(`士气+${rw.morale}`); }
+  if (rw.supplyKeys) { const v = Math.max(1, Math.round(rw.supplyKeys * mult)); meta.supplyKeys += v; addBag('空投钥匙', v); notes.push(`空投钥匙+${v}`); }
+  if (rw.blackboxKeys) { const v = Math.max(1, Math.round(rw.blackboxKeys * mult)); meta.blackboxKeys += v; addBag('绝密黑盒', v); notes.push(`绝密黑盒+${v}`); }
+  if (rw.bp) { const v = Math.max(1, Math.round(rw.bp * mult)); meta.blueprintPts = (meta.blueprintPts || 0) + v; addBag('蓝图积分', v); notes.push(`蓝图积分+${v}`); }
+  if (rw.diamonds) { const v = Math.max(5, Math.round(rw.diamonds * mult)); meta.diamonds = (meta.diamonds || 0) + v; addBag('钻石', v); notes.push(`钻石+${v}`); }
+  if (rw.item) { run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty; notes.push(`战术弹药×${rw.item.qty}`); }
+  if (rw.permAttack) { run.shopBuffs.attack = (run.shopBuffs.attack || 0) + rw.permAttack; notes.push(`永久战力+${rw.permAttack}`); }
+  if (rw.permArmor) { run.shopBuffs.maxArmor = (run.shopBuffs.maxArmor || 0) + rw.permArmor; notes.push(`护甲上限+${rw.permArmor}`); }
+  if (rw.fullHeal) { const st = computeVehicleStats(run, meta); run.armor = st.maxArmor; notes.push('满甲恢复'); }
+  if (rw.weatherTruth) { run.hasWeatherTruth = true; run.worldFlags.meteor_truth_taken = true; notes.push('气象武器铁证'); }
+  return notes;
+}
+
+function completeDungeonRun(run, meta) {
+  const ad = run.activeDungeon;
+  if (!ad) return;
+  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
+  if (!dng) { run.activeDungeon = null; return; }
+
+  const clearNotes = applyDungeonRewardObj(run, meta, dng.clearReward, diff.rewardMult, ad.lootBag);
+  if (!meta.dungeonClears) meta.dungeonClears = {};
+  const prevTier = meta.dungeonClears[dng.id] || 0;
+  if (ad.tier > prevTier) meta.dungeonClears[dng.id] = ad.tier;
+  meta.totalDungeonClears = (meta.totalDungeonClears || 0) + 1;
+
+  // 首通高难或普通掉落车魂 3 选 1 机会！
+  if (ad.tier >= 2 && (!run.pendingRelicChoices || run.pendingRelicChoices.length === 0)) {
+    offerRelicDraft(run);
+  }
+
+  const deltas = clearNotes.map((n) => ({ label: '通关奖励', amountText: n, kind: 'gain' }));
+  const msg = `【副本全破！】成功征服【${dng.name} · ${diff.name}】！关底终极宝箱收获：${clearNotes.join('、')}！${ad.tier < 3 && ad.tier > prevTier ? `已解锁更高难度【${DUNGEON_DIFFICULTIES[ad.tier].name}】！` : ''}`;
+  run.activeDungeon = null;
+  run.lastResultText = msg;
+  run.lastEventOutcome = {
+    title: `副本通关 · ${dng.name} (${diff.badge})`,
+    choiceLabel: `彻底清剿全部 ${dng.rooms.length} 层并击杀关底 Boss`,
+    banner: dng.banner,
+    text: msg,
+    deltas,
+  };
+  pushLog(run, msg);
+  checkMilestoneUnlocks(meta);
+  checkAchievements(run, meta);
+  syncMetaFromRun(run, meta);
+}
+
+export function enterDungeon(run, meta, dungeonId, tier = 1) {
+  if (!run || run.phase !== 'highway' || run.pendingEvent || run.activeCombat || run.activeDungeon) {
+    return { ok: false, msg: '请在公路空闲状态进入极寒副本' };
+  }
+  const dng = DUNGEON_CATALOG.find((d) => d.id === dungeonId);
+  if (!dng) return { ok: false, msg: '未找到该副本' };
+  if ((run.km || 0) < dng.zoneReq) return { ok: false, msg: `需行驶至 ${dng.zoneReq}km 对应战区方可解锁该副本` };
+  const maxUnlockedTier = Math.min(3, (meta?.dungeonClears?.[dng.id] || 0) + 1);
+  if (tier > maxUnlockedTier) return { ok: false, msg: `请先通关「${DUNGEON_DIFFICULTIES[tier - 2]?.name || '普通探索'}」解锁该难度` };
+  if (run.fuel < dng.fuelEntry) return { ok: false, msg: `进入副本需要 ${dng.fuelEntry}L 柴油（当前 ${run.fuel}L）` };
+
+  run.fuel -= dng.fuelEntry;
+  const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === tier) || DUNGEON_DIFFICULTIES[0];
+  run.activeDungeon = {
+    dungeonId: dng.id,
+    tier,
+    roomIdx: 0,
+    lootBag: {},
+    waitingCombat: false,
+    logs: [`进入【${dng.name} · ${diff.name}】（耗油 ${dng.fuelEntry}L），共 ${dng.rooms.length} 层！`],
+  };
+  const msg = `车队切入副本【${dng.name} · ${diff.name}】，准备逐层突围！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function resolveDungeonRoom(run, meta, choiceIdx) {
+  const ad = run?.activeDungeon;
+  if (!ad || ad.waitingCombat) return { ok: false, msg: '当前无待抉择副本房间' };
+  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
+  const room = dng?.rooms?.[ad.roomIdx];
+  const ch = room?.choices?.[choiceIdx];
+  if (!ch) return { ok: false, msg: '无效房间操作' };
+
+  if (ch.reqIntel && !run.intel.has(ch.reqIntel)) return { ok: false, msg: '缺少对应黑匣情报/密码，无法走此捷径' };
+  if (ch.reqFlag && !run.worldFlags?.[ch.reqFlag]) return { ok: false, msg: '尚未触发对应前序故事链线索' };
+  if (ch.costFood && run.food < ch.costFood) return { ok: false, msg: `口粮不足 ${ch.costFood} 天` };
+  if (ch.costFuel && run.fuel < ch.costFuel) return { ok: false, msg: `柴油不足 ${ch.costFuel}L` };
+
+  if (ch.costFood) run.food -= ch.costFood;
+  if (ch.costFuel) run.fuel -= ch.costFuel;
+
+  if (ch.kind === 'combat') {
+    const scaledPow = Math.round(ch.power * diff.powerMult);
+    const scaledRewards = {};
+    for (const [k, v] of Object.entries(ch.reward || {})) {
+      scaledRewards[k] = typeof v === 'number' ? Math.max(1, Math.round(v * diff.rewardMult)) : v;
+    }
+    ad.waitingCombat = true;
+    return startTacticalCombat(run, meta, {
+      title: `【${dng.short} · ${diff.badge}】${ch.enemyName}`,
+      enemyName: ch.enemyName,
+      faction: ch.faction || dng.faction,
+      isBoss: !!ch.isBoss,
+      banner: room.banner || dng.banner,
+      power: scaledPow,
+      rewards: scaledRewards,
+    });
+  }
+
+  // 搜刮/解密/绕过房间
+  const dmg = ch.armorDmg ? Math.round(ch.armorDmg * (run.installedUpgrades.includes('armor_plate') ? 0.5 : 1)) : 0;
+  if (dmg > 0) run.armor = Math.max(1, run.armor - dmg);
+  const notes = applyDungeonRewardObj(run, meta, ch.reward || {}, diff.rewardMult, ad.lootBag);
+  const logLine = `突破【${room.title}】：${notes.join('、') || '安全通过'}${dmg > 0 ? `（车甲 -${dmg}）` : '（零伤！）'}`;
+  ad.logs.unshift(logLine);
+  run.lastResultText = logLine;
+  pushLog(run, `[副本] ${logLine}`);
+
+  if (ad.roomIdx + 1 >= dng.rooms.length) {
+    completeDungeonRun(run, meta);
+  } else {
+    ad.roomIdx += 1;
+  }
+  return { ok: true, msg: logLine };
+}
+
+export function extractDungeon(run, meta) {
+  const ad = run?.activeDungeon;
+  if (!ad || ad.waitingCombat) return { ok: false, msg: '当前无法撤离副本' };
+  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const bagEntries = Object.entries(ad.lootBag || {}).map(([k, v]) => `${k}+${v}`);
+  run.activeDungeon = null;
+  const msg = `见好就收！你果断驾驶列车撤离【${dng?.name || '副本'}】，带走已搜获战利品：${bagEntries.join('、') || '平安返航'}！`;
+  run.lastResultText = msg;
+  run.lastEventOutcome = {
+    title: `安全撤离 · ${dng?.short || '副本'}`,
+    choiceLabel: '见好就收 · 携宝撤回主公路',
+    banner: dng?.banner || SCENE_ASSETS.zoneCity,
+    text: msg,
+    deltas: bagEntries.length > 0
+      ? bagEntries.map((s) => ({ label: '带出战利品', amountText: s, kind: 'gain' }))
+      : [{ label: '平安撤回', amountText: '无额外损伤', kind: 'info' }],
+  };
+  pushLog(run, msg);
+  syncMetaFromRun(run, meta);
+  return { ok: true, msg };
 }

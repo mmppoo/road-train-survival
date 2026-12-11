@@ -2854,6 +2854,29 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .viewport-wrap.live-road #vehicleCanvas {
   pointer-events: auto;
 }
+.viewport-wrap.live-road .viewport-badges {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  bottom: 5px;
+}
+.viewport-wrap.live-road .viewport-badges::-webkit-scrollbar {
+  display: none;
+}
+.brand-pill,
+.brand-pill span,
+#btnHome {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.brand-pill {
+  font-size: 13.5px;
+  gap: 5px;
+}
+.top-tools {
+  gap: 5px;
+}
 .viewport-wrap.in-combat.live-road {
   height: 172px;
 }
@@ -3044,6 +3067,113 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 }
 .quick-drive-bar:active { transform: scale(0.985); }
 
+/* ==========================================
+   v10.0 全球短波聊天条与对话气泡
+========================================== */
+.chat-ticker-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(12, 22, 36, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #e2e8f0;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+.chat-ticker-bar:active { transform: scale(0.985); }
+.chat-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  flex-shrink: 0;
+}
+.chat-ticker-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-ticker-text strong { color: #7dd3fc; }
+.chat-ticker-badge {
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.chat-ticker-badge.hot {
+  background: rgba(244, 63, 94, 0.25);
+  border-color: #fda4af;
+  color: #fecdd3;
+}
+.chat-actions-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.chat-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 48dvh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.chat-bubble {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.chat-bubble.me {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.chat-bubble.hi {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.08);
+}
+.chat-bubble.interactive {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(34, 197, 94, 0.08);
+}
+.chat-bubble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.chat-sender {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.chat-time {
+  font-size: 10px;
+  color: #94a3b8;
+  font-family: var(--font-mono);
+}
+.chat-bubble-text {
+  font-size: 12px;
+  color: #dbeafe;
+  line-height: 1.48;
+}
+
 </style>
 </head>
 <body>
@@ -3051,7 +3181,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     <header class="top-strip">
       <div class="brand-pill" id="brandPill">
         <span>这车我改定了</span>
-        <span class="brand-badge">v9.0</span>
+        <span class="brand-badge">v10.0</span>
       </div>
       <div class="top-tools">
         <button id="btnDiamondTop" class="diamond-pill-btn" title="钻石补给站"></button>
@@ -3961,12 +4091,14 @@ const TECH_TREE = [
 // v4.0 6 条跨阶段连贯故事链（非孤立事件！前后世界态强因果记忆！）
 // ==========================================
 const STORY_ARCS_META = [
-  { id: 'arc_meteor', name: '主线 · 气象武器阴谋', stages: 4, desc: '前七天气象局密报 → 冰桥截获冷核押运车 → 血雾实验塔劫持卫星 → 方舟内鬼终局审判' },
-  { id: 'arc_zhou',   name: '羁绊 · 老周与小禾寻亲', stages: 3, desc: '前七天垫药招老周 → 冰桥妇幼站血战救小禾 → 血雾地下军工车库钥匙回报' },
-  { id: 'arc_grudge', name: '复仇 · 林薇薇与周豪崩坏', stages: 3, desc: '前七天结仇记账 → 第8天断电夜抉择放逐/收编 → 酸雨废墟截杀伏击或戴罪献密' },
-  { id: 'arc_bio',    name: '秘辛 · 极寒变异共生起源', stages: 3, desc: '冰封死城拾获活体冰晶 → 酸雨冷库基因科学家抉择 → 极夜冰原驯服/净化霜骨巨兽' },
-  { id: 'arc_faction',name: '势力 · 商盟与军工争夺战', stages: 3, desc: '铁道商盟护镖委托 → 旧世军工卫星归属抉择 → 赤道前线联合军阵总决战' },
-  { id: 'arc_loop',   name: '轮回 · 前世黑匣遗产密室', stages: 2, desc: '跨世记忆共振定位前世埋藏坐标 → 开启前世自己留下的极寒应急地下金库' },
+  { id: 'arc_meteor',  name: '主线 · 气象武器阴谋',   stages: 4, desc: '前七天气象局密报 → 冰桥截获冷核押运车 → 血雾实验塔劫持卫星 → 方舟内鬼终局审判' },
+  { id: 'arc_zhou',    name: '羁绊 · 老周与小禾寻亲', stages: 3, desc: '前七天垫药招老周 → 冰桥妇幼站血战救小禾 → 血雾地下军工车库钥匙回报' },
+  { id: 'arc_grudge',  name: '复仇 · 林薇薇与周豪崩坏', stages: 3, desc: '前七天结仇记账 → 第8天断电夜抉择放逐/收编 → 酸雨废墟截杀伏击或戴罪献密' },
+  { id: 'arc_bio',     name: '秘辛 · 极寒变异共生起源', stages: 3, desc: '冰封死城拾获活体冰晶 → 酸雨冷库基因科学家抉择 → 极夜冰原驯服/净化霜骨巨兽' },
+  { id: 'arc_faction', name: '势力 · 商盟与军工争夺战', stages: 3, desc: '铁道商盟护镖委托 → 旧世军工卫星归属抉择 → 赤道前线联合军阵总决战' },
+  { id: 'arc_loop',    name: '轮回 · 前世黑匣遗产密室', stages: 2, desc: '跨世记忆共振定位前世埋藏坐标 → 开启前世自己留下的极寒应急地下金库' },
+  { id: 'arc_arkzero', name: '终章 · 零号方舟撤离协议', stages: 3, desc: '死城废弃撤离列车 → 酸雨区解码零号方舟地标 → 极夜解锁零号遗迹团本并获总攻援军' },
+  { id: 'arc_smuggler',name: '暗网 · 鸦爷走私帝国契约', stages: 3, desc: '冰桥代运黑市密箱 → 酸雨区与鸦爷缔结暗网密约 → 血雾暗网金库分红与守关Boss削弱' },
 ];
 
 // ==========================================
@@ -4135,6 +4267,485 @@ const RUN_BOUNTIES_DEF = [
   { id: 'b_ult',       title: '释放座驾过载绝技 2 次', target: 2, rewardText: '绝密黑盒 +1 · 柴油 +25L', reward: { blackboxKeys: 1, fuel: 25 } },
   { id: 'b_craft',     title: '车载工作台手搓物资 2 次', target: 2, rewardText: '纳米贴片 ×1 · 黄金 +3', reward: { nano: 1, goldLoot: 3 } },
   { id: 'b_evolve',    title: '完成座驾 T2 分支重装进化', target: 1, rewardText: '晶核 +2 · 军工芯片 +2', reward: { bioCrystals: 2, techChips: 2 } },
+];
+
+
+/* === src/data/worldContent.js === */
+// 《这车我改定了》v10.0 大世界编年史 × 全阶段全球短波聊天 × 深度NPC对话树 × 极寒五大副本
+// 全部内容强联动世界状态标记（worldFlags）、当前天数/战区/载具/势力声望，打造 100h+ 连贯沉浸大世界！
+
+// ==========================================
+// 1. 完整大世界编年史时间线（从灾变前 D1 到 极夜终局 & 无尽深渊）
+// ==========================================
+const WORLD_CHRONICLE = [
+  {
+    id: 'chr_d1', minDay: 1, phase: 'prep', era: '灾变前第 1-3 天 · 寒潮前兆',
+    title: '北极冷核异动与「赤道方舟」密令',
+    tempTag: '16℃ → 4℃',
+    broadcast: '【国家气象台蓝色预警】受罕见北极极涡南下影响，未来一周我国北方将出现历史级强降温，请市民备好保暖衣物。',
+    secretArchive: '绝密背景：真正的元凶并非自然寒潮，而是极地高空「北极冷核计划」实验失控。极少数权贵已在南方赤道带秘密建成「一号热能方舟」，并封锁了真实降温曲线。只有带着上一世黑匣子记忆重生的你，知道第 8 天零点电网将彻底冻崩。',
+    banner: SCENE_ASSETS.supermarket,
+  },
+  {
+    id: 'chr_d4', minDay: 4, phase: 'prep', era: '灾变前第 4-7 天 · 全城恐慌抢购潮',
+    title: '物价暴涨、燃油限购与暗流涌动',
+    tempTag: '2℃ → -8℃',
+    broadcast: '【应急广播】受物流结冰影响，全市商超生鲜与柴油出现临时抢购，请勿轻信“零下六十度末日”网络谣言。',
+    secretArchive: '银行系统开始出现大额提现排队，城郊汽修厂与五金城挤满了连夜加装柴暖和雪地胎的先知者。北方大型物流车队开始秘密集结——日后称霸冰原的「北方铁道商盟」雏形已现。',
+    banner: SCENE_ASSETS.gasStation,
+  },
+  {
+    id: 'chr_d8', minDay: 8, phase: 'highway', era: '第 8-13 天 · 大断电与冰封死城',
+    title: '零点全城电网崩塌 · 冰封纪元元年',
+    tempTag: '-42℃',
+    broadcast: '【残存短波】全城变电站爆裂！手机基站已全部失联，仅剩车载短波电台可用！纸币和电子余额彻底归零，柴油、罐头、抗生素成为新货币！',
+    secretArchive: '第一战区「冰封死城高架」瞬间沦为钢铁坟场。未能提前装好柴暖或未备足防冻柴油的车辆在 48 小时内成片熄火。只有真正改好车的幸存者才能杀出城区，踏上 1,000km 南下赤道方舟的血路。',
+    banner: SCENE_ASSETS.zoneCity,
+  },
+  {
+    id: 'chr_d14', minDay: 14, phase: 'highway', era: '第 14-19 天 · 冻雨封桥与势力割据',
+    title: '跨江冰桥封锁线与 0714 防空洞秘闻',
+    tempTag: '-52℃',
+    broadcast: '【铁道商盟公频】跨江冰桥已被重装掠夺者与失控军工防卫机甲封锁！单车切勿硬闯，建议组队或先探查桥北 0714 军工防空洞补足军火！',
+    secretArchive: '旧时代军工残部退守跨江要塞，与北方商盟、黑市财团三足鼎立。沿途开始出现旧世遗留的防卫机甲与冻土掠夺帮，你在前七天结下的恩怨与招募的专家开始改变你的命运轨迹。',
+    banner: SCENE_ASSETS.zoneBridge,
+  },
+  {
+    id: 'chr_d20', minDay: 20, phase: 'highway', era: '第 20-29 天 · 零下六十度大筛选',
+    title: '极寒杀戮线：普通柴油全线挂蜡',
+    tempTag: '-62℃',
+    broadcast: '【幸存者求救频段】-60℃ 寒潮压境！没装驻车柴暖和雪地悬架的车队正在大批掉队……谁有多余防冻柴油？我拿金条换！',
+    secretArchive: '极寒催化了第一批适应零下六十度的「冻土变异兽群」，它们胸口凝结出散发生物热能的活体晶核——这正是人类基因进化与末日科技飞跃的双刃剑。',
+    banner: SCENE_ASSETS.monMutant,
+  },
+  {
+    id: 'chr_d30', minDay: 30, phase: 'highway', era: '第 30-41 天 · 酸雨重工走廊',
+    title: '731 化工厂泄漏与腐蚀酸雪',
+    tempTag: '-54℃ · 强酸腐蚀',
+    broadcast: '【黑市加密台】第三战区化工厂冷却塔炸裂，强酸雨雪正大面积腐蚀车漆与底盘！没有复合防爆装甲别往 731 化工母厂深处钻！',
+    secretArchive: '酸雨区是黑市财团「鸦爷」与废土拍卖会的大本营，也是前世仇敌林薇薇、富二代周豪最后盘踞的修罗场。同时，旧世基因学者林博士正藏在冷库中研究极寒共生血清。',
+    banner: SCENE_ASSETS.zoneAcid,
+  },
+  {
+    id: 'chr_d42', minDay: 42, phase: 'highway', era: '第 42-54 天 · 暗红血雾禁区',
+    title: '9901 气象实验塔与幕后黑手曝光',
+    tempTag: '-60℃ · 精神污染',
+    broadcast: '【神秘截获密电】警告！600km 以南出现暗红色气象诱导血雾，指南针失灵、幻听频发！直插云霄的 9901 实验塔正是人工抽取热量的源头！',
+    secretArchive: '当年批准「北极冷核计划」的方舟议会高层企图借极寒清洗旧世界并垄断赤道热能。如果你在前面故事链中集齐了冷核频段与 9901 密钥，就能在此夺取铁证与高空轨道炮支援！',
+    banner: SCENE_ASSETS.zoneBlood,
+  },
+  {
+    id: 'chr_d55', minDay: 55, phase: 'highway', era: '第 55-67 天 · 太阳磁暴与终局前夜',
+    title: '强地磁暴停摆 · 柴油重装封神',
+    tempTag: '-65℃ · EMP磁暴',
+    broadcast: '【军工残部通告】太阳强地磁暴横扫全球！未加装法拉第护罩的精密电子车大面积死机！距离南方一号赤道方舟已不足两百公里！',
+    secretArchive: '方舟议会派出绝密「黑手套刺杀装甲团」封锁最后百公里峡谷，誓要拦截一切携带气象武器罪证的公路列车。所有前期积攒的势力声望、专家羁绊与 T3 终极车魂，将在此迎来总决战！',
+    banner: SCENE_ASSETS.zoneGate,
+  },
+  {
+    id: 'chr_d68', minDay: 68, phase: 'highway', era: '第 68 天+ · 极夜永冻与无尽深渊',
+    title: '太阳沉没 · 冲破方舟驶入无尽极夜',
+    tempTag: '-72℃ · 永夜纪元',
+    broadcast: '【赤道一号方舟灯塔】太阳已彻底沉入地平线，唯有方舟地热核心仍在燃烧！但方舟之外的极夜深渊中，仍埋藏着「零号方舟遗迹」与旧时代最后的秘密……',
+    secretArchive: '冲破 1,000km 只是序幕！开启「无尽极夜远征」并征服五大极寒副本的炼狱难度与灾变 10 级，方能揭开轮回黑匣子的终极奥秘，成为真正的冰原陆地主宰！',
+    banner: SCENE_ASSETS.bg_home_cover_hero || SCENE_ASSETS.homeHero,
+  },
+];
+
+// ==========================================
+// 2. 全阶段动态适配「全球短波聊天频道」消息库 + 可互动帖子
+// ==========================================
+const GLOBAL_CHAT_STAGES = {
+  prep_early: [
+    { sender: '城东外卖小哥', tag: '本地群', text: '天气预报说明天骤降 12 度，超市泡面都快被抢光了，至于吗？' },
+    { sender: '二手车老陈', tag: '车友群', text: '怪事！这两天一堆人疯了一样问我收五菱、皮卡和旧房车，还非要加装驻车柴暖！' },
+    { sender: '气象局实习生', tag: '匿名帖', text: '别外传……我们机房北极冷核云图全紫了，内部领导全在悄悄买飞赤道的机票！' },
+    { sender: '囤货狂人阿伟', tag: '实拍', text: '刚从仓储超市拉了三车真空酱牛肉和负 35 号柴油，楼下大伯笑我神经病，等下周看谁哭！' },
+    { sender: '急诊室苏医生', tag: '医院前线', text: '药房的抗生素、冻伤膏和退烧药快断货了，真怕来大寒潮，有条件赶紧备两盒。' },
+  ],
+  prep_panic: [
+    { sender: '加油站夜班老张', tag: '现场播报', text: '城郊油站排了三公里长龙！负 35 号防冻柴油半小时前涨价 30%，再不来真没油了！' },
+    { sender: '汽配城老板', tag: '急单', text: '工位全满！装雪地钉胎和驻车柴暖排队排到后天，现结现金的优先进车间！' },
+    { sender: '金融街老王', tag: '爆料', text: '好几家银行大额取现要预约了，听说有人直接刷爆所有信用卡去 4S 店全款提越野车！' },
+    { sender: '北方物流车队', tag: '商盟雏形', text: '全城货运急单运费翻三倍！有大货舱的兄弟抓紧跑两趟，够你直接换台硬派车！' },
+    { sender: '匿名预言家', tag: '置顶警报', text: '记住我的话：第 8 天零点全城电网必崩！没装柴暖的铁皮车就是移动冰棺！' },
+  ],
+  zone1: [
+    { sender: '冰封高架幸存者', tag: '紧急求救', text: '停电了！手机全没信号了！室外 -42℃ 我的电车趴窝在三环高架上，谁能拉我一把！' },
+    { sender: '老王的武装五菱', tag: '公路频道', text: '哈哈哈前天笑我焊铁皮的邻居全冻僵在楼道里！兄弟们把车焊硬点，前面地下冷链枢纽有成吨冻肉！' },
+    { sender: '北方铁道商盟·陆沉', tag: '官方广播', text: '商盟已沿南下高速设立流动补给点，接受废铁、药品与黄金易物，纸币概不接收！' },
+    { sender: '极寒拾荒客', tag: '目击报告', text: '卧槽！前面加油站废墟里钻出一群发蓝光的变异冰狼，普通撞角根本撞不死，得用铝热燃烧弹！' },
+    { sender: '汽修老周', tag: '频道提醒', text: '新手别超载！货舱塞爆油耗飙升 25%，跑两步没油了在零下四十度直接变冰棍！' },
+  ],
+  zone2: [
+    { sender: '深圳陈工', tag: '绝密遗言', text: '跨江桥北头【0714 军工防空洞】门禁密码就是 0714！里面全是大把军工芯片和空投钥匙！' },
+    { sender: '林姐医疗队', tag: '广播', text: '跨江冰桥上冻雨太狠，低趴超跑没改雪地悬架千万别硬冲，底盘托底直接报废！' },
+    { sender: '旧世军工·雷震', tag: '军方频道', text: '桥头防卫机甲因磁暴失控敌我不分！进防空洞副本前务必手搓 EMP 脉冲雷破它们的能量护盾！' },
+    { sender: '阿强的核能大巴', tag: '炫耀', text: '刚把温室车和医疗舱紧挨着挂上，触发了【生机循环】羁绊！车里 +22℃ 天天吃新鲜蔬菜！' },
+    { sender: '逃亡卡车司机', tag: '警报', text: '桥南头盘踞着一伙重装掠夺者，听说带头的是个开炫彩豪车的富二代，见人就抢！' },
+  ],
+  zone3: [
+    { sender: '渝州老赵', tag: '黑市警告', text: '酸雨区黑市拍卖会二楼穿黑衣服的是托儿！抬到 25 废铁直接撒手坑死他！' },
+    { sender: '黑市鸦爷', tag: '加密广播', text: '731 酸雨化工母厂深处藏着能永久加战力的变异母核，胆子大的车队尽管来【副本】里拿命换！' },
+    { sender: '港岛阿杰', tag: '六驱长龙', text: '这强酸雪腐蚀太猛了，刚在废土工坊焊了双层防爆装甲才顶住，准备突破 T2 分支重装！' },
+    { sender: '基因学者林博士', tag: '微弱信号', text: '如果有人带着第一战区的纯净活体晶核，请务必到酸雨地下冷库找我，我有逆转极寒的血清！' },
+    { sender: '铁道商盟哨兵', tag: '通告', text: '商盟声望达到 30 的尊贵盟友，在全冰原五大废土商店一律享永久 8 折！' },
+  ],
+  zone4: [
+    { sender: '北境孤狼', tag: '血雾前线', text: '进入 600km 暗红血雾了！车灯照不出五米，全靠车顶紫外强光阵列才看清那些漂浮的寒渊怪谈！' },
+    { sender: '武器师沈秋', tag: '加密频段', text: '9901 气象实验塔就在血雾核心！谁手里有 9901 密钥和冷核磁盘，攻进实验塔副本就能揭穿灭世真相！' },
+    { sender: '方舟外围哨站', tag: '警告', text: '检测到未授权车辆携带气象塔机密数据！方舟议会已派出「黑手套刺杀装甲团」全面封锁 900km 峡谷！' },
+    { sender: '幸存者领袖·林清', tag: '全频动员', text: '兄弟们！别让议会黑手套把真相埋进雪里！只要有人冲进赤道方舟广播铁证，全人类就有救了！' },
+    { sender: '矿山大亨', tag: 'T3巨兽', text: '终于把卡特彼勒巨兽突破到 T3 终极车魂形态了！四节满星车厢挂满，准备硬刚极夜永冻！' },
+  ],
+  zone5: [
+    { sender: '赤道一号方舟塔台', tag: '全频灯塔', text: '这里是南方一号赤道热能方舟！外围气温已跌破 -72℃，地热巨门仅为拥有 1000km 通行战力的强者开启！' },
+    { sender: '无尽远征先驱', tag: '深渊信号', text: '我已经冲破 1,000km 进入无尽极夜深渊！250km 一座环带霸主，还有【零号方舟遗迹】5层团本掉海量钻石和蓝图！' },
+    { sender: '旧世军工·雷震', tag: '最高致敬', text: '太阳磁暴已毁掉九成电子车，能开到这里的全是真正靠双手焊出来的钢铁传奇！' },
+    { sender: '黑市鸦爷', tag: '终极悬赏', text: '谁能打通炼狱难度五大副本、征服灾变 10 级，整个废土地下暗网奉你为新世之主！' },
+  ],
+};
+
+// 可在「全球短波频道」中直接点击互动的实时世界事件帖！
+const GLOBAL_CHAT_INTERACTIVE = [
+  {
+    id: 'gci_prep_tip', phase: 'prep', sender: '城郊冷库调度员', tag: '限时急单',
+    text: '【急转】老板跑路前留了半车冷冻真空牛肉和两桶防冻油，谁现在给 ¥3,500 现金直接拉走！（不耗时间！）',
+    btnLabel: '¥3,500 秒收', costType: 'cash', cost: 3500,
+    reward: { food: 7, fuel: 14 },
+    resultText: '你在短波群里秒速截胡这批冷库尾货！口粮 +7 天、柴油 +14L！',
+  },
+  {
+    id: 'gci_prep_bunker', phase: 'prep', sender: '退役工程兵老赵', tag: '绝密图纸',
+    text: '【内部消息】谁愿意赞助 ¥4,000 给我买两箱降压药，我把城南 0714 军工防空洞的真实门禁密码发给你！',
+    btnLabel: '¥4,000 换密码', costType: 'cash', cost: 4000,
+    reward: { intel: 'bunker_0714', repSurvivor: 8 },
+    resultText: '老赵发来加密短信：0714 防空洞密码永久写入黑匣子！进【0714防空洞副本】可免战直穿防爆门！',
+  },
+  {
+    id: 'gci_hw_sos', phase: 'highway', minKm: 20, sender: '暴雪被困母女车', tag: '全频SOS',
+    text: '【求救】我们被困在冰坡没油了，谁能空投 10L 柴油救命？车里有老伴留下的 2 块足金金条和 1 枚军工芯片全部相赠！',
+    btnLabel: '支援 10L 油', costType: 'fuel', cost: 10,
+    reward: { goldLoot: 2, techChips: 1, repSurvivor: 12, morale: 10 },
+    resultText: '你绕道送去 10L 防冻柴油，全频幸存者为你刷屏致敬！黄金 +2、军工芯片 +1、自由幸存者声望 +12！',
+  },
+  {
+    id: 'gci_hw_swap', phase: 'highway', minKm: 100, sender: '北方铁道商盟巡逻车', tag: '频道易物',
+    text: '【商盟调拨】前线修桥急缺特种废铁！用 18 废铁即可换 28L 负 50 号抗冻柴油 + 1 把军用空投钥匙！',
+    btnLabel: '18废铁换油+钥匙', costType: 'scrap', cost: 18,
+    reward: { fuel: 28, supplyKeys: 1, repCaravan: 10 },
+    resultText: '铁道商盟无人机完成交接！柴油 +28L、军用空投钥匙 +1、商盟声望 +10！',
+  },
+  {
+    id: 'gci_hw_crystal', phase: 'highway', minKm: 280, sender: '黑市财团·鸦爷', tag: '加密收购',
+    text: '【高价悬赏】急收 2 块黄金换 3 颗纯净【变异晶核】+ 2 枚【铝热燃烧弹】，打通 731 化工母厂副本必备！',
+    btnLabel: '2黄金换晶核弹药', costType: 'goldLoot', cost: 2,
+    reward: { bioCrystals: 3, item: { id: 'it_thermite', qty: 2 }, repSyndicate: 10 },
+    resultText: '鸦爷的走私雪地摩托准时送达！变异晶核 +3、铝热燃烧弹 ×2、黑市声望 +10！',
+  },
+  {
+    id: 'gci_hw_tower', phase: 'highway', minKm: 520, sender: '气象局匿名逃亡者', tag: '终极密档',
+    text: '【绝密交易】拿 2 颗军工芯片换【9901 气象实验塔门禁密钥】与 1 把绝密黑盒钥匙，彻底揭穿方舟议会阴谋！',
+    btnLabel: '2芯片换9901密钥', costType: 'techChips', cost: 2,
+    reward: { intel: 'tower_9901', blackboxKeys: 1, repMilitary: 12 },
+    resultText: '获得门禁密钥【9901】与绝密黑盒钥匙 ×1！攻打【9901气象实验塔副本】与主线将触发完美破解！',
+  },
+];
+
+// ==========================================
+// 3. 深度多阶段 NPC 聊天与支线交互系统（5 车组专家 + 4 势力首领）
+// ==========================================
+const FACTION_LEADERS = [
+  {
+    id: 'npc_luchen', factionId: 'caravan', name: '陆沉', role: '北方铁道商盟 · 大掌柜',
+    portrait: SCENE_ASSETS.shopCaravan,
+    stageGreetings: {
+      prep: '“现在趁早囤负 35 号柴油和压缩牛肉吧，等第 8 天断电，我手里的商队会掌控整条南下商路。”',
+      zone1: '“冰封死城只是开胃菜！多帮商盟运货攒够 30 声望，全废土五大商店给你永久打 8 折。”',
+      zone2: '“跨江冰桥上掠夺者猖獗，顺便替我打探一下 0714 防空洞的库存，商盟绝不亏待你。”',
+      zone3: '“酸雨走廊黑市水深得很，二楼坐着的托儿坑了不少愣头青，别被鸦爷那帮人宰了。”',
+      zone4: '“冲进血雾禁区的车队百不存一！只要你能打通商路，赤道方舟里我给你留首席商会席位。”',
+      zone5: '“你真开到了极夜永冻……整个冰原商盟都在传颂你的陆地长龙！”',
+    },
+    topics: [
+      { id: 't_world', label: '打听当前战区商路与物价情报', reward: { scrap: 8 }, repDelta: 4, text: '陆沉摊开极寒商路图：“前方的废弃油库和流浪商队每逢商队大集全线 8 折，手里多余的废铁和药材别贱卖，换柴油和黄金最划算。”（废铁 +8，商盟声望 +4）' },
+      { id: 't_dungeon', label: '询问【冰封冷链枢纽】与【0714防空洞】攻略', reward: { fuel: 10 }, repDelta: 4, text: '陆沉压低声音：“冷链枢纽底层 Boss 弱火，带铝热燃烧弹秒破它！0714 防空洞里全是机械炮蛛，没 EMP 雷就靠 0714 密码走通风管道绕开！”（赠送柴油 +10L，商盟声望 +4）' },
+      { id: 't_deal', label: '申请商盟特派补给（需商盟声望 ≥ 20）', reqRep: { caravan: 20 }, reward: { fuel: 22, goldLoot: 2 }, repDelta: 2, text: '陆沉豪爽拍桌：“自家大掌柜客气什么！来人，给兄弟加满 22L 抗冻柴油，再塞两块商盟信物金条！”（柴油 +22L，黄金 +2）' },
+    ],
+  },
+  {
+    id: 'npc_leizhen', factionId: 'military', name: '雷震', role: '旧世军工残部 · 铁血指挥官',
+    portrait: SCENE_ASSETS.shopArms,
+    stageGreetings: {
+      prep: '“和平年代不许私改武器，但你先把车架加固、把重型牵引方口装好——第 8 天之后，火炮和装甲才是硬道理！”',
+      zone1: '“死城里的暴走铲雪机甲本来是我们的救灾装备，磁暴让它们疯了，用电磁脉冲武器教它们做人！”',
+      zone2: '“0714 防空洞是我们撤离前封存的军火库！你有密码的话直接拿走里面的军工芯片，别留给掠夺者！”',
+      zone3: '“731 化工厂的酸雨和变异母皇太危险，我们净化分队损失惨重，需要你这样的重装列车支援！”',
+      zone4: '“9901 气象实验塔就是方舟议会瞒天过海的罪证！拿下实验塔副本，我率军工残部为你开路！”',
+      zone5: '“太阳磁暴过后，只有你这台重装钢铁巨兽还完好无损！向你致敬，铁血指挥官！”',
+    },
+    topics: [
+      { id: 't_world', label: '追问「北极冷核计划」军方内幕', reward: { techChips: 1 }, repDelta: 4, text: '雷震脸色铁青：“高层骗我们说冷核计划是用来调节气候的，结果他们故意引爆极寒清洗旧城！这块军工芯片你收好，用来造你的 T3 终极车魂！”（军工芯片 +1，军工声望 +4）' },
+      { id: 't_tactics', label: '请教四大怪物谱系克制与打断重击要领', reward: { item: { id: 'it_emp', qty: 1 } }, repDelta: 4, text: '雷震拍了拍装甲板：“记住！敌人头顶亮起【蓄力重击】红警时，立刻按【破冰冲撞】打断它，既免伤又能给对方挂上 +35% 易伤破绽！这枚 EMP 脉冲雷送你防身！”（EMP 脉冲雷 ×1，军工声望 +4）' },
+      { id: 't_armory', label: '调拨军工重火弹药箱（需军工声望 ≥ 20）', reqRep: { military: 20 }, reward: { item: { id: 'it_ap_shell', qty: 2 }, scrap: 24 }, repDelta: 2, text: '雷震直接下令开库：“你是军工残部最信任的战友！高爆穿甲弹两发、特种装甲钢 24 份全部装车！”（穿甲弹 ×2，废铁 +24）' },
+    ],
+  },
+  {
+    id: 'npc_linqing', factionId: 'survivor', name: '林清', role: '冰原自由幸存者 · 守望领袖',
+    portrait: SCENE_ASSETS.loc_oasis_camp || SCENE_ASSETS.oasisCamp,
+    stageGreetings: {
+      prep: '“超市和医院的老人孩子最先扛不住寒潮，如果你有余力，末日路上遇到幸存者避难站请拉一把。”',
+      zone1: '“谢谢你没像掠夺者那样见人就抢。只要你在全球频道响应求救，沿途难民都会为你指明安全近路。”',
+      zone2: '“听说你车上带着老周？冰桥妇幼避难站还关着不少孩子，我们的侦察兵正在拼死寻找小禾！”',
+      zone3: '“酸雨摧毁了三个避难营地，很多人开始动摇了……你的列车灯塔是我们活下去的信念。”',
+      zone4: '“血雾让人发疯，幸好你带回了希望的消息！千万小心议会黑手套，他们不会放过说真话的人。”',
+      zone5: '“赤道方舟的灯光就在前方！无论你选择入主方舟还是继续挺进极夜深渊，自由幸存者永远追随你！”',
+    },
+    topics: [
+      { id: 't_world', label: '了解各地避难所现状与隐秘近路', reward: { food: 4, morale: 8 }, repDelta: 5, text: '林清为你端来一碗热土豆汤：“难民们沿着高速标记了所有避风驿站，避风点既能烤火休整还能避开普通匪帮——但守关 Boss 的封锁线必须硬打过去！”（口粮 +4 天，士气 +8，幸存者声望 +5）' },
+      { id: 't_beacon', label: '共享医疗与御寒经验', reward: { med: 2 }, repDelta: 4, text: '林清递来两盒急救药：“记住零下五十度一定要装驻车柴暖，一旦车内跌破零度，人会持续失温掉血掉士气！”（药品 +2，幸存者声望 +4）' },
+      { id: 't_rally', label: '领取幸存者众筹补给（需幸存者声望 ≥ 20）', reqRep: { survivor: 20 }, reward: { food: 8, med: 2, supplyKeys: 1 }, repDelta: 2, text: '避难站众人纷纷塞来省下的牛肉干和一把捡来的军用空投钥匙：“英雄，替我们冲进赤道方舟！”（口粮 +8，药品 +2，空投钥匙 +1）' },
+    ],
+  },
+  {
+    id: 'npc_yaye', factionId: 'syndicate', name: '鸦爷', role: '废土黑市财团 · 暗网中间人',
+    portrait: SCENE_ASSETS.crateBlackbox,
+    stageGreetings: {
+      prep: '“嘿嘿，前七天趁金融网没崩赶紧套现买豪车或者存进离岸信托——只要熬过第 8 天，那笔钱就能跨世滚雪球！”',
+      zone1: '“死城里最值钱的不是废铁，是黄金和绝密黑盒！跟我混黑市，你提兰博超跑和矿山巨兽的速度快三倍！”',
+      zone2: '“听说你在打听 0714 防空洞和零号方舟？有黄金的话，暗网里连方舟议会的底裤都能买到。”',
+      zone3: '“欢迎来到酸雨区黑市大本营！二楼拍卖会玩的就是心跳，只要你眼神够毒，连托儿都能反手坑杀！”',
+      zone4: '“9901 实验塔里的黑匣子值连城！你要是打通实验塔副本，我拿神话级线索和你换！”',
+      zone5: '“能把车开进零号方舟遗迹的狠人，整个废土暗网已经把你列为 SSS 级传奇车主！”',
+    },
+    topics: [
+      { id: 't_world', label: '套取黑市跨世暗账与黄金暴利秘籍', reward: { goldLoot: 1 }, repDelta: 4, text: '鸦爷晃了晃手指上的金戒：“每块末日黄金结算都能折算成下一世的高额启动暗账！再配上鉴宝估价眼或黑匣典当行，三世之内你就能全款提走卡特彼勒矿山巨兽！”（黄金 +1，黑市声望 +4）' },
+      { id: 't_auction', label: '打探酸雨黑市二楼拍卖托儿底细', reward: { intel: 'auction_scam' }, repDelta: 4, text: '鸦爷嗤笑一声：“看你小子顺眼，透露个内部消息——二楼穿黑大衣的瘦猴是拍卖行雇的托儿，下次遇到拍卖会直接把暗号亮出来坑死他！”（永久获得黑匣情报【拍卖托儿底细】，黑市声望 +4）' },
+      { id: 't_vault', label: '开启黑市暗网分红（需黑市声望 ≥ 20）', reqRep: { syndicate: 20 }, reward: { goldLoot: 3, blackboxKeys: 1 }, repDelta: 2, text: '鸦爷随手丢来一袋金条和一把黑漆漆的绝密黑盒钥匙：“合作愉快，新晋冰原大鳄！”（黄金 +3，绝密黑盒钥匙 +1）' },
+    ],
+  },
+];
+
+// ==========================================
+// 4. 极寒五大深度多层副本（多房间探索 + 情报/故事链捷径 + 搜打撤风险博弈 + 3 阶难度！）
+// ==========================================
+const DUNGEON_DIFFICULTIES = [
+  { tier: 1, name: '普通探索', powerMult: 1.0,  rewardMult: 1.0,  badge: 'T1 普通', color: '#38bdf8' },
+  { tier: 2, name: '困难清剿', powerMult: 1.55, rewardMult: 1.8,  badge: 'T2 困难', color: '#f59e0b' },
+  { tier: 3, name: '炼狱绝境', powerMult: 2.35, rewardMult: 3.1,  badge: 'T3 炼狱', color: '#f43f5e' },
+];
+const DUNGEON_CATALOG = [
+  {
+    id: 'dng_coldchain',
+    name: '冰封地下冷链枢纽',
+    short: '冷链枢纽',
+    zoneReq: 0,
+    recommendedPower: 68,
+    fuelEntry: 6,
+    banner: SCENE_ASSETS.supermarket,
+    faction: 'mutant',
+    storyLink: '与第一战区「冻土变异起源」及前七天冷库囤货紧密联动',
+    dropSummary: '口粮 / 废铁 / 变异晶核 / 军用空投钥匙 / 钻石',
+    clearReward: { scrap: 35, food: 12, bioCrystals: 2, supplyKeys: 1, bp: 2, diamonds: 25 },
+    rooms: [
+      {
+        title: '第 1 层 · 结冰卸货气闸门',
+        banner: SCENE_ASSETS.loc_salvage_depot || SCENE_ASSETS.salvageDepot,
+        desc: '厚达半米的黑冰封死了自动化冷库大门，门旁应急配电箱还在滋滋冒着蓝火花。强行破冰会惊动里面的变异冰狼，但也能顺手拆走整排铜缆。',
+        choices: [
+          { label: '用破冰撞角/钢钎暴力破门，顺手搜刮门口冷柜', tag: '安全推进 · 废铁+12 口粮+4', kind: 'loot', reward: { scrap: 12, food: 4 }, armorDmg: 6 },
+          { label: '【机械师/拆解】撬开应急电箱重启液压闸门（无伤潜入！）', tag: '精准解密 · 废铁+16 芯片+1', kind: 'loot', reward: { scrap: 16, techChips: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '第 2 层 · 零下五十度肉类冷藏库',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '成排冻结的牛肉货架间窜出两头胸口泛着蓝光的【霜爪冷库猎狼】！它们正死守着一台装满军用自热粮与晶核的冷链托盘！',
+        choices: [
+          { label: '开火清剿冷库变异狼群，搬空军用冷链托盘！', tag: '副本精英战 · 爆晶核与口粮', kind: 'combat', enemyName: '霜爪冷库猎狼群', faction: 'mutant', power: 62, isBoss: false, reward: { food: 8, bioCrystals: 2, scrap: 14 } },
+          { label: '丢出诱饵从通风检修道绕过去（避战直奔底层）', tag: '潜行绕过 · 耗口粮 2 天', kind: 'bypass', costFood: 2, reward: { scrap: 8 } },
+        ],
+      },
+      {
+        title: '第 3 层 · 中央氨冷机房（关底 Boss）',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '整座冷链枢纽的绝对霸主——身披厚冰甲的巨型变异体【极寒屠夫 · 冷链收割者】盘踞在氨气压缩机前！击杀它即可彻底占领整座冷库并解锁高阶困难模式！',
+        choices: [
+          { label: '全火力强攻关底 Boss「极寒屠夫 · 冷链收割者」！', tag: '副本关底 Boss · 爆钥匙+晶核+钻石', kind: 'combat', enemyName: '极寒屠夫 · 冷链收割者', faction: 'mutant', power: 78, isBoss: true, reward: { bioCrystals: 2, goldLoot: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_bunker0714',
+    name: '0714 旧世军工防空洞',
+    short: '0714防空洞',
+    zoneReq: 180,
+    recommendedPower: 138,
+    fuelEntry: 8,
+    banner: SCENE_ASSETS.zoneBridge,
+    faction: 'mech',
+    storyLink: '与深圳陈工遗言、老赵密码【0714】及军工残部故事链深度联动！',
+    dropSummary: '军工芯片 / 穿甲弹 / EMP雷 / 绝密黑盒 / 钻石',
+    clearReward: { scrap: 48, techChips: 3, goldLoot: 3, supplyKeys: 2, bp: 4, diamonds: 40 },
+    rooms: [
+      {
+        title: '第 1 层 · 0714 重型防爆密封门',
+        banner: SCENE_ASSETS.loc_signal_tower || SCENE_ASSETS.signalTower,
+        desc: '厚重的旧世军工防爆门上红灯闪烁，门禁终端要求输入四位战备密码。强行爆破会触发走廊自动机枪哨戒！',
+        choices: [
+          { label: '【黑匣情报联动】输入密码「0714」无伤开启 VIP 军火通道！', tag: '持有 0714 密码专属捷径 · 芯片+2', kind: 'loot', reqIntel: 'bunker_0714', reward: { techChips: 2, scrap: 20, item: { id: 'it_emp', qty: 1 } }, armorDmg: 0 },
+          { label: '硬扛外围警戒机枪强行切开防爆门', tag: '强行破门 · 车甲-14 废铁+18', kind: 'loot', reward: { scrap: 18, fuel: 10 }, armorDmg: 14 },
+        ],
+      },
+      {
+        title: '第 2 层 · 失控自动哨戒廊道',
+        banner: SCENE_ASSETS.monMech,
+        desc: '两台六足军工自动炮蛛从天花板滑轨降下，蓝色激光锁死了你的车头！走廊尽头摆着一排未拆封的军用穿甲弹箱。',
+        choices: [
+          { label: '正面碾碎自动炮蛛编队，抢空军用弹药架！', tag: '机械系精英战 · 爆芯片+穿甲弹', kind: 'combat', enemyName: '防空洞自动炮蛛编队', faction: 'mech', power: 128, isBoss: false, reward: { techChips: 2, item: { id: 'it_ap_shell', qty: 2 } } },
+          { label: '切断配电总闸摸黑穿行（少拿战利品避战）', tag: '避战潜行 · 耗柴油 6L', kind: 'bypass', costFuel: 6, reward: { scrap: 10 } },
+        ],
+      },
+      {
+        title: '第 3 层 · 地下战备主库（关底 Boss）',
+        banner: SCENE_ASSETS.monMech,
+        desc: '旧世防卫核心【铁幕泰坦蛛 · 0714号守卫】激活了重型能量护盾！击毁它，整座军工战备库的绝密芯片与黑盒都将归你所有！',
+        choices: [
+          { label: '迎战防空洞关底 Boss「铁幕泰坦蛛 · 0714守卫」！', tag: '副本关底 Boss · 爆芯片+黑盒+钻石', kind: 'combat', enemyName: '铁幕泰坦蛛 · 0714守卫', faction: 'mech', power: 152, isBoss: true, reward: { techChips: 3, goldLoot: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_acidplant',
+    name: '731 酸雨化工母厂',
+    short: '731化工母厂',
+    zoneReq: 380,
+    recommendedPower: 220,
+    fuelEntry: 10,
+    banner: SCENE_ASSETS.zoneAcid,
+    faction: 'mutant',
+    storyLink: '与【极寒变异起源】故事链、林博士基因血清及黑市鸦爷悬赏深度联动！',
+    dropSummary: '变异晶核 / 永久战力血清 / 黄金 / 绝密黑盒 / 钻石',
+    clearReward: { bioCrystals: 5, goldLoot: 4, scrap: 55, blackboxKeys: 1, bp: 6, diamonds: 55 },
+    rooms: [
+      {
+        title: '第 1 层 · 腐蚀泄压泵房',
+        banner: SCENE_ASSETS.zoneAcid,
+        desc: '墨绿色强酸蒸汽从破裂的管道狂喷而出，控制室里封存着一箱耐酸特种合金与军用纳米贴片。',
+        choices: [
+          { label: '冲进酸雾抢出特种合金与纳米速修贴片', tag: '高收益 · 废铁+26 纳米贴片×1', kind: 'loot', reward: { scrap: 26, item: { id: 'it_nanokit', qty: 1 } }, armorDmg: 16 },
+          { label: '先关闭泄压阀再稳步推进（装有防爆甲无伤！）', tag: '稳妥排险 · 废铁+18', kind: 'loot', reward: { scrap: 18, fuel: 12 }, armorDmg: 4 },
+        ],
+      },
+      {
+        title: '第 2 层 · 地下基因培养舱',
+        banner: SCENE_ASSETS.shopBio,
+        desc: '整面墙的荧光培养舱碎裂一地，一台完好的离心机里还留着半管未受污染的原始极寒基因原液！',
+        choices: [
+          { label: '【共生路线联动】提取纯净基因原液注入强化（永久战力+12！）', tag: '故事链强化 · 战力+12 晶核+2', kind: 'loot', reqFlag: 'bio_sample', reward: { permAttack: 12, bioCrystals: 2 }, armorDmg: 0 },
+          { label: '强行拆走培养舱全部变异晶核并清剿酸蚀游荡者', tag: '精英战 · 爆晶核×3', kind: 'combat', enemyName: '酸蚀生化游荡群', faction: 'mutant', power: 205, isBoss: false, reward: { bioCrystals: 3, scrap: 24 } },
+        ],
+      },
+      {
+        title: '第 3 层 · 强酸反应主炉（关底 Boss）',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '吞噬了整座化工厂泄漏原液的恐怖巨兽【蚀骨母皇 · 酸骸巨蜥】破炉而出！它周身酸血沸腾，唯有最硬的陆地列车才能将其斩杀！',
+        choices: [
+          { label: '死战 731 关底 Boss「蚀骨母皇 · 酸骸巨蜥」！', tag: '副本关底 Boss · 爆5晶核+黑盒+钻石', kind: 'combat', enemyName: '蚀骨母皇 · 酸骸巨蜥', faction: 'mutant', power: 238, isBoss: true, reward: { bioCrystals: 4, goldLoot: 4 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_weathertower',
+    name: '9901 气象武器实验塔',
+    short: '9901实验塔',
+    zoneReq: 600,
+    recommendedPower: 315,
+    fuelEntry: 12,
+    banner: SCENE_ASSETS.zoneBlood,
+    faction: 'eldritch',
+    storyLink: '与【气象武器阴谋】4幕主线、9901 密钥及沈秋羁绊深度联动！',
+    dropSummary: '气象铁证 / 绝密黑盒 / 芯片+晶核 / 蓝图积分 / 钻石',
+    clearReward: { techChips: 5, bioCrystals: 4, goldLoot: 6, blackboxKeys: 1, supplyKeys: 2, bp: 9, diamonds: 75 },
+    rooms: [
+      {
+        title: '第 1 层 · 暗红血雾封锁大厅',
+        banner: SCENE_ASSETS.zoneBlood,
+        desc: '浓稠如血的电磁诱导雾吞噬了整座高塔底层，耳边不断回荡着冷核共振的诡异低语，大厅闸机需要 9901 密钥。',
+        choices: [
+          { label: '【9901 密钥联动】直接接管高塔安防，跳过底层守卫直达机房！', tag: '持有 9901 密钥完美破解 · 芯片+3', kind: 'loot', reqIntel: 'tower_9901', reward: { techChips: 3, morale: 15, item: { id: 'it_flare', qty: 2 } }, armorDmg: 0 },
+          { label: '迎着血雾强行杀穿寒渊怨灵巡逻队！', tag: '怪谈精英战 · 爆驱动芯片与晶核', kind: 'combat', enemyName: '血雾寒渊巡逻群', faction: 'eldritch', power: 292, isBoss: false, reward: { bioCrystals: 3, techChips: 2 } },
+        ],
+      },
+      {
+        title: '第 2 层 · 高空冷核主控机房',
+        banner: SCENE_ASSETS.loc_signal_tower || SCENE_ASSETS.signalTower,
+        desc: '三排巨型服务器正将赤道以外的热量抽向平流层！你发现了完整的气象武器罪证磁带与备用轨道炮接口！',
+        choices: [
+          { label: '下载全部气象武器罪证并超频吸收备用军工模块！', tag: '真结局铁证 + 永久战力+16', kind: 'loot', reward: { weatherTruth: true, permAttack: 16, techChips: 2 }, armorDmg: 8 },
+          { label: '顺手撬开方舟议会机密金库搬空黄金储备', tag: '暴富 · 黄金+5 柴油+24L', kind: 'loot', reward: { goldLoot: 5, fuel: 24 }, armorDmg: 10 },
+        ],
+      },
+      {
+        title: '第 3 层 · 塔顶平流层冷核发射井（关底 Boss）',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '由人工冷核与血雾精神场融合诞生的终极诡异体【寒渊投影 · 人工冷核原型机】张开百米冰翼！摧毁它，你将彻底重创幕后黑手！',
+        choices: [
+          { label: '决战实验塔关底 Boss「寒渊投影 · 冷核原型机」！', tag: '副本关底 Boss · 爆黑盒+9蓝图+75钻', kind: 'combat', enemyName: '寒渊投影 · 冷核原型机', faction: 'eldritch', power: 335, isBoss: true, reward: { techChips: 4, bioCrystals: 4, goldLoot: 5 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_arkzero',
+    name: '零号方舟 · 极夜深渊遗迹',
+    short: '零号方舟遗迹',
+    zoneReq: 820,
+    recommendedPower: 430,
+    fuelEntry: 15,
+    banner: SCENE_ASSETS.zoneGate,
+    faction: 'human',
+    storyLink: '与【零号方舟撤离协议】、【轮回黑匣秘密】与无尽极夜远征终极联动！',
+    dropSummary: '海量钻石 / 绝密黑盒×2 / 跨世蓝图积分+15 / 传奇车魂',
+    clearReward: { goldLoot: 10, techChips: 6, bioCrystals: 6, blackboxKeys: 2, supplyKeys: 3, bp: 15, diamonds: 120 },
+    rooms: [
+      {
+        title: '第 1 层 · 冰封零号地下航站楼',
+        banner: SCENE_ASSETS.zoneGate,
+        desc: '这里是最早废弃的「零号方舟」实验基地，雪层下埋着旧时代最顶级的核动力机车残骸与满箱跨世金条。',
+        choices: [
+          { label: '深度搜刮零号航站楼战备舱，补满油甲再战！', tag: '战前整备 · 柴油+35L 废铁+45 黄金+4', kind: 'loot', reward: { fuel: 35, scrap: 45, goldLoot: 4 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '第 2 层 · 方舟议会黑手套重装防线',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '议会最精锐的死忠重装旅封锁了零号核心大厅：“任何闯入零号遗迹窥探轮回真相的人，格杀勿论！”',
+        choices: [
+          { label: '正面碾碎方舟黑手套禁卫装甲团！', tag: '高难人系团战 · 爆穿甲弹与黄金', kind: 'combat', enemyName: '零号黑手套禁卫团', faction: 'human', power: 398, isBoss: true, reward: { goldLoot: 5, techChips: 3, item: { id: 'it_nanokit', qty: 2 } } },
+        ],
+      },
+      {
+        title: '第 3 层 · 失控永冻核反应大厅',
+        banner: SCENE_ASSETS.bg_relic_forge || SCENE_ASSETS.relicForge,
+        desc: '巨大的球形黑匣子共振阵列正在缓缓旋转——原来你每次死后能够带着记忆与暗账转世回前七天，正是零号方舟量子锚点的产物！',
+        choices: [
+          { label: '共鸣量子锚点！全车永久战力 +24、护甲上限 +50 并满甲回复！', tag: '轮回真相共鸣 · 永久大幅强化', kind: 'loot', reward: { permAttack: 24, permArmor: 50, fullHeal: true }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '第 4 层 · 零号永冻核心（终极团本 Boss）',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '守护零号方舟最终真相的超级复合体【方舟旧主 · 零号永冻引擎】苏醒！击碎它，你将在极夜纪元封神并斩获 120 钻石、双绝密黑盒与 15 跨世蓝图积分！',
+        choices: [
+          { label: '终极一战！轰碎「方舟旧主 · 零号永冻引擎」！', tag: '终极团本 Boss · 120钻+2黑盒+15蓝图', kind: 'combat', enemyName: '方舟旧主 · 零号永冻引擎', faction: 'mech', power: 468, isBoss: true, reward: { goldLoot: 8, techChips: 5, bioCrystals: 5 } },
+        ],
+      },
+    ],
+  },
 ];
 
 
@@ -6017,6 +6628,28 @@ function getNextStoryArcEvent(run, meta) {
     }
   }
 
+  // 7) 终章长链 G：零号方舟撤离协议（3 幕，连通副本「零号方舟遗迹」与全球短波真相！）
+  if ((ap.arc_arkzero || 0) < 1 && km >= 55) {
+    return buildArkZeroStage1();
+  }
+  if ((ap.arc_arkzero || 0) === 1 && km >= 415) {
+    return buildArkZeroStage2(run);
+  }
+  if ((ap.arc_arkzero || 0) === 2 && km >= 855) {
+    return buildArkZeroStage3(run);
+  }
+
+  // 8) 暗网长链 H：黑市鸦爷走私帝国契约（3 幕，连通黑市声望、拍卖会与暗网金库！）
+  if ((ap.arc_smuggler || 0) < 1 && km >= 200) {
+    return buildSmugglerStage1();
+  }
+  if ((ap.arc_smuggler || 0) === 1 && km >= 515) {
+    return buildSmugglerStage2(run);
+  }
+  if ((ap.arc_smuggler || 0) === 2 && km >= 725) {
+    return buildSmugglerStage3(run);
+  }
+
   return null;
 }
 
@@ -6710,6 +7343,262 @@ function buildLoopStage2(run, meta) {
   };
 }
 
+// ==========================================
+// 故事链 G：零号方舟撤离协议（3 幕 · 连通死城列车 → 酸雨解码 → 极夜零号遗迹副本！）
+// ==========================================
+function buildArkZeroStage1() {
+  return {
+    id: 'arc_arkzero_s1',
+    isStoryArc: true,
+    arcId: 'arc_arkzero',
+    title: '【零号方舟 1/3】冰封死城脱轨的「零号专列」',
+    speaker: '第一战区 55km · 覆雪高铁站台',
+    banner: SCENE_ASSETS.zoneCity,
+    text: '高架桥下斜插着一列印有「ARK-0 零号撤离专列」涂装的重装甲列车！车头驾驶室早已冻僵，广播仍在循环一段电流嘶鸣：“……一号方舟已被议会篡夺……真正的生存火种与时间黑匣埋在零号遗迹……”',
+    choices: [
+      {
+        label: '攀上列车驾驶室拆下【ARK-0 航行黑匣】，同步写入世界编年史！',
+        tag: '推进零号主线 · 芯片+1 柴油+18L',
+        effect: (s) => {
+          s.worldFlags.arkzero_box = true;
+          s.arcProgress.arc_arkzero = 1;
+          s.techChips = (s.techChips || 0) + 1;
+          s.fuel += 18;
+          addRep(s, 'survivor', 10);
+          return '你拆下冰冷的 ARK-0 航行黑匣并抽干列车备用副油箱！上面隐约指向酸雨重工区的一座秘密中继站。【零号方舟 1/3 完成】军工芯片 +1、柴油 +18L、幸存者声望 +10！';
+        },
+      },
+      {
+        label: '顺手把列车车厢里的应急保温钢板和军用口粮全部搬空',
+        tag: '实用主义 · 废铁+24 口粮+6',
+        effect: (s) => {
+          s.worldFlags.arkzero_box = true;
+          s.arcProgress.arc_arkzero = 1;
+          s.scrap += 24;
+          s.food += 6;
+          return '你顺走黑匣子简报的同时把两节车厢的钢板和罐头搬了个精光！【零号方舟 1/3 完成】废铁 +24、口粮 +6！';
+        },
+      },
+    ],
+  };
+}
+
+function buildArkZeroStage2(run) {
+  const hasBox = !!run.worldFlags?.arkzero_box;
+  return {
+    id: 'arc_arkzero_s2',
+    isStoryArc: true,
+    arcId: 'arc_arkzero',
+    title: '【零号方舟 2/3】酸雨中继站 · 破译零号遗迹深渊坐标',
+    speaker: '第三战区 415km · 隐藏地下通信井',
+    banner: SCENE_ASSETS.loc_signal_tower || SCENE_ASSETS.signalTower,
+    text: '藏在化工废墟地底的旧世中继站电源尚存！终端闪烁着「ARK-0 权限校验」提示——如果在此完成解码，就能彻底定位第五战区的【零号方舟遗迹副本】并联系到旧世留守舰队！',
+    choices: [
+      {
+        label: hasBox ? '【前置黑匣联动】插入 ARK-0 航行黑匣一键解码！全频发送真实坐标！' : '强行接入车载电台破解中继站坐标！',
+        tag: hasBox ? '完美联动 · 永久战力+20 + 芯片+2' : '强行破译 · 废铁+20',
+        effect: (s) => {
+          s.worldFlags.arkzero_coord = true;
+          s.arcProgress.arc_arkzero = 2;
+          if (hasBox) {
+            s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 20;
+            s.techChips = (s.techChips || 0) + 2;
+            s.supplyKeys += 1;
+            addRep(s, 'military', 15);
+            addRep(s, 'survivor', 15);
+            return 'ARK-0 黑匣完美解码！中继站自动向你开放了军工火控补丁，并在地图上标亮了【零号方舟遗迹】坐标！【零号方舟 2/3 完美完成】永久战力 +20、军工芯片 +2、空投钥匙 +1！';
+          }
+          s.scrap += 20;
+          s.techChips = (s.techChips || 0) + 1;
+          return '顶着电磁干扰终于抄下零号遗迹大致方位！【零号方舟 2/3 完成】废铁 +20、军工芯片 +1！';
+        },
+      },
+      {
+        label: '将零号坐标加密副本高价卖给全球短波频道匿名财团',
+        tag: '双线变现 · 黄金+4 黑市+15',
+        effect: (s) => {
+          s.worldFlags.arkzero_coord = true;
+          s.arcProgress.arc_arkzero = 2;
+          s.goldLoot += 4;
+          addRep(s, 'syndicate', 15);
+          return '你留好主坐标，把副本甩给黑市暗网秒入 4 块金条！【零号方舟 2/3 完成】黄金 +4、黑市声望 +15！';
+        },
+      },
+    ],
+  };
+}
+
+function buildArkZeroStage3(run) {
+  const hasCoord = !!run.worldFlags?.arkzero_coord;
+  return {
+    id: 'arc_arkzero_s3',
+    isStoryArc: true,
+    arcId: 'arc_arkzero',
+    title: '【零号方舟终幕 3/3】极夜火种对接 · 零号留守团宣誓效忠',
+    speaker: '第五战区 855km · 零号方舟地下通道入口',
+    banner: SCENE_ASSETS.zoneGate,
+    text: '穿过零下七十度极夜暴雪，三台尘封多年的白色核动力破冰车齐刷刷亮起远光灯！零号基地最后的留守队长通过短波致敬：“按照 ARK-0 撤离协议，我们等的就是你这样把民用车改造成钢铁巨兽的领航者！”',
+    choices: [
+      {
+        label: '接收零号留守团全部战备遗产，随时踏平【零号方舟遗迹副本】与赤道巨门！',
+        tag: '终章史诗加持 · 满甲+黑盒+芯片晶核',
+        effect: (s) => {
+          s.arcProgress.arc_arkzero = 3;
+          s.worldFlags.arkzero_done = true;
+          s.fuel += 45;
+          s.scrap += 55;
+          s.techChips = (s.techChips || 0) + (hasCoord ? 3 : 2);
+          s.bioCrystals = (s.bioCrystals || 0) + 2;
+          s.blackboxKeys += 1;
+          s.armor += 120;
+          s.morale = 100;
+          addRep(s, 'survivor', 20);
+          return '零号留守团将珍藏的军工能源、黑盒密钥与特种钢全部装入你的列车！【零号方舟 3/3 完结】柴油 +45L、废铁 +55、芯片 +3、晶核 +2、绝密黑盒 +1！';
+        },
+      },
+    ],
+  };
+}
+
+// ==========================================
+// 故事链 H：黑市鸦爷走私帝国契约（3 幕 · 连通冰桥运镖 → 酸雨密约 → 血雾金库分红！）
+// ==========================================
+function buildSmugglerStage1() {
+  return {
+    id: 'arc_smuggler_s1',
+    isStoryArc: true,
+    arcId: 'arc_smuggler',
+    title: '【暗网契约 1/3】冰桥暗巷 · 鸦爷的加密走私黑箱',
+    speaker: '第二战区 200km · 黑市信使雪地摩托',
+    banner: SCENE_ASSETS.crateBlackbox,
+    text: '一名蒙面黑市信使飙车贴近你的车窗，抛进一只上了铅封的钛合金密箱：“鸦爷点名请你护送这口箱子穿过冰桥送到酸雨区！事成之后不仅给黄金，还拉你进全冰原最高权限的暗网频道！”',
+    choices: [
+      {
+        label: '爽快接单！帮鸦爷把加密黑箱押送到第三战区酸雨黑市',
+        tag: '结交鸦爷 · 黄金+2 黑市+15',
+        effect: (s) => {
+          s.worldFlags.smuggler_deal = true;
+          s.arcProgress.arc_smuggler = 1;
+          s.goldLoot += 2;
+          s.fuel += 14;
+          addRep(s, 'syndicate', 15);
+          return '信使立刻转来 2 块定金金条和一桶私油：“酸雨黑市见，老板！”【暗网契约 1/3 完成】黄金 +2、柴油 +14L、黑市声望 +15！';
+        },
+      },
+      {
+        label: '拒绝替黑市跑腿，直接把黑箱截留拆解（交好旧世军工！）',
+        tag: '截胡归军工 · 芯片+2 军工+15',
+        effect: (s) => {
+          s.worldFlags.smuggler_betrayed = true;
+          s.arcProgress.arc_smuggler = 1;
+          s.techChips = (s.techChips || 0) + 2;
+          s.scrap += 22;
+          addRep(s, 'military', 15);
+          addRep(s, 'syndicate', -10);
+          return '撬开箱子竟是两枚走私军工芯片！你把情报转交旧世军工，但黑市鸦爷记下了这笔账！【暗网契约 1/3 分歧】军工芯片 +2、废铁 +22、军工声望 +15！';
+        },
+      },
+    ],
+  };
+}
+
+function buildSmugglerStage2(run) {
+  const betrayed = !!run.worldFlags?.smuggler_betrayed;
+  return {
+    id: 'arc_smuggler_s2',
+    isStoryArc: true,
+    arcId: 'arc_smuggler',
+    faction: 'human',
+    enemyPower: 185,
+    title: betrayed ? '【暗网契约 2/3】酸雨伏击 · 鸦爷雇佣兵拦路讨债！' : '【暗网契约 2/3】酸雨黑市贵宾室 · 鸦爷亲授暗网黑卡',
+    speaker: '第三战区 515km · 因果分支结算',
+    banner: SCENE_ASSETS.evGold,
+    text: betrayed
+      ? '刚进酸雨区，黑市鸦爷的武装追债车队便横堵路口：“吞了鸦爷的货还敢过酸雨区？把车皮剥下来抵债！”'
+      : '酸雨黑市大本营为你敞开最高级防爆车库！鸦爷亲自端着红酒迎出来：“兄弟守信！这笔货让我赚翻了，不仅给足尾款，还把拍卖会二楼托儿底细和血雾暗网金库密码全交给你！”',
+    choices: betrayed ? [
+      {
+        label: '怕他个锤子！全火轰穿鸦爷追债团反抢他们的运金车！（敌战力 185）',
+        tag: '硬刚黑市 · 反抢黄金+5',
+        combatNeed: 185,
+        faction: 'human',
+        effect: (s, helpers) => {
+          const win = helpers.resolveCombat(s, 185, '鸦爷黑市追债武装团', { faction: 'human' });
+          s.arcProgress.arc_smuggler = 2;
+          if (win.won) {
+            s.worldFlags.smuggler_vault = true;
+            s.goldLoot += 5;
+            s.scrap += 36;
+            s.supplyKeys += 1;
+            return `${win.log}\n追债团被打得屁滚尿流，你从领头车里搜出血雾暗网金库地图！【暗网 2/3 完成】黄金 +5、废铁 +36、空投钥匙 +1！`;
+          }
+          s.armor = Math.max(0, s.armor - win.dmg);
+          return `${win.log}\n杀出重围但车身中弹，车甲 -${win.dmg}。`;
+        },
+      },
+      {
+        label: '拉响旧世军工频道呼救，借雷震巡逻队名头逼退追债团（免费脱身）',
+        tag: '借势脱身 · 军工+8',
+        effect: (s) => {
+          s.arcProgress.arc_smuggler = 2;
+          addRep(s, 'military', 8);
+          s.morale = Math.min(100, s.morale + 6);
+          return '追债团听见军工重装频道逼近，骂骂咧咧调头撤退！【暗网 2/3 完成】无伤脱身，军工声望 +8！';
+        },
+      },
+    ] : [
+      {
+        label: '【守信回报】收下尾款黄金、拍卖会托儿密档与血雾暗网金库密钥！',
+        tag: '因果丰厚回报 · 黄金+4 + 暗网金库',
+        effect: (s) => {
+          s.worldFlags.smuggler_vault = true;
+          s.arcProgress.arc_smuggler = 2;
+          s.goldLoot += 4;
+          s.intel.add('auction_scam');
+          s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + 35000;
+          addRep(s, 'syndicate', 20);
+          return '鸦爷直接替你往跨世离岸信托打了 ¥35,000，并送出 4 块金条与血雾暗网金库密码！【暗网 2/3 完美完成】托管信托 +¥35,000、黄金 +4、永久解锁拍卖托儿情报！';
+        },
+      },
+    ],
+  };
+}
+
+function buildSmugglerStage3(run) {
+  const hasVault = !!run.worldFlags?.smuggler_vault;
+  return {
+    id: 'arc_smuggler_s3',
+    isStoryArc: true,
+    arcId: 'arc_smuggler',
+    title: '【暗网终幕 3/3】血雾冰窖 · 启封跨世暗网储备金库',
+    speaker: '第四战区 725km · 极密地下走私库',
+    banner: SCENE_ASSETS.evGold,
+    text: hasVault
+      ? '凭着前面拿到的暗网金库密钥，你推开血雾悬崖下的伪装雪墙——里面整整齐齐堆满走私黄金、军工弹药和一把绝密黑盒钥匙！'
+      : '你在血雾边缘撞见了鸦爷废弃的旧走私点，虽然主金库锁着，外围仍留着不少应急柴油与废铁。',
+    choices: [
+      {
+        label: hasVault ? '满载搬空暗网储备金库，顺手写入下世信托暗账！' : '搜刮外围走私物资继续南下',
+        tag: hasVault ? '暗网终幕暴富 · 黑盒+1 黄金+6' : '外围补给 · 柴油+20L 废铁+28',
+        effect: (s) => {
+          s.arcProgress.arc_smuggler = 3;
+          s.worldFlags.smuggler_done = true;
+          if (hasVault) {
+            s.goldLoot += 6;
+            s.blackboxKeys += 1;
+            s.fuel += 30;
+            s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + 45000;
+            return '跨世暗网金库洗劫一空！【暗网契约 3/3 完结】绝密黑盒 +1、黄金 +6、柴油 +30L、下世托管信托 +¥45,000！';
+          }
+          s.fuel += 20;
+          s.scrap += 28;
+          return '外围物资顺利装车！【暗网契约 3/3 完结】柴油 +20L、废铁 +28！';
+        },
+      },
+    ],
+  };
+}
+
 
 /* === src/platform/platformBridge.js === */
 // 平台桥接抽象层：统一收口存档、广告/内购双轨、震动反馈
@@ -6912,6 +7801,8 @@ function createInitialMeta() {
     unlockedEndings: [],
     claimedPassKm: [],
     defeatedLeaderboardIds: [],
+    dungeonClears: {},
+    totalDungeonClears: 0,
     firstTopupClaimed: false,
   };
 }
@@ -6948,6 +7839,8 @@ function normalizeMeta(saved) {
     unlockedEndings: Array.isArray(saved.unlockedEndings) ? Array.from(new Set(saved.unlockedEndings)) : [],
     claimedPassKm: Array.isArray(saved.claimedPassKm) ? Array.from(new Set(saved.claimedPassKm)) : [],
     defeatedLeaderboardIds: Array.isArray(saved.defeatedLeaderboardIds) ? Array.from(new Set(saved.defeatedLeaderboardIds)) : [],
+    dungeonClears: { ...(saved.dungeonClears || {}) },
+    totalDungeonClears: Number(saved.totalDungeonClears) || 0,
   };
 }
 
@@ -6979,8 +7872,14 @@ function deserializeRun(raw) {
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,
     worldFlags: { ...(raw.worldFlags || {}) },
-    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, ...(raw.arcProgress || {}) },
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0, ...(raw.arcProgress || {}) },
     rep: { caravan: 0, military: 0, survivor: 0, syndicate: 0, ...(raw.rep || {}) },
+    activeDungeon: raw.activeDungeon && typeof raw.activeDungeon === 'object' ? { ...raw.activeDungeon } : null,
+    globalChat: Array.isArray(raw.globalChat) ? raw.globalChat : [],
+    chatStageKey: raw.chatStageKey || '',
+    chatUsedActions: Array.isArray(raw.chatUsedActions) ? raw.chatUsedActions : [],
+    chatClaimedIds: Array.isArray(raw.chatClaimedIds) ? raw.chatClaimedIds : [],
+    npcTopicsUsed: Array.isArray(raw.npcTopicsUsed) ? raw.npcTopicsUsed : [],
     armedItemId: null,
     activeCombat: raw.activeCombat && typeof raw.activeCombat === 'object'
       ? {
@@ -7378,8 +8277,14 @@ function createNewRun(meta, { originId, fingerId, carId, ascension = 0 }) {
     shopBuffs: { attack: 0, maxArmor: 0, warmth: 0, maxTrailers: 0, speedBonus: 0, fuelSave: 0 },
     boughtShopOffers: [],
     worldFlags: {},
-    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0 },
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, arc_arkzero: 0, arc_smuggler: 0 },
     rep: { caravan: initRep, military: initRep, survivor: initRep, syndicate: initRep },
+    activeDungeon: null,
+    globalChat: [],
+    chatStageKey: '',
+    chatUsedActions: [],
+    chatClaimedIds: [],
+    npcTopicsUsed: [],
     huntsToday: 0,
     huntDay: -1,
     monsterKills: 0,
@@ -7429,6 +8334,7 @@ function createNewRun(meta, { originId, fingerId, carId, ascension = 0 }) {
   };
 
   checkAchievements(run, meta);
+  refreshGlobalChat(run, meta);
 
   if (actualCar.prestige) {
     run.prestigeEventShown = true;
@@ -8246,6 +9152,19 @@ function finalizeTacticalVictory(run, meta, c) {
   const msg = `战术大捷！历经 ${c.turn} 回合彻底击毁【${c.enemyName}】！${weatherTag}收获：${gains.join('、') || '平安过关'}！`;
   run.lastResultText = msg;
   pushLog(run, msg);
+
+  // 若本场战斗在【极寒副本】内，战胜后自动推进到下一房间或完成副本领取丰厚通关奖励！
+  if (run.activeDungeon && run.activeDungeon.waitingCombat) {
+    run.activeDungeon.waitingCombat = false;
+    run.activeDungeon.logs.unshift(`击破房间强敌【${c.enemyName}】！${gains.join('、')}`);
+    const dng = DUNGEON_CATALOG.find((d) => d.id === run.activeDungeon.dungeonId);
+    if (dng && run.activeDungeon.roomIdx + 1 >= dng.rooms.length) {
+      completeDungeonRun(run, meta);
+    } else if (dng) {
+      run.activeDungeon.roomIdx += 1;
+    }
+  }
+
   checkMilestoneUnlocks(meta);
   checkAchievements(run, meta);
   syncMetaFromRun(run, meta);
@@ -8280,6 +9199,9 @@ function executeCombatTurn(run, meta, actionType, itemId = null) {
     if (glancing > 0) run.lastDamageSource = 'combat';
     if (c.isBoss) run.km = Math.max(0, run.km - 20);
     run.activeCombat = null;
+    if (run.activeDungeon && run.activeDungeon.waitingCombat) {
+      run.activeDungeon = null;
+    }
     const msg = `拉烟急退脱离【${c.enemyName}】！（耗油 6L${glancing > 0 ? `，被流弹擦伤 -${glancing}甲` : '，极速/隐蔽完美零伤脱战！'}）`;
     run.lastResultText = msg;
     pushLog(run, msg);
@@ -8965,6 +9887,7 @@ function transitionToDay8(run, meta) {
   run.lastResultText = '全城电网彻底瘫痪，气温断崖跌破 -42℃！货币沦为废纸，现已解锁末日武装焊装、拖挂车厢、多回合战术车战与三岔路探索！';
   pushLog(run, '[第 8 天] 全城断电！零下四十度极寒降临，正式驶入第一战区「冰封死城高架」！');
   run.routeChoices = generateRouteChoices(run, meta);
+  refreshGlobalChat(run, meta);
   checkAchievements(run, meta);
   syncMetaFromRun(run, meta);
   return { ok: true, transitioned: true, msg: run.lastResultText };
@@ -9358,6 +10281,7 @@ function driveForward(run, meta, routeNode = null) {
   }
 
   run.routeChoices = generateRouteChoices(run, meta);
+  refreshGlobalChat(run, meta);
   syncMetaFromRun(run, meta);
   return { ok: true, ended: false };
 }
@@ -9999,6 +10923,468 @@ function grantGachaDrop(meta, poolId, rarity) {
     return { rarity: pick.rarity, type: 'trailer', id: pick.id, imageUrl: pick.imageUrl, name: `${pick.name} 升星`, isNew: false, detail: `升至 ${curStar + 1}星！全属性 +18%！` };
   }
   return { rarity: pick.rarity, type: 'trailer', id: pick.id, imageUrl: pick.imageUrl, name: `${pick.name} 碎片`, isNew: false, detail: `碎片进度 ${meta.trailerShards[pick.id]}/${need}（满自动升 ${curStar + 1}星）` };
+}
+
+
+// ==========================================
+// v10.0 大世界编年史 × 全阶段全球短波聊天 × 深度 NPC 对话 × 极寒五大副本引擎
+// ==========================================
+function getWorldStageKey(run) {
+  if (!run) return 'prep_early';
+  if (run.phase === 'prep') return (run.day || 1) >= 4 ? 'prep_panic' : 'prep_early';
+  const km = run.km || 0;
+  if (km >= 820) return 'zone5';
+  if (km >= 600) return 'zone4';
+  if (km >= 380) return 'zone3';
+  if (km >= 180) return 'zone2';
+  return 'zone1';
+}
+function getWorldChronicleState(run, meta) {
+  const curDay = run?.day || 1;
+  const bestDay = Math.max(curDay, meta?.bestDay || 0);
+  const chapters = WORLD_CHRONICLE.map((ch) => ({
+    ...ch,
+    unlocked: bestDay >= ch.minDay || (ch.phase === 'highway' && run?.phase === 'highway' && curDay >= ch.minDay),
+    isCurrent: false,
+  }));
+  let currentIdx = 0;
+  for (let i = chapters.length - 1; i >= 0; i--) {
+    if (curDay >= chapters[i].minDay) { currentIdx = i; break; }
+  }
+  if (chapters[currentIdx]) chapters[currentIdx].isCurrent = true;
+  return {
+    chapters,
+    currentChapter: chapters[currentIdx] || chapters[0],
+    unlockedCount: chapters.filter((c) => c.unlocked).length,
+    totalCount: chapters.length,
+  };
+}
+function refreshGlobalChat(run, meta) {
+  if (!run) return [];
+  if (!Array.isArray(run.globalChat)) run.globalChat = [];
+  if (!Array.isArray(run.chatClaimedIds)) run.chatClaimedIds = [];
+
+  const stageKey = getWorldStageKey(run);
+  const disp = getVehicleDisplay(run);
+  const timeTag = run.phase === 'prep' ? `第${run.day}天·余${run.hoursLeft}h` : `第${run.day}天·${run.km}km`;
+
+  if (run.chatStageKey !== stageKey) {
+    run.chatStageKey = stageKey;
+    const pool = GLOBAL_CHAT_STAGES[stageKey] || GLOBAL_CHAT_STAGES.zone1;
+    for (const m of pool) {
+      run.globalChat.unshift({
+        id: `gc_${stageKey}_${m.sender}_${run.globalChat.length}`,
+        sender: m.sender,
+        tag: m.tag,
+        text: m.text,
+        timeTag,
+        isPlayer: false,
+      });
+    }
+    // 注入一条实时点名玩家当前座驾/战绩的动态频道消息！
+    const reactiveText = run.phase === 'prep'
+      ? `刚在城西看见个狠人全款提了台【${disp.shortName}】，还在满城扫牛肉和防冻柴油，真要变天了？`
+      : `【实时目击】有人在 ${run.km}km 附近看见一台【${disp.name}】${run.trailers.length > 0 ? `拖着 ${run.trailers.length} 节重装车厢` : ''}碾碎暴雪狂飙过去！战力爆表！`;
+    run.globalChat.unshift({
+      id: `gc_react_${stageKey}_${Date.now()}`,
+      sender: '短波路况观察员',
+      tag: '实时动态',
+      text: reactiveText,
+      timeTag,
+      isPlayer: false,
+      highlight: true,
+    });
+  }
+
+  // 检查当前阶段是否有可互动的全球求助/交易帖
+  for (const ip of GLOBAL_CHAT_INTERACTIVE) {
+    if (run.chatClaimedIds.includes(ip.id)) continue;
+    const phaseOk = ip.phase === run.phase;
+    const kmOk = !ip.minKm || (run.km || 0) >= ip.minKm;
+    const exists = run.globalChat.some((x) => x.interactiveId === ip.id);
+    if (phaseOk && kmOk && !exists) {
+      run.globalChat.unshift({
+        id: `gci_msg_${ip.id}`,
+        sender: ip.sender,
+        tag: ip.tag,
+        text: ip.text,
+        timeTag,
+        interactiveId: ip.id,
+        btnLabel: ip.btnLabel,
+      });
+    }
+  }
+
+  if (run.globalChat.length > 40) run.globalChat = run.globalChat.slice(0, 40);
+  return run.globalChat;
+}
+function interactGlobalChatPost(run, meta, interactiveId) {
+  if (!run) return { ok: false, msg: '无进行中对局' };
+  const ip = GLOBAL_CHAT_INTERACTIVE.find((x) => x.id === interactiveId);
+  if (!ip) return { ok: false, msg: '该频道消息已过期' };
+  if (!Array.isArray(run.chatClaimedIds)) run.chatClaimedIds = [];
+  if (run.chatClaimedIds.includes(interactiveId)) return { ok: false, msg: '你已经响应过该频道委托' };
+
+  const curVal = Number(run[ip.costType] || 0);
+  const costLabels = { cash: '现金', fuel: '柴油', scrap: '废铁', goldLoot: '黄金', techChips: '军工芯片' };
+  if (curVal < ip.cost) {
+    return { ok: false, msg: `${costLabels[ip.costType] || ip.costType}不足（需 ${ip.cost}，当前 ${curVal}）` };
+  }
+
+  run[ip.costType] -= ip.cost;
+  run.chatClaimedIds.push(interactiveId);
+  const rw = ip.reward || {};
+  if (rw.food) run.food += rw.food;
+  if (rw.fuel) run.fuel += rw.fuel;
+  if (rw.scrap) run.scrap += rw.scrap;
+  if (rw.goldLoot) run.goldLoot += rw.goldLoot;
+  if (rw.bioCrystals) run.bioCrystals = (run.bioCrystals || 0) + rw.bioCrystals;
+  if (rw.techChips) run.techChips = (run.techChips || 0) + rw.techChips;
+  if (rw.morale) run.morale = Math.min(100, run.morale + rw.morale);
+  if (rw.supplyKeys) meta.supplyKeys += rw.supplyKeys;
+  if (rw.blackboxKeys) meta.blackboxKeys += rw.blackboxKeys;
+  if (rw.item) run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty;
+  if (rw.intel) {
+    run.intel.add(rw.intel);
+    if (!meta.intel.includes(rw.intel)) meta.intel.push(rw.intel);
+  }
+  if (rw.repSurvivor) run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + rw.repSurvivor);
+  if (rw.repCaravan) run.rep.caravan = Math.min(100, (run.rep.caravan || 0) + rw.repCaravan);
+  if (rw.repSyndicate) run.rep.syndicate = Math.min(100, (run.rep.syndicate || 0) + rw.repSyndicate);
+  if (rw.repMilitary) run.rep.military = Math.min(100, (run.rep.military || 0) + rw.repMilitary);
+
+  const timeTag = run.phase === 'prep' ? `第${run.day}天` : `第${run.day}天·${run.km}km`;
+  run.globalChat.unshift({
+    id: `gci_reply_${Date.now()}`,
+    sender: '你（车载电台）',
+    tag: '已响应',
+    text: `已接单响应【${ip.sender}】：${ip.resultText}`,
+    timeTag,
+    isPlayer: true,
+  });
+  run.lastResultText = ip.resultText;
+  pushLog(run, `[全球频道] ${ip.resultText}`);
+  return { ok: true, msg: ip.resultText };
+}
+function sendGlobalChatAction(run, meta, actionType) {
+  if (!run) return { ok: false, msg: '无进行中对局' };
+  if (!Array.isArray(run.chatUsedActions)) run.chatUsedActions = [];
+  const dailyKey = `${actionType}_d${run.day}`;
+  if (run.chatUsedActions.includes(dailyKey)) {
+    return { ok: false, msg: '今日已发送过同类广播，明天再来或推进路段刷新！' };
+  }
+
+  const disp = getVehicleDisplay(run);
+  const stats = computeVehicleStats(run, meta);
+  const timeTag = run.phase === 'prep' ? `第${run.day}天` : `第${run.day}天·${run.km}km`;
+  let myText = '';
+  let replySender = '';
+  let replyText = '';
+  let toastMsg = '';
+
+  if (actionType === 'flex_car') {
+    myText = `晒一下我的座驾：【${disp.name}】（战力 ${stats.combatPower}，车厢 ${run.trailers.length} 节）！有没有同路车队？`;
+    const isStarter = ['bicycle', 'ebike', 'tricycle'].includes(run.carId);
+    replySender = isStarter ? '老王的武装五菱' : '北境孤狼';
+    replyText = isStarter
+      ? `卧槽？！大哥你真骑【${disp.shortName}】在极寒里硬刚啊？佩服佩服，祝你早日进 4S 店或爆改觉醒！`
+      : `好家伙！【${disp.name}】战力都干到 ${stats.combatPower} 了！全频大佬求带冲赤道方舟！`;
+    run.morale = Math.min(100, run.morale + 6);
+    toastMsg = '全球频道晒车引发热议！车队士气 +6！';
+  } else if (actionType === 'sos_broadcast') {
+    myText = `【路况共享】目前在 ${run.phase === 'prep' ? '市区抢购前线' : `${stats.zone.short} ${run.km}km`}，前方温度 ${stats.outsideTemp}℃，大家注意装柴暖避开低趴托底！`;
+    replySender = '自由幸存者·林清';
+    replyText = '感谢兄弟分享实时路况！沿途幸存者都记下你的车牌号了，顺路给你留了点热干粮！';
+    run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + 5);
+    run.morale = Math.min(100, run.morale + 5);
+    run.food += 1;
+    toastMsg = '共享路况获全服点赞！幸存者声望 +5、口粮 +1、士气 +5！';
+  } else if (actionType === 'buy_rumor') {
+    if ((run.goldLoot || 0) < 1) return { ok: false, msg: '向暗网购买绝密情报需要 1 块末日黄金' };
+    run.goldLoot -= 1;
+    myText = '【暗网悬赏】出 1 块足金，求购前方防空洞/拍卖会/气象塔的真实密码或军工物资坐标！';
+    replySender = '黑市鸦爷';
+    const codes = ['bunker_0714', 'auction_scam', 'tower_9901'];
+    const missing = codes.find((c) => !run.intel.has(c));
+    if (missing) {
+      run.intel.add(missing);
+      if (!meta.intel.includes(missing)) meta.intel.push(missing);
+      const codeNames = { bunker_0714: '0714军工防空洞密码', auction_scam: '酸雨黑市二楼拍卖托儿暗号', tower_9901: '9901血雾实验塔门禁密钥' };
+      replyText = `爽快！已私发绝密档案【${codeNames[missing]}】，永久写入你的跨世黑匣子！`;
+      toastMsg = `购得绝密黑匣情报【${codeNames[missing]}】！`;
+    } else {
+      run.techChips = (run.techChips || 0) + 1;
+      run.scrap += 16;
+      replyText = '三大绝密你全有了！那这 1 块黄金折算成 1 枚走私军工芯片 + 16 废铁给你送过去！';
+      toastMsg = '情报已全齐，鸦爷改赠军工芯片 +1、废铁 +16！';
+    }
+  } else {
+    return { ok: false, msg: '未知广播类型' };
+  }
+
+  run.chatUsedActions.push(dailyKey);
+  run.globalChat.unshift({ id: `gc_me_${Date.now()}`, sender: '你（车载电台）', tag: '已发送', text: myText, timeTag, isPlayer: true });
+  run.globalChat.unshift({ id: `gc_re_${Date.now() + 1}`, sender: replySender, tag: '即时回复', text: replyText, timeTag, isPlayer: false, highlight: true });
+  run.lastResultText = toastMsg;
+  pushLog(run, `[全球频道] ${toastMsg}`);
+  return { ok: true, msg: toastMsg };
+}
+
+// 深度 NPC 对话系统（4 大势力首领 + 5 位车组专家，按阶段/世界事件动态适配！）
+function getNpcConversation(run, meta, npcId) {
+  const stageKey = getWorldStageKey(run);
+  const stageShort = stageKey.startsWith('prep') ? 'prep' : stageKey;
+  const used = Array.isArray(run?.npcTopicsUsed) ? run.npcTopicsUsed : [];
+
+  const leader = FACTION_LEADERS.find((l) => l.id === npcId);
+  if (leader) {
+    const repVal = run?.rep?.[leader.factionId] || 0;
+    return {
+      id: leader.id,
+      name: leader.name,
+      role: leader.role,
+      portrait: leader.portrait,
+      badge: `声望 ${repVal}`,
+      greeting: leader.stageGreetings[stageShort] || leader.stageGreetings.zone1,
+      topics: leader.topics.map((tp) => {
+        const key = `${leader.id}_${tp.id}`;
+        const done = used.includes(key);
+        let reqFail = '';
+        if (tp.reqRep) {
+          for (const [fk, need] of Object.entries(tp.reqRep)) {
+            if ((run?.rep?.[fk] || 0) < need) reqFail = `需声望 ≥ ${need}`;
+          }
+        }
+        return { ...tp, key, done, reqFail };
+      }),
+    };
+  }
+
+  // 车组专家动态多阶段对话
+  const crewDef = CREW_CATALOG.find((c) => c.id === npcId);
+  const member = run?.crew?.find((c) => c.id === npcId);
+  if (crewDef && member) {
+    const wf = run.worldFlags || {};
+    let dynamicGreeting = crewDef.lines.normal;
+    if (npcId === 'zhou' && wf.xiaohe_saved) dynamicGreeting = '“小禾在后舱睡得可香了！只要咱们车灯不灭，我老周豁出命也给你焊出最硬的钢铁方舟！”';
+    else if (npcId === 'shenqiu' && wf.meteor_truth_taken) dynamicGreeting = '“气象塔罪证已经锁进车载加密盘！下一步就是冲进赤道方舟当众撕开议会的伪善面具！”';
+    else if (npcId === 'suwan' && wf.bio_symbiote) dynamicGreeting = '“极寒共生血清和全员体征融合得非常稳定，零下七十度也冻不垮我们！”';
+    else if (member.bond >= 70) dynamicGreeting = crewDef.lines.highBond;
+
+    const topics = [
+      { id: 'crew_stage', label: `聊一聊【${stageShort === 'prep' ? '灾前筹备' : computeVehicleStats(run, meta).zone.short}】的局势与对策`, reward: { morale: 6 }, bondDelta: 8, text: `${crewDef.name}望向窗外风雪：“这一段路最考验车队耐力，保持柴暖不断、打断 Boss 蓄力重击，咱们一定能杀穿！”（好感 +8，士气 +6）` },
+      { id: 'crew_craft', label: '请教专属检修/战地技巧（领一份实用补给）', reward: npcId === 'zhou' ? { scrap: 12 } : npcId === 'suwan' ? { med: 1 } : npcId === 'afei' ? { goldLoot: 1 } : { fuel: 10 }, bondDelta: 6, text: `${crewDef.name}利落地帮你整理出一批应急战备物资递到你手里！（好感 +6，获得专属补给！）` },
+      { id: 'crew_heart', label: '深夜烤火深聊心事（大幅提升羁绊好感）', reward: { morale: 10 }, bondDelta: 15, text: `炉火噼啪作响，${crewDef.name}敞开心扉讲述了末日前最难忘的往事，车厢里暖意融融。（好感 +15，士气 +10）` },
+    ];
+
+    return {
+      id: crewDef.id,
+      name: crewDef.name,
+      role: crewDef.role,
+      portrait: crewDef.portrait,
+      badge: `好感 ${member.bond}/100`,
+      greeting: dynamicGreeting,
+      topics: topics.map((tp) => ({ ...tp, key: `${crewDef.id}_${tp.id}`, done: used.includes(`${crewDef.id}_${tp.id}`), reqFail: '' })),
+    };
+  }
+  return null;
+}
+function chooseNpcTopic(run, meta, npcId, topicId) {
+  const conv = getNpcConversation(run, meta, npcId);
+  if (!conv) return { ok: false, msg: '无法联系该 NPC' };
+  const tp = conv.topics.find((t) => t.id === topicId);
+  if (!tp) return { ok: false, msg: '无效对话话题' };
+  if (tp.done) return { ok: false, msg: '本世已聊过该话题' };
+  if (tp.reqFail) return { ok: false, msg: tp.reqFail };
+
+  if (!Array.isArray(run.npcTopicsUsed)) run.npcTopicsUsed = [];
+  run.npcTopicsUsed.push(tp.key);
+
+  const rw = tp.reward || {};
+  if (rw.scrap) run.scrap += rw.scrap;
+  if (rw.fuel) run.fuel += rw.fuel;
+  if (rw.food) run.food += rw.food;
+  if (rw.med) run.med += rw.med;
+  if (rw.morale) run.morale = Math.min(100, run.morale + rw.morale);
+  if (rw.goldLoot) run.goldLoot += rw.goldLoot;
+  if (rw.techChips) run.techChips = (run.techChips || 0) + rw.techChips;
+  if (rw.supplyKeys) meta.supplyKeys += rw.supplyKeys;
+  if (rw.blackboxKeys) meta.blackboxKeys += rw.blackboxKeys;
+  if (rw.item) run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty;
+  if (rw.intel) {
+    run.intel.add(rw.intel);
+    if (!meta.intel.includes(rw.intel)) meta.intel.push(rw.intel);
+  }
+  const leader = FACTION_LEADERS.find((l) => l.id === npcId);
+  if (leader && tp.repDelta) {
+    run.rep[leader.factionId] = Math.min(100, (run.rep[leader.factionId] || 0) + tp.repDelta);
+  }
+  const member = run.crew.find((c) => c.id === npcId);
+  if (member && tp.bondDelta) {
+    member.bond = Math.min(100, member.bond + tp.bondDelta);
+  }
+
+  run.lastResultText = tp.text;
+  pushLog(run, `[深度对话·${conv.name}] ${tp.text}`);
+  return { ok: true, text: tp.text };
+}
+
+// ==========================================
+// 极寒五大深度多层副本引擎（多房间探索 + 情报捷径 + 搜打撤撤离 + 3阶难度！）
+// ==========================================
+function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
+  const notes = [];
+  const addBag = (k, v) => { if (bag) bag[k] = (bag[k] || 0) + v; };
+  if (rw.scrap) { const v = Math.round(rw.scrap * mult); run.scrap += v; addBag('废铁', v); notes.push(`废铁+${v}`); }
+  if (rw.fuel) { const v = Math.round(rw.fuel * mult); run.fuel += v; addBag('柴油L', v); notes.push(`柴油+${v}L`); }
+  if (rw.food) { const v = Math.round(rw.food * mult); run.food += v; addBag('口粮', v); notes.push(`口粮+${v}`); }
+  if (rw.goldLoot) { const v = Math.max(1, Math.round(rw.goldLoot * mult)); run.goldLoot += v; addBag('黄金', v); notes.push(`黄金+${v}`); }
+  if (rw.bioCrystals) { const v = Math.max(1, Math.round(rw.bioCrystals * mult)); run.bioCrystals = (run.bioCrystals || 0) + v; addBag('晶核', v); notes.push(`晶核+${v}`); }
+  if (rw.techChips) { const v = Math.max(1, Math.round(rw.techChips * mult)); run.techChips = (run.techChips || 0) + v; addBag('芯片', v); notes.push(`芯片+${v}`); }
+  if (rw.morale) { run.morale = Math.min(100, run.morale + rw.morale); notes.push(`士气+${rw.morale}`); }
+  if (rw.supplyKeys) { const v = Math.max(1, Math.round(rw.supplyKeys * mult)); meta.supplyKeys += v; addBag('空投钥匙', v); notes.push(`空投钥匙+${v}`); }
+  if (rw.blackboxKeys) { const v = Math.max(1, Math.round(rw.blackboxKeys * mult)); meta.blackboxKeys += v; addBag('绝密黑盒', v); notes.push(`绝密黑盒+${v}`); }
+  if (rw.bp) { const v = Math.max(1, Math.round(rw.bp * mult)); meta.blueprintPts = (meta.blueprintPts || 0) + v; addBag('蓝图积分', v); notes.push(`蓝图积分+${v}`); }
+  if (rw.diamonds) { const v = Math.max(5, Math.round(rw.diamonds * mult)); meta.diamonds = (meta.diamonds || 0) + v; addBag('钻石', v); notes.push(`钻石+${v}`); }
+  if (rw.item) { run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty; notes.push(`战术弹药×${rw.item.qty}`); }
+  if (rw.permAttack) { run.shopBuffs.attack = (run.shopBuffs.attack || 0) + rw.permAttack; notes.push(`永久战力+${rw.permAttack}`); }
+  if (rw.permArmor) { run.shopBuffs.maxArmor = (run.shopBuffs.maxArmor || 0) + rw.permArmor; notes.push(`护甲上限+${rw.permArmor}`); }
+  if (rw.fullHeal) { const st = computeVehicleStats(run, meta); run.armor = st.maxArmor; notes.push('满甲恢复'); }
+  if (rw.weatherTruth) { run.hasWeatherTruth = true; run.worldFlags.meteor_truth_taken = true; notes.push('气象武器铁证'); }
+  return notes;
+}
+
+function completeDungeonRun(run, meta) {
+  const ad = run.activeDungeon;
+  if (!ad) return;
+  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
+  if (!dng) { run.activeDungeon = null; return; }
+
+  const clearNotes = applyDungeonRewardObj(run, meta, dng.clearReward, diff.rewardMult, ad.lootBag);
+  if (!meta.dungeonClears) meta.dungeonClears = {};
+  const prevTier = meta.dungeonClears[dng.id] || 0;
+  if (ad.tier > prevTier) meta.dungeonClears[dng.id] = ad.tier;
+  meta.totalDungeonClears = (meta.totalDungeonClears || 0) + 1;
+
+  // 首通高难或普通掉落车魂 3 选 1 机会！
+  if (ad.tier >= 2 && (!run.pendingRelicChoices || run.pendingRelicChoices.length === 0)) {
+    offerRelicDraft(run);
+  }
+
+  const deltas = clearNotes.map((n) => ({ label: '通关奖励', amountText: n, kind: 'gain' }));
+  const msg = `【副本全破！】成功征服【${dng.name} · ${diff.name}】！关底终极宝箱收获：${clearNotes.join('、')}！${ad.tier < 3 && ad.tier > prevTier ? `已解锁更高难度【${DUNGEON_DIFFICULTIES[ad.tier].name}】！` : ''}`;
+  run.activeDungeon = null;
+  run.lastResultText = msg;
+  run.lastEventOutcome = {
+    title: `副本通关 · ${dng.name} (${diff.badge})`,
+    choiceLabel: `彻底清剿全部 ${dng.rooms.length} 层并击杀关底 Boss`,
+    banner: dng.banner,
+    text: msg,
+    deltas,
+  };
+  pushLog(run, msg);
+  checkMilestoneUnlocks(meta);
+  checkAchievements(run, meta);
+  syncMetaFromRun(run, meta);
+}
+function enterDungeon(run, meta, dungeonId, tier = 1) {
+  if (!run || run.phase !== 'highway' || run.pendingEvent || run.activeCombat || run.activeDungeon) {
+    return { ok: false, msg: '请在公路空闲状态进入极寒副本' };
+  }
+  const dng = DUNGEON_CATALOG.find((d) => d.id === dungeonId);
+  if (!dng) return { ok: false, msg: '未找到该副本' };
+  if ((run.km || 0) < dng.zoneReq) return { ok: false, msg: `需行驶至 ${dng.zoneReq}km 对应战区方可解锁该副本` };
+  const maxUnlockedTier = Math.min(3, (meta?.dungeonClears?.[dng.id] || 0) + 1);
+  if (tier > maxUnlockedTier) return { ok: false, msg: `请先通关「${DUNGEON_DIFFICULTIES[tier - 2]?.name || '普通探索'}」解锁该难度` };
+  if (run.fuel < dng.fuelEntry) return { ok: false, msg: `进入副本需要 ${dng.fuelEntry}L 柴油（当前 ${run.fuel}L）` };
+
+  run.fuel -= dng.fuelEntry;
+  const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === tier) || DUNGEON_DIFFICULTIES[0];
+  run.activeDungeon = {
+    dungeonId: dng.id,
+    tier,
+    roomIdx: 0,
+    lootBag: {},
+    waitingCombat: false,
+    logs: [`进入【${dng.name} · ${diff.name}】（耗油 ${dng.fuelEntry}L），共 ${dng.rooms.length} 层！`],
+  };
+  const msg = `车队切入副本【${dng.name} · ${diff.name}】，准备逐层突围！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+function resolveDungeonRoom(run, meta, choiceIdx) {
+  const ad = run?.activeDungeon;
+  if (!ad || ad.waitingCombat) return { ok: false, msg: '当前无待抉择副本房间' };
+  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
+  const room = dng?.rooms?.[ad.roomIdx];
+  const ch = room?.choices?.[choiceIdx];
+  if (!ch) return { ok: false, msg: '无效房间操作' };
+
+  if (ch.reqIntel && !run.intel.has(ch.reqIntel)) return { ok: false, msg: '缺少对应黑匣情报/密码，无法走此捷径' };
+  if (ch.reqFlag && !run.worldFlags?.[ch.reqFlag]) return { ok: false, msg: '尚未触发对应前序故事链线索' };
+  if (ch.costFood && run.food < ch.costFood) return { ok: false, msg: `口粮不足 ${ch.costFood} 天` };
+  if (ch.costFuel && run.fuel < ch.costFuel) return { ok: false, msg: `柴油不足 ${ch.costFuel}L` };
+
+  if (ch.costFood) run.food -= ch.costFood;
+  if (ch.costFuel) run.fuel -= ch.costFuel;
+
+  if (ch.kind === 'combat') {
+    const scaledPow = Math.round(ch.power * diff.powerMult);
+    const scaledRewards = {};
+    for (const [k, v] of Object.entries(ch.reward || {})) {
+      scaledRewards[k] = typeof v === 'number' ? Math.max(1, Math.round(v * diff.rewardMult)) : v;
+    }
+    ad.waitingCombat = true;
+    return startTacticalCombat(run, meta, {
+      title: `【${dng.short} · ${diff.badge}】${ch.enemyName}`,
+      enemyName: ch.enemyName,
+      faction: ch.faction || dng.faction,
+      isBoss: !!ch.isBoss,
+      banner: room.banner || dng.banner,
+      power: scaledPow,
+      rewards: scaledRewards,
+    });
+  }
+
+  // 搜刮/解密/绕过房间
+  const dmg = ch.armorDmg ? Math.round(ch.armorDmg * (run.installedUpgrades.includes('armor_plate') ? 0.5 : 1)) : 0;
+  if (dmg > 0) run.armor = Math.max(1, run.armor - dmg);
+  const notes = applyDungeonRewardObj(run, meta, ch.reward || {}, diff.rewardMult, ad.lootBag);
+  const logLine = `突破【${room.title}】：${notes.join('、') || '安全通过'}${dmg > 0 ? `（车甲 -${dmg}）` : '（零伤！）'}`;
+  ad.logs.unshift(logLine);
+  run.lastResultText = logLine;
+  pushLog(run, `[副本] ${logLine}`);
+
+  if (ad.roomIdx + 1 >= dng.rooms.length) {
+    completeDungeonRun(run, meta);
+  } else {
+    ad.roomIdx += 1;
+  }
+  return { ok: true, msg: logLine };
+}
+function extractDungeon(run, meta) {
+  const ad = run?.activeDungeon;
+  if (!ad || ad.waitingCombat) return { ok: false, msg: '当前无法撤离副本' };
+  const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+  const bagEntries = Object.entries(ad.lootBag || {}).map(([k, v]) => `${k}+${v}`);
+  run.activeDungeon = null;
+  const msg = `见好就收！你果断驾驶列车撤离【${dng?.name || '副本'}】，带走已搜获战利品：${bagEntries.join('、') || '平安返航'}！`;
+  run.lastResultText = msg;
+  run.lastEventOutcome = {
+    title: `安全撤离 · ${dng?.short || '副本'}`,
+    choiceLabel: '见好就收 · 携宝撤回主公路',
+    banner: dng?.banner || SCENE_ASSETS.zoneCity,
+    text: msg,
+    deltas: bagEntries.length > 0
+      ? bagEntries.map((s) => ({ label: '带出战利品', amountText: s, kind: 'gain' }))
+      : [{ label: '平安撤回', amountText: '无额外损伤', kind: 'info' }],
+  };
+  pushLog(run, msg);
+  syncMetaFromRun(run, meta);
+  return { ok: true, msg };
 }
 
 
@@ -11293,6 +12679,7 @@ function createVehicleRenderer(canvas, callbacks = {}) {
 
 
 
+
 initPlatform();
 
 const META_KEY = 'meta_v50';
@@ -11312,7 +12699,9 @@ let activeTab = 'terminal';    // 'terminal' | 'train' | 'social' | 'gacha' | 'b
 let prepLocationId = null;     // null (都市行动地图) | 'supermarket' | 'pharmacy' | 'gas_hardware' | 'garage_mod' | 'dealership' | 'bank'
 let hwSubTab = 'hub';          // 'hub' (公路行动大厅) | 'drive' | 'shops' | 'hunt' | 'craft'
 let activeHwShopId = 'shop_arms';
-let socialSubTab = 'factions'; // 'factions' | 'crew' | 'rank' | 'grudge'
+let socialSubTab = 'chronicle'; // 'chronicle' | 'npc' | 'factions' | 'rank' | 'grudge'
+let activeNpcId = 'npc_luchen';
+let selectedDungeonTier = 1;
 let bbSubTab = 'vault';        // 'vault' | 'tech' | 'codex' | 'bestiary' | 'intel'
 let activeGachaPool = 'supply';
 let viewportMode = 'live';     // 'live' (60fps实时公路) | 'art' (座驾立绘写真)
@@ -11346,7 +12735,7 @@ const btnHome = document.getElementById('btnHome');
 const btnGuide = document.getElementById('btnGuide');
 const btnSettings = document.getElementById('btnSettings');
 
-elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v9.0</span>`;
+elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v10.0</span>`;
 btnHome.innerHTML = `${icon('home', 15)} <span>封面</span>`;
 btnGuide.innerHTML = `${icon('guide', 16)}`;
 btnSettings.innerHTML = `${icon('settings', 16)}`;
@@ -12206,6 +13595,98 @@ function openSettingsModal() {
       showToast('已彻底清空本地存档，开启全新第 1 世！');
       render();
     };
+  };
+  draw();
+}
+
+// ==========================================
+// v10.0 全球短波聊天频道（全阶段动态适配 + 发言广播 + 可互动求救/交易帖！）
+// ==========================================
+function renderGlobalChatTickerHtml() {
+  if (!run) return '';
+  const msgs = refreshGlobalChat(run, meta);
+  const topMsg = msgs[0];
+  const pendingInteractive = msgs.filter((m) => m.interactiveId && !(run.chatClaimedIds || []).includes(m.interactiveId)).length;
+  return `
+    <button class="chat-ticker-bar" id="btnOpenGlobalChat">
+      <span class="chat-live-dot"></span>
+      <span class="chat-ticker-text">
+        <strong>全球频道</strong> · ${topMsg ? `${topMsg.sender}：${topMsg.text}` : '短波信号搜索中...'}
+      </span>
+      <span class="chat-ticker-badge ${pendingInteractive > 0 ? 'hot' : ''}">${pendingInteractive > 0 ? `${pendingInteractive}条委托` : '打开'}</span>
+    </button>
+  `;
+}
+
+function openGlobalChatModal() {
+  if (!run) return;
+  const draw = () => {
+    const msgs = refreshGlobalChat(run, meta);
+    const stats = computeVehicleStats(run, meta);
+    const stageName = run.phase === 'prep' ? `灾变前第 ${run.day} 天` : `第 ${run.day} 天 · ${stats.zone.short}`;
+    const onlineCnt = run.phase === 'prep' ? 84210 : Math.max(412, 18900 - run.day * 260);
+    elModal.classList.remove('hidden');
+    elModal.innerHTML = `
+      <div class="modal-box" style="text-align:left">
+        <div class="sheet-handle"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px">
+              <span class="chat-live-dot"></span> 全球短波频道 · ${stageName}
+            </div>
+            <div style="font-size:10.5px;color:#94a3b8;font-family:var(--font-mono)">在线电台 ${onlineCnt.toLocaleString()} ｜ 随时间线与当前战区实时演进</div>
+          </div>
+          <button id="btnCloseChatX" class="ios-icon-btn" aria-label="关闭">${icon('close', 16)}</button>
+        </div>
+
+        <div class="chat-actions-row">
+          <button class="small-action-btn ice" data-chat-act="flex_car">晒座驾(+士气)</button>
+          <button class="small-action-btn" data-chat-act="sos_broadcast">报路况(+声望粮)</button>
+          <button class="small-action-btn" data-chat-act="buy_rumor" ${(run.goldLoot || 0) < 1 ? 'disabled' : ''}>1金买暗网情报</button>
+        </div>
+
+        <div class="chat-feed-list">
+          ${msgs.map((m) => {
+            const claimed = m.interactiveId && (run.chatClaimedIds || []).includes(m.interactiveId);
+            return `
+              <div class="chat-bubble ${m.isPlayer ? 'me' : ''} ${m.highlight ? 'hi' : ''} ${m.interactiveId ? 'interactive' : ''}">
+                <div class="chat-bubble-head">
+                  <span class="chat-sender">${m.sender} <span class="pick-tag">${m.tag}</span></span>
+                  <span class="chat-time">${m.timeTag || ''}</span>
+                </div>
+                <div class="chat-bubble-text">${m.text}</div>
+                ${m.interactiveId ? `
+                  <div style="margin-top:6px;display:flex;justify-content:flex-end">
+                    <button class="small-action-btn" data-chat-inter="${m.interactiveId}" ${claimed ? 'disabled' : ''}>
+                      ${claimed ? '已响应完成' : m.btnLabel}
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <button id="btnCloseChat" class="btn-secondary" style="width:100%;min-height:42px;margin-top:10px">关闭短波频道</button>
+      </div>
+    `;
+    const close = () => { elModal.classList.add('hidden'); render(); };
+    const cx = document.getElementById('btnCloseChatX'); if (cx) cx.onclick = close;
+    const cb = document.getElementById('btnCloseChat'); if (cb) cb.onclick = close;
+    elModal.querySelectorAll('[data-chat-act]').forEach((b) => {
+      b.onclick = () => {
+        const res = sendGlobalChatAction(run, meta, b.dataset.chatAct);
+        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+        SFX.crateOpen('blue'); haptic('light'); showToast(res.msg); persistState(); draw();
+      };
+    });
+    elModal.querySelectorAll('[data-chat-inter]').forEach((b) => {
+      b.onclick = () => {
+        const res = interactGlobalChatPost(run, meta, b.dataset.chatInter);
+        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+        SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg); persistState(); draw();
+      };
+    });
   };
   draw();
 }
@@ -13112,6 +14593,76 @@ function renderMainTerminal() {
     return;
   }
 
+  // v10.0 极寒多层副本探索中接管中控台（多房间推进 + 情报捷径 + 携宝撤离！）
+  if (run.activeDungeon && !run.activeDungeon.waitingCombat) {
+    const ad = run.activeDungeon;
+    const dng = DUNGEON_CATALOG.find((d) => d.id === ad.dungeonId);
+    const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === ad.tier) || DUNGEON_DIFFICULTIES[0];
+    const room = dng?.rooms?.[ad.roomIdx];
+    if (dng && room) {
+      const bagPills = Object.entries(ad.lootBag || {}).map(([k, v]) => `<span class="delta-pill gain">${k} <strong>+${v}</strong></span>`).join('');
+      elTerminal.innerHTML = `
+        <div class="event-card story-arc">
+          <div class="loc-detail-hero" style="height:112px;border-radius:0;border:none">
+            <img src="${room.banner || dng.banner}" alt="${room.title}" />
+            <div class="loc-detail-overlay">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <span class="pick-tag" style="background:rgba(8,12,20,0.85);color:${diff.color};border:1px solid ${diff.color}">${dng.short} · ${diff.badge}</span>
+                <span class="pick-tag" style="background:rgba(245,158,11,0.22);color:#fde68a">进度 第 ${ad.roomIdx + 1}/${dng.rooms.length} 层</span>
+              </div>
+              <div style="font-size:15px;font-weight:900;color:#fff">${room.title}</div>
+            </div>
+          </div>
+          <div class="event-body">
+            ${bagPills ? `<div class="delta-grid">${bagPills}</div>` : '<div style="font-size:11px;color:#94a3b8">当前战利品袋：空（清剿房间即可装袋，随时可安全撤离）</div>'}
+            <div class="event-text">${room.desc}</div>
+            <div class="option-list">
+              ${room.choices.map((ch, idx) => {
+                const lackIntel = ch.reqIntel && !run.intel.has(ch.reqIntel);
+                const lackFlag = ch.reqFlag && !run.worldFlags?.[ch.reqFlag];
+                const lackFood = ch.costFood && run.food < ch.costFood;
+                const lackFuel = ch.costFuel && run.fuel < ch.costFuel;
+                const disabled = lackIntel || lackFlag || lackFood || lackFuel;
+                return `
+                  <button class="opt-btn" data-dng-choice="${idx}" ${disabled ? 'disabled' : ''}>
+                    <span class="opt-main">${ch.label}</span>
+                    <span class="opt-sub">
+                      <span class="opt-tag">${ch.tag}</span>
+                      ${lackIntel ? '<span style="color:#fca5a5">缺少对应黑匣密码/情报</span>' : ''}
+                      ${lackFlag ? '<span style="color:#fca5a5">需先触发前置故事链</span>' : ''}
+                      ${lackFood ? `<span style="color:#fca5a5">口粮不足 ${ch.costFood} 天</span>` : ''}
+                      ${lackFuel ? `<span style="color:#fca5a5">柴油不足 ${ch.costFuel}L</span>` : ''}
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+              <button class="btn-secondary" id="btnExtractDungeon" style="width:100%;min-height:40px;margin-top:4px;border-color:rgba(245,158,11,0.5);color:#fde68a">
+                见好就收 · 携当前战利品安全撤离副本
+              </button>
+            </div>
+            ${ad.logs?.length ? `<div class="radio-feed" style="font-size:10.5px;padding:6px 8px">${ad.logs.slice(0, 3).join('\n')}</div>` : ''}
+          </div>
+        </div>
+      `;
+      elTerminal.querySelectorAll('[data-dng-choice]').forEach((b) => {
+        b.onclick = () => {
+          const res = resolveDungeonRoom(run, meta, Number(b.dataset.dngChoice));
+          if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+          SFX.engine(); haptic('medium'); elTerminal.scrollTop = 0; persistState(); render();
+        };
+      });
+      const exBtn = document.getElementById('btnExtractDungeon');
+      if (exBtn) {
+        exBtn.onclick = () => {
+          const res = extractDungeon(run, meta);
+          if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+          SFX.click(); elTerminal.scrollTop = 0; persistState(); render();
+        };
+      }
+      return;
+    }
+  }
+
   // v7.0 传奇车魂模组 3选1 构筑抽选（进入第8天 & 每次击破守关 Boss！）
   if (!run.pendingEvent && Array.isArray(run.pendingRelicChoices) && run.pendingRelicChoices.length > 0) {
     const picks = run.pendingRelicChoices
@@ -13380,6 +14931,7 @@ function renderHighwayCockpit(stats) {
     }
     const bossSoon = run.routeChoices.some((n) => n.kind === 'boss');
     elTerminal.innerHTML = `
+      ${renderGlobalChatTickerHtml()}
       ${myRelics.length > 0 ? `
         <div class="relic-strip">
           ${myRelics.map((r) => `<span class="relic-chip" title="${r.desc}">${icon('bolt', 10)} ${r.name}</span>`).join('')}
@@ -13478,8 +15030,21 @@ function renderHighwayCockpit(stats) {
         </button>
       </div>
 
+      <button class="quick-drive-bar" id="btnOpenDungeonHub" style="border-color:rgba(192,132,252,0.65);background:linear-gradient(90deg,rgba(168,85,247,0.22),rgba(56,189,248,0.14))">
+        <div>
+          <div style="font-size:13px;font-weight:900;color:#e9d5ff">${icon('skull', 14)} 极寒五大深度副本 · 普通 / 困难 / 炼狱</div>
+          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">冷链枢纽 / 0714防空洞 / 731化工母厂 / 9901实验塔 / 零号方舟遗迹（累计通关 ${meta.totalDungeonClears || 0} 次）</div>
+        </div>
+        <span class="loc-pill" style="background:rgba(168,85,247,0.3);border-color:#d8b4fe;color:#f3e8ff">进本 →</span>
+      </button>
+
       <div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>
     `;
+
+    const btnChatTicker = document.getElementById('btnOpenGlobalChat');
+    if (btnChatTicker) btnChatTicker.onclick = () => { SFX.click(); openGlobalChatModal(); };
+    const btnDngHub = document.getElementById('btnOpenDungeonHub');
+    if (btnDngHub) btnDngHub.onclick = () => { SFX.click(); hwSubTab = 'dungeon'; elTerminal.scrollTop = 0; renderTerminalTab(); };
 
     const btnQuickDrive = document.getElementById('btnQuickDriveNow');
     if (btnQuickDrive) {
@@ -13634,6 +15199,46 @@ function renderHighwayCockpit(stats) {
         }).join('')}
       </div>
     `;
+  } else if (hwSubTab === 'dungeon') {
+    heroImg = SCENE_ASSETS.zoneBlood;
+    heroTitle = '极寒五大深度副本（多房间 · 3阶难度）';
+    heroSub = '剧情/密码深度联动 · 搜打撤可随时携宝撤离 · 爆海量钻石、芯片、晶核与蓝图积分！';
+    bodyHtml = `
+      <div class="sub-tabs" style="margin-bottom:4px">
+        ${DUNGEON_DIFFICULTIES.map((df) => `
+          <button class="sub-tab-btn ${selectedDungeonTier === df.tier ? 'active' : ''}" data-dng-tier="${df.tier}" style="${selectedDungeonTier === df.tier ? `border-color:${df.color};color:${df.color}` : ''}">
+            ${df.badge} (${df.rewardMult}x奖)
+          </button>
+        `).join('')}
+      </div>
+      <div class="option-list">
+        ${DUNGEON_CATALOG.map((dng) => {
+          const clearedTier = meta.dungeonClears?.[dng.id] || 0;
+          const kmUnlocked = (run.km || 0) >= dng.zoneReq;
+          const tierUnlocked = selectedDungeonTier <= Math.min(3, clearedTier + 1);
+          const diff = DUNGEON_DIFFICULTIES.find((x) => x.tier === selectedDungeonTier) || DUNGEON_DIFFICULTIES[0];
+          const recPow = Math.round(dng.recommendedPower * diff.powerMult);
+          const canEnter = kmUnlocked && tierUnlocked && run.fuel >= dng.fuelEntry;
+          return `
+            <div class="list-card" style="${!kmUnlocked ? 'opacity:0.56' : 'border-color:rgba(192,132,252,0.4)'}">
+              <img class="list-thumb" src="${dng.banner}" alt="${dng.name}" />
+              <div class="list-card-info">
+                <div class="list-card-title">
+                  <span>${dng.name}</span>
+                  <span class="pick-tag">${dng.rooms.length}层 · 推战${recPow}</span>
+                  ${clearedTier > 0 ? `<span class="pick-tag" style="background:rgba(34,197,94,0.2);color:#86efac">已破T${clearedTier}</span>` : ''}
+                </div>
+                <div class="list-card-desc" style="color:#7dd3fc">${dng.storyLink}</div>
+                <div class="list-card-desc">掉落：${dng.dropSummary}</div>
+              </div>
+              <button class="small-action-btn" data-enter-dng="${dng.id}" ${!canEnter ? 'disabled' : ''}>
+                ${!kmUnlocked ? `${dng.zoneReq}km` : !tierUnlocked ? `需破T${selectedDungeonTier - 1}` : `突袭 ${dng.fuelEntry}L`}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
   } else {
     heroImg = SCENE_ASSETS.monMutant;
     heroTitle = `${stats.zone.short} · 荒野悬赏围猎`;
@@ -13756,6 +15361,17 @@ function renderHighwayCockpit(stats) {
         SFX.weld(); haptic('light'); showToast(res.msg); persistState(); render();
       };
     });
+  } else if (hwSubTab === 'dungeon') {
+    elTerminal.querySelectorAll('[data-dng-tier]').forEach((b) => {
+      b.onclick = () => { SFX.click(); selectedDungeonTier = Number(b.dataset.dngTier); renderTerminalTab(); };
+    });
+    elTerminal.querySelectorAll('[data-enter-dng]').forEach((b) => {
+      b.onclick = () => {
+        const res = enterDungeon(run, meta, b.dataset.enterDng, selectedDungeonTier);
+        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+        SFX.engine(); haptic('heavy'); hwSubTab = 'hub'; elTerminal.scrollTop = 0; persistState(); render();
+      };
+    });
   } else {
     elTerminal.querySelectorAll('[data-hunt-mon]').forEach((b) => {
       b.onclick = () => {
@@ -13792,6 +15408,7 @@ function renderPrepMarketsView() {
     ];
 
     elTerminal.innerHTML = `
+      ${renderGlobalChatTickerHtml()}
       <div class="readiness-bar" title="第8天极寒-42℃生存体检">
         <div class="ready-pill ${ready.hasWarmth ? 'ok' : ''}">${ready.hasWarmth ? '柴暖已备' : '缺柴暖!'}</div>
         <div class="ready-pill ${ready.hasFood ? 'ok' : ''}">${ready.hasFood ? '口粮充足' : '口粮<10天'}</div>
@@ -13830,6 +15447,8 @@ function renderPrepMarketsView() {
       ${run.lastResultText ? `<div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>` : ''}
     `;
 
+    const btnPrepChat = document.getElementById('btnOpenGlobalChat');
+    if (btnPrepChat) btnPrepChat.onclick = () => { SFX.click(); openGlobalChatModal(); };
     elTerminal.querySelectorAll('[data-open-loc]').forEach((b) => {
       b.onclick = () => { SFX.click(); prepLocationId = b.dataset.openLoc; elTerminal.scrollTop = 0; renderTerminalTab(); };
     });
@@ -14291,7 +15910,7 @@ function renderTrainAssembly() {
       SFX.crateOpen('red');
       haptic('heavy');
       renderer.triggerWeldSparks();
-      viewportMode = 'car';
+      viewportMode = 'art';
       showToast(`钢铁觉醒！座驾已分支蜕变为【${res.branch.name}】！`);
       persistState();
       render();
@@ -14305,7 +15924,7 @@ function renderTrainAssembly() {
       SFX.crateOpen('red');
       haptic('heavy');
       renderer.triggerWeldSparks();
-      viewportMode = 'car';
+      viewportMode = 'art';
       showToast(res.msg);
       persistState();
       render();
@@ -14342,7 +15961,105 @@ function renderSocialAndRank() {
   const stats = computeVehicleStats(run, meta);
 
   let content = '';
-  if (socialSubTab === 'factions') {
+  if (socialSubTab === 'chronicle') {
+    const chr = getWorldChronicleState(run, meta);
+    content = `
+      ${renderGlobalChatTickerHtml()}
+      <div class="section-label"><span>极寒大世界编年史（已解锁 ${chr.unlockedCount}/${chr.totalCount} 纪元）</span><span>当前：${chr.currentChapter.tempTag}</span></div>
+      ${chr.chapters.map((ch) => `
+        <div class="list-card" style="${ch.isCurrent ? 'border-color:rgba(245,158,11,0.65);background:rgba(245,158,11,0.08)' : !ch.unlocked ? 'opacity:0.52' : ''}">
+          <img class="list-thumb" src="${ch.banner}" alt="${ch.title}" />
+          <div class="list-card-info">
+            <div class="list-card-title">
+              <span style="color:${ch.isCurrent ? '#fde68a' : '#fff'}">${ch.era}</span>
+              <span class="pick-tag">${ch.isCurrent ? '当前阶段' : ch.unlocked ? '已历经' : `第${ch.minDay}天`}</span>
+            </div>
+            <div style="font-size:12px;font-weight:800;color:#7dd3fc;margin:2px 0">${ch.title}</div>
+            <div class="list-card-desc">${ch.unlocked ? ch.broadcast : '继续推进天数与里程，解锁此纪元绝密世界档案。'}</div>
+            ${ch.unlocked ? `<div class="list-card-desc" style="color:#cbd5e1;margin-top:3px;border-left:2px solid #38bdf8;padding-left:6px">${ch.secretArchive}</div>` : ''}
+          </div>
+        </div>
+      `).join('')}
+
+      <div class="section-label" style="margin-top:4px"><span>8 条跨阶段联通故事链（前后因果强关联）</span></div>
+      ${STORY_ARCS_META.map((arc) => {
+        const cur = run.arcProgress?.[arc.id] || 0;
+        const done = cur >= arc.stages;
+        return `
+          <div class="list-card" style="${done ? 'border-color:rgba(34,197,94,0.55)' : ''}">
+            <div class="list-card-info">
+              <div class="list-card-title">
+                <span style="color:${done ? '#86efac' : '#fde68a'}">${arc.name}</span>
+                <span class="pick-tag">${cur}/${arc.stages} 幕</span>
+              </div>
+              <div class="list-card-desc">${arc.desc}</div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    `;
+  } else if (socialSubTab === 'npc') {
+    const npcList = [
+      ...FACTION_LEADERS.map((l) => ({ id: l.id, name: l.name, sub: l.role, portrait: l.portrait })),
+      ...run.crew.map((c) => {
+        const def = CREW_CATALOG.find((x) => x.id === c.id);
+        return { id: c.id, name: c.name, sub: `车组·${c.role}`, portrait: def?.portrait || SCENE_ASSETS.prepGarage };
+      }),
+    ];
+    if (!npcList.some((x) => x.id === activeNpcId)) activeNpcId = npcList[0].id;
+    const conv = getNpcConversation(run, meta, activeNpcId);
+    content = `
+      <div class="section-label"><span>选择联络对象（按当前阶段与剧情动态适配对话）</span><span>${npcList.length} 人在线</span></div>
+      <div class="cat-filter-bar">
+        ${npcList.map((n) => `
+          <button class="cat-pill ${activeNpcId === n.id ? 'active' : ''}" data-pick-npc="${n.id}">${n.name}</button>
+        `).join('')}
+      </div>
+      ${conv ? `
+        <div class="event-card" style="margin-top:4px">
+          <div class="event-body">
+            <div style="display:flex;gap:10px;align-items:center">
+              <img class="crew-avatar" src="${conv.portrait}" alt="${conv.name}" />
+              <div>
+                <div style="font-size:14px;font-weight:900;color:#fff">${conv.name} <span class="pick-tag">${conv.badge}</span></div>
+                <div style="font-size:11px;color:#94a3b8">${conv.role}</div>
+              </div>
+            </div>
+            <div class="outcome-choice-quote" style="color:#e2e8f0;font-size:12px;margin-top:4px">${conv.greeting}</div>
+            <div class="option-list" style="margin-top:4px">
+              ${conv.topics.map((tp) => `
+                <button class="opt-btn" data-npc-topic="${tp.id}" ${tp.done || tp.reqFail ? 'disabled' : ''}>
+                  <span class="opt-main">${tp.label}</span>
+                  <span class="opt-sub">
+                    ${tp.done ? '<span class="opt-tag" style="color:#86efac">本世已深聊</span>' : tp.reqFail ? `<span style="color:#fca5a5">${tp.reqFail}</span>` : '<span class="opt-tag">点击深入对话 · 领情报/补给</span>'}
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="section-label" style="margin-top:6px"><span>车组专家赠礼（${run.crew.length}/5 已招募）</span></div>
+      ${CREW_CATALOG.map((def) => {
+        const hired = run.crew.find((c) => c.id === def.id);
+        return `
+          <div class="list-card" style="${!hired ? 'opacity:0.55' : 'border-color:rgba(245,158,11,0.45)'}">
+            <img class="crew-avatar" src="${def.portrait}" alt="${def.name}" />
+            <div class="list-card-info">
+              <div class="list-card-title">
+                <span>${def.name}</span>
+                <span class="pick-tag">${def.role}</span>
+                ${hired ? `<span class="pick-tag" style="color:#fde68a">好感 ${hired.bond}</span>` : '<span class="pick-tag">未招募</span>'}
+              </div>
+              <div class="list-card-desc">${def.bio}</div>
+            </div>
+            ${hired ? `<button class="small-action-btn" data-crew-gift="${def.id}" ${hired.giftedDay === run.day ? 'disabled' : ''}>${hired.giftedDay === run.day ? '已赠' : def.giftText}</button>` : ''}
+          </div>
+        `;
+      }).join('')}
+    `;
+  } else if (socialSubTab === 'factions') {
     content = `
       <div class="section-label"><span>四大末日势力声望（贯穿故事链、商店折扣与隐藏结局）</span></div>
       ${WASTELAND_FACTIONS.map((fac) => {
@@ -14446,16 +16163,29 @@ function renderSocialAndRank() {
 
   elTerminal.innerHTML = `
     <div class="sub-tabs">
+      <button class="sub-tab-btn ${socialSubTab === 'chronicle' ? 'active' : ''}" data-s-tab="chronicle">${icon('book', 11)} 编年史</button>
+      <button class="sub-tab-btn ${socialSubTab === 'npc' ? 'active' : ''}" data-s-tab="npc">${icon('crew', 11)} NPC聊天</button>
       <button class="sub-tab-btn ${socialSubTab === 'factions' ? 'active' : ''}" data-s-tab="factions">${icon('crown', 11)} 势力</button>
-      <button class="sub-tab-btn ${socialSubTab === 'crew' ? 'active' : ''}" data-s-tab="crew">${icon('crew', 11)} 专家</button>
       <button class="sub-tab-btn ${socialSubTab === 'rank' ? 'active' : ''}" data-s-tab="rank">${icon('trophy', 11)} 榜单</button>
       <button class="sub-tab-btn ${socialSubTab === 'grudge' ? 'active' : ''}" data-s-tab="grudge">${icon('crosshair', 11)} 恩怨</button>
     </div>
     ${content}
   `;
 
+  const btnSocChat = document.getElementById('btnOpenGlobalChat');
+  if (btnSocChat) btnSocChat.onclick = () => { SFX.click(); openGlobalChatModal(); };
   elTerminal.querySelectorAll('[data-s-tab]').forEach((b) => {
-    b.onclick = () => { SFX.click(); socialSubTab = b.dataset.sTab; renderTerminalTab(); };
+    b.onclick = () => { SFX.click(); socialSubTab = b.dataset.sTab; elTerminal.scrollTop = 0; renderTerminalTab(); };
+  });
+  elTerminal.querySelectorAll('[data-pick-npc]').forEach((b) => {
+    b.onclick = () => { SFX.click(); activeNpcId = b.dataset.pickNpc; renderTerminalTab(); };
+  });
+  elTerminal.querySelectorAll('[data-npc-topic]').forEach((b) => {
+    b.onclick = () => {
+      const res = chooseNpcTopic(run, meta, activeNpcId, b.dataset.npcTopic);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+      SFX.crateOpen('blue'); haptic('light'); showToast(res.text); persistState(); render();
+    };
   });
   elTerminal.querySelectorAll('[data-crew-talk]').forEach((b) => {
     b.onclick = () => {

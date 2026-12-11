@@ -1,7 +1,7 @@
 // 《这车我改定了》v4.0 非孤立事件核心：6 条跨阶段连贯故事链（世界状态机 + 前后因果记忆 + 4 大势力声望检定）
 // 每一条故事链均由 2~4 幕组成，横跨「前 7 天 → 第一至第五战区 → 终局」，后续事件会真实记住你前面救了谁、得罪了谁、帮了哪个势力！
 
-import { SCENE_ASSETS, MONSTER_FACTIONS } from './catalog.js?v=90';
+import { SCENE_ASSETS, MONSTER_FACTIONS } from './catalog.js?v=100';
 
 function addRep(s, factionId, delta) {
   if (!s.rep) s.rep = { caravan: 0, military: 0, survivor: 0, syndicate: 0 };
@@ -74,6 +74,28 @@ export function getNextStoryArcEvent(run, meta) {
     if ((ap.arc_loop || 0) === 1 && wf.loop_vault_coord && km >= 610) {
       return buildLoopStage2(run, meta);
     }
+  }
+
+  // 7) 终章长链 G：零号方舟撤离协议（3 幕，连通副本「零号方舟遗迹」与全球短波真相！）
+  if ((ap.arc_arkzero || 0) < 1 && km >= 55) {
+    return buildArkZeroStage1();
+  }
+  if ((ap.arc_arkzero || 0) === 1 && km >= 415) {
+    return buildArkZeroStage2(run);
+  }
+  if ((ap.arc_arkzero || 0) === 2 && km >= 855) {
+    return buildArkZeroStage3(run);
+  }
+
+  // 8) 暗网长链 H：黑市鸦爷走私帝国契约（3 幕，连通黑市声望、拍卖会与暗网金库！）
+  if ((ap.arc_smuggler || 0) < 1 && km >= 200) {
+    return buildSmugglerStage1();
+  }
+  if ((ap.arc_smuggler || 0) === 1 && km >= 515) {
+    return buildSmugglerStage2(run);
+  }
+  if ((ap.arc_smuggler || 0) === 2 && km >= 725) {
+    return buildSmugglerStage3(run);
   }
 
   return null;
@@ -763,6 +785,262 @@ function buildLoopStage2(run, meta) {
           s.goldLoot += 4;
           s.morale = 100;
           return '跨世接力完成！获得前世应急储备：柴油 +42L、废铁 +50、军工芯片 +2、变异晶核 +2、黄金 +4、空投钥匙 +1！';
+        },
+      },
+    ],
+  };
+}
+
+// ==========================================
+// 故事链 G：零号方舟撤离协议（3 幕 · 连通死城列车 → 酸雨解码 → 极夜零号遗迹副本！）
+// ==========================================
+function buildArkZeroStage1() {
+  return {
+    id: 'arc_arkzero_s1',
+    isStoryArc: true,
+    arcId: 'arc_arkzero',
+    title: '【零号方舟 1/3】冰封死城脱轨的「零号专列」',
+    speaker: '第一战区 55km · 覆雪高铁站台',
+    banner: SCENE_ASSETS.zoneCity,
+    text: '高架桥下斜插着一列印有「ARK-0 零号撤离专列」涂装的重装甲列车！车头驾驶室早已冻僵，广播仍在循环一段电流嘶鸣：“……一号方舟已被议会篡夺……真正的生存火种与时间黑匣埋在零号遗迹……”',
+    choices: [
+      {
+        label: '攀上列车驾驶室拆下【ARK-0 航行黑匣】，同步写入世界编年史！',
+        tag: '推进零号主线 · 芯片+1 柴油+18L',
+        effect: (s) => {
+          s.worldFlags.arkzero_box = true;
+          s.arcProgress.arc_arkzero = 1;
+          s.techChips = (s.techChips || 0) + 1;
+          s.fuel += 18;
+          addRep(s, 'survivor', 10);
+          return '你拆下冰冷的 ARK-0 航行黑匣并抽干列车备用副油箱！上面隐约指向酸雨重工区的一座秘密中继站。【零号方舟 1/3 完成】军工芯片 +1、柴油 +18L、幸存者声望 +10！';
+        },
+      },
+      {
+        label: '顺手把列车车厢里的应急保温钢板和军用口粮全部搬空',
+        tag: '实用主义 · 废铁+24 口粮+6',
+        effect: (s) => {
+          s.worldFlags.arkzero_box = true;
+          s.arcProgress.arc_arkzero = 1;
+          s.scrap += 24;
+          s.food += 6;
+          return '你顺走黑匣子简报的同时把两节车厢的钢板和罐头搬了个精光！【零号方舟 1/3 完成】废铁 +24、口粮 +6！';
+        },
+      },
+    ],
+  };
+}
+
+function buildArkZeroStage2(run) {
+  const hasBox = !!run.worldFlags?.arkzero_box;
+  return {
+    id: 'arc_arkzero_s2',
+    isStoryArc: true,
+    arcId: 'arc_arkzero',
+    title: '【零号方舟 2/3】酸雨中继站 · 破译零号遗迹深渊坐标',
+    speaker: '第三战区 415km · 隐藏地下通信井',
+    banner: SCENE_ASSETS.loc_signal_tower || SCENE_ASSETS.signalTower,
+    text: '藏在化工废墟地底的旧世中继站电源尚存！终端闪烁着「ARK-0 权限校验」提示——如果在此完成解码，就能彻底定位第五战区的【零号方舟遗迹副本】并联系到旧世留守舰队！',
+    choices: [
+      {
+        label: hasBox ? '【前置黑匣联动】插入 ARK-0 航行黑匣一键解码！全频发送真实坐标！' : '强行接入车载电台破解中继站坐标！',
+        tag: hasBox ? '完美联动 · 永久战力+20 + 芯片+2' : '强行破译 · 废铁+20',
+        effect: (s) => {
+          s.worldFlags.arkzero_coord = true;
+          s.arcProgress.arc_arkzero = 2;
+          if (hasBox) {
+            s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 20;
+            s.techChips = (s.techChips || 0) + 2;
+            s.supplyKeys += 1;
+            addRep(s, 'military', 15);
+            addRep(s, 'survivor', 15);
+            return 'ARK-0 黑匣完美解码！中继站自动向你开放了军工火控补丁，并在地图上标亮了【零号方舟遗迹】坐标！【零号方舟 2/3 完美完成】永久战力 +20、军工芯片 +2、空投钥匙 +1！';
+          }
+          s.scrap += 20;
+          s.techChips = (s.techChips || 0) + 1;
+          return '顶着电磁干扰终于抄下零号遗迹大致方位！【零号方舟 2/3 完成】废铁 +20、军工芯片 +1！';
+        },
+      },
+      {
+        label: '将零号坐标加密副本高价卖给全球短波频道匿名财团',
+        tag: '双线变现 · 黄金+4 黑市+15',
+        effect: (s) => {
+          s.worldFlags.arkzero_coord = true;
+          s.arcProgress.arc_arkzero = 2;
+          s.goldLoot += 4;
+          addRep(s, 'syndicate', 15);
+          return '你留好主坐标，把副本甩给黑市暗网秒入 4 块金条！【零号方舟 2/3 完成】黄金 +4、黑市声望 +15！';
+        },
+      },
+    ],
+  };
+}
+
+function buildArkZeroStage3(run) {
+  const hasCoord = !!run.worldFlags?.arkzero_coord;
+  return {
+    id: 'arc_arkzero_s3',
+    isStoryArc: true,
+    arcId: 'arc_arkzero',
+    title: '【零号方舟终幕 3/3】极夜火种对接 · 零号留守团宣誓效忠',
+    speaker: '第五战区 855km · 零号方舟地下通道入口',
+    banner: SCENE_ASSETS.zoneGate,
+    text: '穿过零下七十度极夜暴雪，三台尘封多年的白色核动力破冰车齐刷刷亮起远光灯！零号基地最后的留守队长通过短波致敬：“按照 ARK-0 撤离协议，我们等的就是你这样把民用车改造成钢铁巨兽的领航者！”',
+    choices: [
+      {
+        label: '接收零号留守团全部战备遗产，随时踏平【零号方舟遗迹副本】与赤道巨门！',
+        tag: '终章史诗加持 · 满甲+黑盒+芯片晶核',
+        effect: (s) => {
+          s.arcProgress.arc_arkzero = 3;
+          s.worldFlags.arkzero_done = true;
+          s.fuel += 45;
+          s.scrap += 55;
+          s.techChips = (s.techChips || 0) + (hasCoord ? 3 : 2);
+          s.bioCrystals = (s.bioCrystals || 0) + 2;
+          s.blackboxKeys += 1;
+          s.armor += 120;
+          s.morale = 100;
+          addRep(s, 'survivor', 20);
+          return '零号留守团将珍藏的军工能源、黑盒密钥与特种钢全部装入你的列车！【零号方舟 3/3 完结】柴油 +45L、废铁 +55、芯片 +3、晶核 +2、绝密黑盒 +1！';
+        },
+      },
+    ],
+  };
+}
+
+// ==========================================
+// 故事链 H：黑市鸦爷走私帝国契约（3 幕 · 连通冰桥运镖 → 酸雨密约 → 血雾金库分红！）
+// ==========================================
+function buildSmugglerStage1() {
+  return {
+    id: 'arc_smuggler_s1',
+    isStoryArc: true,
+    arcId: 'arc_smuggler',
+    title: '【暗网契约 1/3】冰桥暗巷 · 鸦爷的加密走私黑箱',
+    speaker: '第二战区 200km · 黑市信使雪地摩托',
+    banner: SCENE_ASSETS.crateBlackbox,
+    text: '一名蒙面黑市信使飙车贴近你的车窗，抛进一只上了铅封的钛合金密箱：“鸦爷点名请你护送这口箱子穿过冰桥送到酸雨区！事成之后不仅给黄金，还拉你进全冰原最高权限的暗网频道！”',
+    choices: [
+      {
+        label: '爽快接单！帮鸦爷把加密黑箱押送到第三战区酸雨黑市',
+        tag: '结交鸦爷 · 黄金+2 黑市+15',
+        effect: (s) => {
+          s.worldFlags.smuggler_deal = true;
+          s.arcProgress.arc_smuggler = 1;
+          s.goldLoot += 2;
+          s.fuel += 14;
+          addRep(s, 'syndicate', 15);
+          return '信使立刻转来 2 块定金金条和一桶私油：“酸雨黑市见，老板！”【暗网契约 1/3 完成】黄金 +2、柴油 +14L、黑市声望 +15！';
+        },
+      },
+      {
+        label: '拒绝替黑市跑腿，直接把黑箱截留拆解（交好旧世军工！）',
+        tag: '截胡归军工 · 芯片+2 军工+15',
+        effect: (s) => {
+          s.worldFlags.smuggler_betrayed = true;
+          s.arcProgress.arc_smuggler = 1;
+          s.techChips = (s.techChips || 0) + 2;
+          s.scrap += 22;
+          addRep(s, 'military', 15);
+          addRep(s, 'syndicate', -10);
+          return '撬开箱子竟是两枚走私军工芯片！你把情报转交旧世军工，但黑市鸦爷记下了这笔账！【暗网契约 1/3 分歧】军工芯片 +2、废铁 +22、军工声望 +15！';
+        },
+      },
+    ],
+  };
+}
+
+function buildSmugglerStage2(run) {
+  const betrayed = !!run.worldFlags?.smuggler_betrayed;
+  return {
+    id: 'arc_smuggler_s2',
+    isStoryArc: true,
+    arcId: 'arc_smuggler',
+    faction: 'human',
+    enemyPower: 185,
+    title: betrayed ? '【暗网契约 2/3】酸雨伏击 · 鸦爷雇佣兵拦路讨债！' : '【暗网契约 2/3】酸雨黑市贵宾室 · 鸦爷亲授暗网黑卡',
+    speaker: '第三战区 515km · 因果分支结算',
+    banner: SCENE_ASSETS.evGold,
+    text: betrayed
+      ? '刚进酸雨区，黑市鸦爷的武装追债车队便横堵路口：“吞了鸦爷的货还敢过酸雨区？把车皮剥下来抵债！”'
+      : '酸雨黑市大本营为你敞开最高级防爆车库！鸦爷亲自端着红酒迎出来：“兄弟守信！这笔货让我赚翻了，不仅给足尾款，还把拍卖会二楼托儿底细和血雾暗网金库密码全交给你！”',
+    choices: betrayed ? [
+      {
+        label: '怕他个锤子！全火轰穿鸦爷追债团反抢他们的运金车！（敌战力 185）',
+        tag: '硬刚黑市 · 反抢黄金+5',
+        combatNeed: 185,
+        faction: 'human',
+        effect: (s, helpers) => {
+          const win = helpers.resolveCombat(s, 185, '鸦爷黑市追债武装团', { faction: 'human' });
+          s.arcProgress.arc_smuggler = 2;
+          if (win.won) {
+            s.worldFlags.smuggler_vault = true;
+            s.goldLoot += 5;
+            s.scrap += 36;
+            s.supplyKeys += 1;
+            return `${win.log}\n追债团被打得屁滚尿流，你从领头车里搜出血雾暗网金库地图！【暗网 2/3 完成】黄金 +5、废铁 +36、空投钥匙 +1！`;
+          }
+          s.armor = Math.max(0, s.armor - win.dmg);
+          return `${win.log}\n杀出重围但车身中弹，车甲 -${win.dmg}。`;
+        },
+      },
+      {
+        label: '拉响旧世军工频道呼救，借雷震巡逻队名头逼退追债团（免费脱身）',
+        tag: '借势脱身 · 军工+8',
+        effect: (s) => {
+          s.arcProgress.arc_smuggler = 2;
+          addRep(s, 'military', 8);
+          s.morale = Math.min(100, s.morale + 6);
+          return '追债团听见军工重装频道逼近，骂骂咧咧调头撤退！【暗网 2/3 完成】无伤脱身，军工声望 +8！';
+        },
+      },
+    ] : [
+      {
+        label: '【守信回报】收下尾款黄金、拍卖会托儿密档与血雾暗网金库密钥！',
+        tag: '因果丰厚回报 · 黄金+4 + 暗网金库',
+        effect: (s) => {
+          s.worldFlags.smuggler_vault = true;
+          s.arcProgress.arc_smuggler = 2;
+          s.goldLoot += 4;
+          s.intel.add('auction_scam');
+          s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + 35000;
+          addRep(s, 'syndicate', 20);
+          return '鸦爷直接替你往跨世离岸信托打了 ¥35,000，并送出 4 块金条与血雾暗网金库密码！【暗网 2/3 完美完成】托管信托 +¥35,000、黄金 +4、永久解锁拍卖托儿情报！';
+        },
+      },
+    ],
+  };
+}
+
+function buildSmugglerStage3(run) {
+  const hasVault = !!run.worldFlags?.smuggler_vault;
+  return {
+    id: 'arc_smuggler_s3',
+    isStoryArc: true,
+    arcId: 'arc_smuggler',
+    title: '【暗网终幕 3/3】血雾冰窖 · 启封跨世暗网储备金库',
+    speaker: '第四战区 725km · 极密地下走私库',
+    banner: SCENE_ASSETS.evGold,
+    text: hasVault
+      ? '凭着前面拿到的暗网金库密钥，你推开血雾悬崖下的伪装雪墙——里面整整齐齐堆满走私黄金、军工弹药和一把绝密黑盒钥匙！'
+      : '你在血雾边缘撞见了鸦爷废弃的旧走私点，虽然主金库锁着，外围仍留着不少应急柴油与废铁。',
+    choices: [
+      {
+        label: hasVault ? '满载搬空暗网储备金库，顺手写入下世信托暗账！' : '搜刮外围走私物资继续南下',
+        tag: hasVault ? '暗网终幕暴富 · 黑盒+1 黄金+6' : '外围补给 · 柴油+20L 废铁+28',
+        effect: (s) => {
+          s.arcProgress.arc_smuggler = 3;
+          s.worldFlags.smuggler_done = true;
+          if (hasVault) {
+            s.goldLoot += 6;
+            s.blackboxKeys += 1;
+            s.fuel += 30;
+            s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + 45000;
+            return '跨世暗网金库洗劫一空！【暗网契约 3/3 完结】绝密黑盒 +1、黄金 +6、柴油 +30L、下世托管信托 +¥45,000！';
+          }
+          s.fuel += 20;
+          s.scrap += 28;
+          return '外围物资顺利装车！【暗网契约 3/3 完结】柴油 +20L、废铁 +28！';
         },
       },
     ],

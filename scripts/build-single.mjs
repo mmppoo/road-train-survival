@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, '..');
 
 const moduleOrder = [
   'src/data/catalog.js',
+  'src/data/worldContent.js',
   'src/data/events.js',
   'src/data/storyArcs.js',
   'src/platform/platformBridge.js',
