@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=110';
+} from './data/catalog.js?v=111';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=110';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=110';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=110';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=110';
+} from './data/worldContent.js?v=111';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=111';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=111';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=111';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -131,7 +131,7 @@ import {
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=110';
+} from './engine/gameEngine.js?v=111';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -147,10 +147,10 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=110';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=110';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=110';
-import { icon } from './ui/icons.js?v=110';
+} from './platform/platformBridge.js?v=111';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=111';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=111';
+import { icon } from './ui/icons.js?v=111';
 
 initPlatform();
 
@@ -208,7 +208,7 @@ const btnHome = document.getElementById('btnHome');
 const btnGuide = document.getElementById('btnGuide');
 const btnSettings = document.getElementById('btnSettings');
 
-elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v11.0</span>`;
+elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v11.1</span>`;
 btnHome.innerHTML = `${icon('home', 15)} <span>封面</span>`;
 btnGuide.innerHTML = `${icon('guide', 16)}`;
 btnSettings.innerHTML = `${icon('settings', 16)}`;
@@ -2112,15 +2112,18 @@ function renderMainTerminal() {
             </div>
           </div>
           <div class="event-body">
+            ${dng.envEffect ? `<div style="font-size:11px;line-height:1.45;padding:6px 8px;border-radius:8px;background:rgba(192,132,252,0.12);border:1px solid rgba(192,132,252,0.38);color:#e9d5ff;margin-bottom:6px"><strong>专属环境机制：</strong>${dng.envEffect}</div>` : ''}
             ${bagPills ? `<div class="delta-grid">${bagPills}</div>` : '<div style="font-size:11px;color:#94a3b8">当前战利品袋：空（清剿房间即可装袋，随时可安全撤离）</div>'}
             <div class="event-text">${room.desc}</div>
             <div class="option-list">
               ${room.choices.map((ch, idx) => {
                 const lackIntel = ch.reqIntel && !run.intel.has(ch.reqIntel);
                 const lackFlag = ch.reqFlag && !run.worldFlags?.[ch.reqFlag];
+                const lackUpgrade = ch.reqUpgrade && !run.installedUpgrades.includes(ch.reqUpgrade);
+                const reqUpName = lackUpgrade ? (CHASSIS_UPGRADES.find((u) => u.id === ch.reqUpgrade)?.name || ch.reqUpgrade) : '';
                 const lackFood = ch.costFood && run.food < ch.costFood;
                 const lackFuel = ch.costFuel && run.fuel < ch.costFuel;
-                const disabled = lackIntel || lackFlag || lackFood || lackFuel;
+                const disabled = lackIntel || lackFlag || lackUpgrade || lackFood || lackFuel;
                 return `
                   <button class="opt-btn" data-dng-choice="${idx}" ${disabled ? 'disabled' : ''}>
                     <span class="opt-main">${ch.label}</span>
@@ -2128,6 +2131,7 @@ function renderMainTerminal() {
                       <span class="opt-tag">${ch.tag}</span>
                       ${lackIntel ? '<span style="color:#fca5a5">缺少对应黑匣密码/情报</span>' : ''}
                       ${lackFlag ? '<span style="color:#fca5a5">需先触发前置故事链</span>' : ''}
+                      ${lackUpgrade ? `<span style="color:#fca5a5">需先加装【${reqUpName}】</span>` : ''}
                       ${lackFood ? `<span style="color:#fca5a5">口粮不足 ${ch.costFood} 天</span>` : ''}
                       ${lackFuel ? `<span style="color:#fca5a5">柴油不足 ${ch.costFuel}L</span>` : ''}
                     </span>
@@ -2735,6 +2739,7 @@ function renderHighwayCockpit(stats) {
                   <span class="pick-tag">${dng.rooms.length}层·推战${recPow}</span>
                   ${clearedTier > 0 ? `<span class="pick-tag" style="background:rgba(34,197,94,0.2);color:#86efac">已破T${clearedTier}</span>` : ''}
                 </div>
+                <div class="list-card-desc" style="color:#e9d5ff">${dng.envEffect || ''}</div>
                 <div class="list-card-desc" style="color:#7dd3fc">${dng.storyLink}</div>
                 <div class="list-card-desc">掉落：${dng.dropSummary}</div>
               </div>

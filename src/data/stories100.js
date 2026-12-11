@@ -2,7 +2,7 @@
 // 与 storyArcs.js 核心 24 幕无缝衔接，总计 110 幕前后因果联通长剧情，全部写入 worldFlags 与 recentWorldEvents，
 // 触发后全球短波频道 NPC 与车组/势力 NPC 均会实时热议你刚刚做出的决定！
 
-import { SCENE_ASSETS } from './catalog.js?v=110';
+import { SCENE_ASSETS } from './catalog.js?v=111';
 
 export const STORY_ARCS_12_META = [
   { id: 'arc_meteor',  name: '主线 · 气象武器阴谋',     stages: 10, desc: '从北极冷核异常到实验塔罪证、轨道炮夺权、议会内鬼审判与极夜天幕逆转' },

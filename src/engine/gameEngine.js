@@ -39,7 +39,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=110';
+} from '../data/catalog.js?v=111';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +51,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=110';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=110';
+} from '../data/events.js?v=111';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=111';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -60,16 +60,16 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=110';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=110';
-import { getNextSagaChapter } from '../data/stories100.js?v=110';
+} from '../data/worldContent.js?v=111';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=111';
+import { getNextSagaChapter } from '../data/stories100.js?v=111';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=110';
+} from './worldSocialEngine.js?v=111';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -3717,7 +3717,9 @@ function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
   if (rw.scrap) { const v = Math.round(rw.scrap * mult); run.scrap += v; addBag('废铁', v); notes.push(`废铁+${v}`); }
   if (rw.fuel) { const v = Math.round(rw.fuel * mult); run.fuel += v; addBag('柴油L', v); notes.push(`柴油+${v}L`); }
   if (rw.food) { const v = Math.round(rw.food * mult); run.food += v; addBag('口粮', v); notes.push(`口粮+${v}`); }
+  if (rw.med) { const v = Math.max(1, Math.round(rw.med * mult)); run.med = (run.med || 0) + v; addBag('药品', v); notes.push(`药品+${v}`); }
   if (rw.goldLoot) { const v = Math.max(1, Math.round(rw.goldLoot * mult)); run.goldLoot += v; addBag('黄金', v); notes.push(`黄金+${v}`); }
+  if (rw.trustCash) { const v = Math.round(rw.trustCash * mult); meta.trustFund = (meta.trustFund || 0) + v; addBag('信托¥', v); notes.push(`跨世信托+¥${v.toLocaleString()}`); }
   if (rw.bioCrystals) { const v = Math.max(1, Math.round(rw.bioCrystals * mult)); run.bioCrystals = (run.bioCrystals || 0) + v; addBag('晶核', v); notes.push(`晶核+${v}`); }
   if (rw.techChips) { const v = Math.max(1, Math.round(rw.techChips * mult)); run.techChips = (run.techChips || 0) + v; addBag('芯片', v); notes.push(`芯片+${v}`); }
   if (rw.morale) { run.morale = Math.min(100, run.morale + rw.morale); notes.push(`士气+${rw.morale}`); }
@@ -3728,6 +3730,7 @@ function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
   if (rw.item) { run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty; notes.push(`战术弹药×${rw.item.qty}`); }
   if (rw.permAttack) { run.shopBuffs.attack = (run.shopBuffs.attack || 0) + rw.permAttack; notes.push(`永久战力+${rw.permAttack}`); }
   if (rw.permArmor) { run.shopBuffs.maxArmor = (run.shopBuffs.maxArmor || 0) + rw.permArmor; notes.push(`护甲上限+${rw.permArmor}`); }
+  if (rw.permHeat) { run.shopBuffs.heat = (run.shopBuffs.heat || 0) + rw.permHeat; notes.push(`永久保暖+${rw.permHeat}`); }
   if (rw.fullHeal) { const st = computeVehicleStats(run, meta); run.armor = st.maxArmor; notes.push('满甲恢复'); }
   if (rw.weatherTruth) { run.hasWeatherTruth = true; run.worldFlags.meteor_truth_taken = true; notes.push('气象武器铁证'); }
   return notes;
@@ -3811,6 +3814,10 @@ export function resolveDungeonRoom(run, meta, choiceIdx) {
 
   if (ch.reqIntel && !run.intel.has(ch.reqIntel)) return { ok: false, msg: '缺少对应黑匣情报/密码，无法走此捷径' };
   if (ch.reqFlag && !run.worldFlags?.[ch.reqFlag]) return { ok: false, msg: '尚未触发对应前序故事链线索' };
+  if (ch.reqUpgrade && !run.installedUpgrades.includes(ch.reqUpgrade)) {
+    const up = CHASSIS_UPGRADES.find((u) => u.id === ch.reqUpgrade);
+    return { ok: false, msg: `需先加装【${up?.name || ch.reqUpgrade}】方可走此改装捷径` };
+  }
   if (ch.costFood && run.food < ch.costFood) return { ok: false, msg: `口粮不足 ${ch.costFood} 天` };
   if (ch.costFuel && run.fuel < ch.costFuel) return { ok: false, msg: `柴油不足 ${ch.costFuel}L` };
 

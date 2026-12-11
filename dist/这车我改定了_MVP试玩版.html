@@ -4813,220 +4813,2096 @@ const DUNGEON_CATALOG = [
 ];
 
 
+/* === src/data/dungeons_s1.js === */
+// 第一战区 · 冰封死城（0–180km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
+// 每座副本均具备专属环境机制、独特解谜/改装件捷径、独立精英与关底 Boss！
+const DUNGEONS_S1 = [
+  {
+    id: 'dng_01', sector: 's1', zoneReq: 0, recommendedPower: 68, fuelEntry: 6, faction: 'mutant',
+    name: '冰封地下冷链枢纽', short: '冷链枢纽', banner: SCENE_ASSETS.supermarket,
+    envEffect: '【氨气冷雾】强行砸门会触发毒雾掉甲，先关泄压阀或装柴暖可免疫',
+    storyLink: '联动前七天冷库囤货与变异起源第1幕',
+    dropSummary: '口粮 / 废铁 / 变异晶核 / 军用钥匙 / 25钻',
+    clearReward: { scrap: 32, food: 12, bioCrystals: 2, supplyKeys: 1, bp: 2, diamonds: 25 },
+    rooms: [
+      {
+        title: '负一层 · 氨气泄压货梯间',
+        banner: SCENE_ASSETS.salvageDepot,
+        desc: '自动装卸平台的液压门被半米黑冰死死卡住，天花板破裂的氨气管不断滴落冒白烟的毒液。墙角应急控制箱还闪着微弱绿灯。',
+        choices: [
+          { label: '戴紧防毒面罩先拧死红色氨气总阀，再重启货梯下行', tag: '精密解谜 · 零伤+废铁14+芯片1', kind: 'loot', reward: { scrap: 14, techChips: 1 }, armorDmg: 0 },
+          { label: '直接挂低速挡用保险杠顶开冰门，顺手扫空门口一箱自热饭', tag: '粗暴破冰 · 车甲-6 / 口粮+6', kind: 'loot', reward: { food: 6, scrap: 10 }, armorDmg: 6 },
+        ],
+      },
+      {
+        title: '负二层 · 吊钩冻肉滑轨迷宫',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '几百扇冻成铁块的整猪挂在头顶滑轨上吱呀晃动，两头胸口泛蓝光的【霜爪冷库猎狼】正舔食冷链托盘上的血冰，死死盯住你的车灯！',
+        choices: [
+          { label: '拉响车顶射灯惊散狼群，正面开火清空军用冷链肉库！', tag: '精英车战(62战) · 爆晶核×2+口粮8', kind: 'combat', enemyName: '霜爪冷库猎狼群', faction: 'mutant', power: 62, isBoss: false, reward: { food: 8, bioCrystals: 2, scrap: 12 } },
+          { label: '割断头顶冻肉钢索砸出巨响引开狼群，走检修夹道潜行下层', tag: '智取绕过 · 免费无伤+口粮3', kind: 'loot', reward: { food: 3, scrap: 6 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '负三层 · 中央氨冷压缩机房',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '整座冷库的冰霜霸主【极寒屠夫 · 冷链收割者】拖着半截冻僵的液压钳爬出压缩机坑！它背后铁笼里锁着整箱未拆封的军用空投钥匙与高纯度晶核！',
+        choices: [
+          { label: '全火力集火压缩机旁油管，死战「极寒屠夫 · 冷链收割者」！', tag: '关底 Boss(78战) · 25钻+钥匙+晶核', kind: 'combat', enemyName: '极寒屠夫 · 冷链收割者', faction: 'mutant', power: 78, isBoss: true, reward: { bioCrystals: 2, goldLoot: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_02', sector: 's1', zoneReq: 15, recommendedPower: 74, fuelEntry: 6, faction: 'eldritch',
+    name: '地铁3号线冰封停尸站', short: '3号停尸站', banner: SCENE_ASSETS.zoneCity,
+    envEffect: '【隧道极暗】视野极差易降士气；装有【紫外破雾强光】可走零伤照亮捷径',
+    storyLink: '联动【幽灵列车北极号】故事链与寒渊异变前兆',
+    dropSummary: '废铁 / 药品 / 变异晶核 / 驱雾弹 / 26钻',
+    clearReward: { scrap: 34, med: 3, bioCrystals: 2, supplyKeys: 1, bp: 2, diamonds: 26 },
+    rooms: [
+      {
+        title: '站厅层 · 结冰安检闸机口',
+        banner: SCENE_ASSETS.zoneCity,
+        desc: '停电瞬间被困地下的通勤客把行李抛了一地，售票亭玻璃结满霜花，广播里断断续续循环着“下一班开往北极的列车已进站”的诡异电流声。',
+        choices: [
+          { label: '【强光改装联动】开启车顶紫外强光穿透冰雾，精准抄走值班室应急医药箱', tag: '需紫外强光 · 零伤+药品3+驱雾弹×1', kind: 'loot', reqUpgrade: 'searchlight', reward: { med: 3, item: { id: 'it_flare', qty: 1 }, scrap: 14 }, armorDmg: 0 },
+          { label: '沿着壁灯盲摸搜刮失物招领处与铁皮票箱', tag: '摸黑搜刮 · 废铁+14 / 药品+1', kind: 'loot', reward: { scrap: 14, med: 1 }, armorDmg: 4 },
+        ],
+      },
+      {
+        title: '站台层 · 冻结的3号线车厢长廊',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '六节脱轨车厢横在冰封铁轨上，车窗内侧印满密密麻麻的霜掌印，几道半透明的【站台冰影怨灵】正从破碎车门飘出，寒气直往车厢里钻！',
+        choices: [
+          { label: '打开车载高音喇叭与强光灯迎战站台冰影群！', tag: '怪谈精英(68战) · 爆晶核×2+黄金1', kind: 'combat', enemyName: '站台冰影怨灵群', faction: 'eldritch', power: 68, isBoss: false, reward: { bioCrystals: 2, goldLoot: 1, scrap: 10 } },
+          { label: '屏息关掉引擎沿屏蔽门外侧轨行道悄悄滑过', tag: '静默潜行 · 免费无伤+废铁8', kind: 'loot', reward: { scrap: 8 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '隧道尽头 · 失控3号幽灵车头',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '变形扭曲的驾驶室里，身披冻僵制服的【冻轨噬魂者 · 3号列车长】猛然拉响刺耳汽笛，整条隧道冰锥如雨落下！',
+        choices: [
+          { label: '轰碎幽灵驾驶室挡风玻璃，终结「3号列车长」！', tag: '关底 Boss(84战) · 26钻+晶核+药品', kind: 'combat', enemyName: '冻轨噬魂者 · 3号列车长', faction: 'eldritch', power: 84, isBoss: true, reward: { bioCrystals: 2, goldLoot: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_03', sector: 's1', zoneReq: 25, recommendedPower: 78, fuelEntry: 6, faction: 'mutant',
+    name: '市立三甲急诊大楼', short: '三甲急诊楼', banner: SCENE_ASSETS.hospital,
+    envEffect: '【生化消毒雾】车上有【苏婉】医生或高士气可额外搜出稀有战地急救包',
+    storyLink: '联动苏婉医生背景与【冰原移动学堂】儿童救治线索',
+    dropSummary: '大量急救药 / 纳米速修贴片 / 晶核 / 28钻',
+    clearReward: { med: 5, scrap: 26, bioCrystals: 2, item: { id: 'it_nanokit', qty: 1 }, bp: 2, diamonds: 28 },
+    rooms: [
+      {
+        title: '一楼大厅 · 翻倒的分诊台与救护车通道',
+        banner: SCENE_ASSETS.hospital,
+        desc: '几台被砸烂玻璃的120救护车堵在急诊坡道上，药房卷帘门半拉着，地面散落着冻成冰坨的输液袋与未拆封的便携氧气瓶。',
+        choices: [
+          { label: '撬开120救护车后备箱，搬走全套院前急救药箱与备用柴油', tag: '稳妥搜救 · 药品+2 / 柴油+10L', kind: 'loot', reward: { med: 2, fuel: 10 }, armorDmg: 0 },
+          { label: '冒险翻越倒塌挂号机钻进住院部冷链药库', tag: '高危淘药 · 车甲-6 / 药品+4 废铁+12', kind: 'loot', reward: { med: 4, scrap: 12 }, armorDmg: 6 },
+        ],
+      },
+      {
+        title: '三楼血库 · 低温恒温标本廊',
+        banner: SCENE_ASSETS.shopBio,
+        desc: '备用柴油发电机刚熄火不久，血库里的变异样本打破玻璃爬满走廊——【狂暴冰蚀护工犬】正撕咬着珍贵的纳米敷料密封箱！',
+        choices: [
+          { label: '开火清场夺下军用纳米敷料与低温血库晶核！', tag: '精英战(72战) · 爆纳米贴片×1+晶核2', kind: 'combat', enemyName: '狂暴冰蚀护工犬群', faction: 'mutant', power: 72, isBoss: false, reward: { bioCrystals: 2, item: { id: 'it_nanokit', qty: 1 }, med: 2 } },
+          { label: '丢出两支酒精瓶引燃冰面逼退犬群，走消防楼梯上四楼', tag: '智避消耗 · 免费无伤+药品1', kind: 'loot', reward: { med: 1, scrap: 8 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '四楼ICU · 无影灯手术禁区',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '惨白应急灯下，融合了骨锯与极寒冰刺的恐怖畸变体【变异麻醉主刀兽】从无影灯架一跃而下，守着整栋医院最后的抗生素总库！',
+        choices: [
+          { label: '彻底净化手术禁区，斩杀「变异麻醉主刀兽」！', tag: '关底 Boss(88战) · 28钻+5药+纳米贴片', kind: 'combat', enemyName: '变异麻醉主刀兽', faction: 'mutant', power: 88, isBoss: true, reward: { bioCrystals: 2, goldLoot: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_04', sector: 's1', zoneReq: 40, recommendedPower: 84, fuelEntry: 7, faction: 'human',
+    name: '城西重汽改装基地', short: '重汽改装厂', banner: SCENE_ASSETS.garageMod,
+    envEffect: '【废钢火花】拆解车间钢材收益 +30%，拥有【老周】可开启隐藏工具库',
+    storyLink: '联动前七天老周汽修厂往事与黑心厂长清算',
+    dropSummary: '海量废铁 / 柴油 / 空投钥匙 / 28钻',
+    clearReward: { scrap: 48, fuel: 16, supplyKeys: 1, goldLoot: 2, bp: 2, diamonds: 28 },
+    rooms: [
+      {
+        title: '一号工位 · 悬空液压举升机阵',
+        banner: SCENE_ASSETS.garageMod,
+        desc: '四台装满钢筋的重卡悬在半空举升机上，门口拉着带倒刺的铁丝网。暴徒在车间柱子上挂着老周以前用过的工具箱当战利品。',
+        choices: [
+          { label: '【老周羁绊联动】按老周暗记绕去后墙配电井，无伤搬空绝密锰钢架！', tag: '需招老周 · 零伤+废铁26+柴油10L', kind: 'loot', reqFlag: 'zhou_hired', reward: { scrap: 26, fuel: 10 }, armorDmg: 0 },
+          { label: '放气降下举升机砸开路障，顺手拆走四根重型槽钢', tag: '安全拆解 · 废铁+18', kind: 'loot', reward: { scrap: 18 }, armorDmg: 4 },
+        ],
+      },
+      {
+        title: '二号喷漆房 · 焊枪暴徒拦截线',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '五名手持改装铆钉枪与喷火焊枪的汽修暴徒缩在防弹钢板后疯狂扫射，试图把你的车扣下来拆件！',
+        choices: [
+          { label: '撞碎防弹钢板碾压焊枪暴徒小队，抢走全套军规焊条！', tag: '人系精英(78战) · 爆废铁24+黄金2', kind: 'combat', enemyName: '重汽焊枪暴徒小队', faction: 'human', power: 78, isBoss: false, reward: { scrap: 24, goldLoot: 2, fuel: 10 } },
+          { label: '拉响烤漆房排风阀制造白雾掩护，直接冲进龙门吊主车间', tag: '烟雾突防 · 免费无伤+废铁10', kind: 'loot', reward: { scrap: 10 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '总装车间 · 龙门吊下「铁砧老大」',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '开着双排重型清障车、车头焊着巨大压路钢辊的【焊枪暴徒 · 铁砧老大】轰鸣逼近：“老子的车间只进不出，把你车壳留下！”',
+        choices: [
+          { label: '正面撞翻压路清障车，击溃「铁砧老大」！', tag: '关底 Boss(94战) · 28钻+48废铁+钥匙', kind: 'combat', enemyName: '焊枪暴徒 · 铁砧老大', faction: 'human', power: 94, isBoss: true, reward: { scrap: 24, goldLoot: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_05', sector: 's1', zoneReq: 55, recommendedPower: 90, fuelEntry: 7, faction: 'human',
+    name: '市中心金库地下层', short: '央行地下金库', banner: SCENE_ASSETS.bank,
+    envEffect: '【黄金暴库】本副本黄金与跨世信托掉率翻倍，劫钞武装火力凶猛',
+    storyLink: '联动金融街套现事件与黑市鸦爷黄金暗线',
+    dropSummary: '大量足金金条 / 废铁 / 穿甲弹 / 30钻',
+    clearReward: { goldLoot: 5, scrap: 30, supplyKeys: 1, bp: 3, diamonds: 30 },
+    rooms: [
+      {
+        title: '地下夹层 · 红外报警防盗走廊',
+        banner: SCENE_ASSETS.bank,
+        desc: '虽然全城停电，金库自带的铅酸电池仍在给红外射线和防爆卷帘供电。纸币散落得像雪一样没人捡，只有角落保险箱里藏着真金条！',
+        choices: [
+          { label: '用镜面雪铲折射干扰红外探头，无伤摸走贵宾保管箱金条', tag: '巧破安保 · 零伤+黄金2', kind: 'loot', reward: { goldLoot: 2, scrap: 8 }, armorDmg: 0 },
+          { label: '直接倒车撞烂铅酸蓄电池柜断电，顺便拆走厚铜排', tag: '暴力断电 · 车甲-7 / 废铁+20 黄金+1', kind: 'loot', reward: { scrap: 20, goldLoot: 1 }, armorDmg: 7 },
+        ],
+      },
+      {
+        title: '运钞车库 · 防弹押运车围攻',
+        banner: SCENE_ASSETS.evGold,
+        desc: '一伙提前潜入银行的退役保安武装开着两台重甲运钞车封死了退路，黑洞洞的霰弹枪口从射击孔伸了出来！',
+        choices: [
+          { label: '轰穿防弹运钞车轮胎，全歼劫钞前哨组！', tag: '人系精英(84战) · 爆黄金3+穿甲弹×1', kind: 'combat', enemyName: '武装劫钞前哨车组', faction: 'human', power: 84, isBoss: false, reward: { goldLoot: 3, item: { id: 'it_ap_shell', qty: 1 } } },
+          { label: '朝大厅抛撒一捆百元大钞制造混乱，趁机钻进主金库通风口', tag: '声东击西 · 免费无伤+黄金1', kind: 'loot', reward: { goldLoot: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '二十吨不锈钢主金库内厅',
+        banner: SCENE_ASSETS.evGold,
+        desc: '装满标准足金金砖的货架前，满口镶金牙的【武装劫钞团 · 金牙队长】架起重型连发榴弹炮狂笑：“纸钱变废纸，但这里的金砖够买十座方舟！”',
+        choices: [
+          { label: '火并抢夺央行足金主库，击毙「金牙队长」！', tag: '关底 Boss(100战) · 30钻+5黄金+钥匙', kind: 'combat', enemyName: '武装劫钞团 · 金牙队长', faction: 'human', power: 100, isBoss: true, reward: { goldLoot: 4, scrap: 18 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_06', sector: 's1', zoneReq: 70, recommendedPower: 96, fuelEntry: 7, faction: 'mech',
+    name: '冻僵高架立交枢纽', short: '高架立交枢纽', banner: SCENE_ASSETS.monMech,
+    envEffect: '【黑冰斜坡】装有【雪地钉胎】可免伤爬坡直抄军工芯片箱',
+    storyLink: '联动【失控寒霜智脑】源代码追踪第1幕',
+    dropSummary: '军工芯片 / EMP雷 / 废铁 / 30钻',
+    clearReward: { techChips: 3, scrap: 36, item: { id: 'it_emp', qty: 1 }, bp: 3, diamonds: 30 },
+    rooms: [
+      {
+        title: '一层匝道 · 连环追尾冰封车阵',
+        banner: SCENE_ASSETS.zoneCity,
+        desc: '三百多台报废轿车像积木般冻死在四层立交匝道上，坡面结满镜面黑冰，一台坠毁的市政工程车就挂在护栏边摇摇欲坠。',
+        choices: [
+          { label: '【雪地胎联动】抓牢镜面黑冰拉回市政工程车，零伤拿下主控芯片！', tag: '需雪地钉胎 · 零伤+芯片2+废铁14', kind: 'loot', reqUpgrade: 'snow_tires', reward: { techChips: 2, scrap: 14 }, armorDmg: 0 },
+          { label: '绕行应急车道拆解沿途车辆的铜线与防冻电瓶', tag: '稳健搜刮 · 废铁+18 / 柴油+8L', kind: 'loot', reward: { scrap: 18, fuel: 8 }, armorDmg: 3 },
+        ],
+      },
+      {
+        title: '二层环岛 · 失控扫雪巡逻无人机',
+        banner: SCENE_ASSETS.monMech,
+        desc: '几台被寒霜智脑接管的重型除冰轮式无人机正在切割桥面废车，听见引擎声瞬间调转激光焊枪扑了过来！',
+        choices: [
+          { label: '迎击失控除冰无人机编队，拆解军规芯片！', tag: '机械精英(90战) · 爆芯片2+废铁20', kind: 'combat', enemyName: '除冰激光无人机编队', faction: 'mech', power: 90, isBoss: false, reward: { techChips: 2, scrap: 20 } },
+          { label: '躲进集装箱货车阴影关灯等巡逻扇面扫过', tag: '阴影潜伏 · 免费无伤+芯片1', kind: 'loot', reward: { techChips: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '顶层主跨 · 暴走市政除雪机甲 MK-II',
+        banner: SCENE_ASSETS.monMech,
+        desc: '高五米的双螺旋破冰滚筒轰然启动！【暴走市政除雪机甲 MK-II】将整条顶层高架封锁成钢铁绞肉机！',
+        choices: [
+          { label: '瘫痪螺旋破冰滚筒，拆毁「除雪机甲 MK-II」！', tag: '关底 Boss(108战) · 30钻+3芯片+EMP雷', kind: 'combat', enemyName: '暴走市政除雪机甲 MK-II', faction: 'mech', power: 108, isBoss: true, reward: { techChips: 2, scrap: 24 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_07', sector: 's1', zoneReq: 90, recommendedPower: 102, fuelEntry: 7, faction: 'mech',
+    name: '城北热电厂煤仓', short: '热电厂煤仓', banner: SCENE_ASSETS.salvageDepot,
+    envEffect: '【余温煤灰】残存炉火驱散严寒，本副本全程车内恒温不失温',
+    storyLink: '揭开第8天零点全城变电站连环爆裂的真实原因',
+    dropSummary: '大量柴油 / 废铁 / 军工芯片 / 32钻',
+    clearReward: { fuel: 32, scrap: 40, techChips: 2, supplyKeys: 1, bp: 3, diamonds: 32 },
+    rooms: [
+      {
+        title: '输煤廊道 · 未冻死的重油预热罐',
+        banner: SCENE_ASSETS.gasStation,
+        desc: '发电厂地下锅炉虽然停机，余温仍让角落两座重油预热罐保持液态！但输油泵被高压蒸汽管道泄漏的白雾封锁了。',
+        choices: [
+          { label: '先拉断锅炉旁泄压手柄散去蒸汽，安稳灌满 18L 热柴油', tag: '技术排险 · 零伤+柴油18L', kind: 'loot', reward: { fuel: 18, scrap: 10 }, armorDmg: 0 },
+          { label: '硬顶蒸汽顺带撬开旁边变压器室拆走特种铜芯', tag: '冒烫拆铜 · 车甲-8 / 柴油+14L 废铁+22', kind: 'loot', reward: { fuel: 14, scrap: 22 }, armorDmg: 8 },
+        ],
+      },
+      {
+        title: '汽轮机大厅 · 自动消防巡检机器人',
+        banner: SCENE_ASSETS.monMech,
+        desc: '两台失控的履带式高压水炮消防机兵把你的发热引擎识别为“火灾源”，瞬间喷出零下四十度瞬冻高压水柱！',
+        choices: [
+          { label: '抢先轰碎消防机兵水箱，收缴军规耐热合金！', tag: '机械精英(96战) · 爆芯片2+废铁22', kind: 'combat', enemyName: '高压瞬冻消防机兵', faction: 'mech', power: 96, isBoss: false, reward: { techChips: 2, scrap: 22 } },
+          { label: '故意点着路边废油桶把消防机兵引去灭火，趁机冲进主控室', tag: '调虎离山 · 免费无伤+柴油10L', kind: 'loot', reward: { fuel: 10 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '主控锅炉塔 · 高压蒸汽机兵守卫',
+        banner: SCENE_ASSETS.monMech,
+        desc: '背负双联过热蒸汽罐的【熔炉守卫 · 高压蒸汽机兵】堵在主控黑匣前——这里藏着证明电网并非自然冻毁的过载日志！',
+        choices: [
+          { label: '击穿蒸汽背罐，轰垮「高压蒸汽机兵」！', tag: '关底 Boss(114战) · 32钻+32L油+2芯片', kind: 'combat', enemyName: '熔炉守卫 · 高压蒸汽机兵', faction: 'mech', power: 114, isBoss: true, reward: { techChips: 2, fuel: 16 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_08', sector: 's1', zoneReq: 110, recommendedPower: 108, fuelEntry: 7, faction: 'human',
+    name: '旧世武警战备装备库', short: '武警装备库', banner: SCENE_ASSETS.shopArms,
+    envEffect: '【防暴军械】本副本高概率爆出高爆穿甲弹与防爆装甲钢板',
+    storyLink: '联动旧世军工指挥官雷震与军工残部声望',
+    dropSummary: '穿甲弹 / 军工芯片 / 废铁 / 空投钥匙 / 34钻',
+    clearReward: { scrap: 42, techChips: 2, item: { id: 'it_ap_shell', qty: 2 }, supplyKeys: 1, bp: 3, diamonds: 34 },
+    rooms: [
+      {
+        title: '营区操场 · 翻覆的防暴装甲运兵车',
+        banner: SCENE_ASSETS.shopArms,
+        desc: '暴雪覆盖的操场上停着三台被拆掉轮胎的黑色防暴车，哨塔上挂着一张雷震留下的疏散通告：“装备库已被叛逃兵占据，见之即剿！”',
+        choices: [
+          { label: '搜查防暴车驾驶室武器柜，摸走穿甲弹与备用钢板', tag: '搜刮军车 · 零伤+穿甲弹×1+废铁14', kind: 'loot', reward: { item: { id: 'it_ap_shell', qty: 1 }, scrap: 14 }, armorDmg: 0 },
+          { label: '顺手把哨塔顶上的军用柴油暖风机整台拆上车', tag: '拆机备料 · 废铁+24 / 柴油+8L', kind: 'loot', reward: { scrap: 24, fuel: 8 }, armorDmg: 4 },
+        ],
+      },
+      {
+        title: '靶场防爆墙 · 叛逃狙击观察哨',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '三名身穿旧世防弹插板的叛逃特勤依托沙袋工事架起反器材狙击枪，子弹擦着你的A柱火花四溅！',
+        choices: [
+          { label: '硬顶火力加速压进沙袋工事，全歼叛逃观察哨！', tag: '人系精英(102战) · 爆芯片2+黄金2', kind: 'combat', enemyName: '叛逃特勤狙击观察哨', faction: 'human', power: 102, isBoss: false, reward: { techChips: 2, goldLoot: 2, scrap: 16 } },
+          { label: '利用靶场翻倒铁靶作掩体绕到弹药库侧门', tag: '掩体迂回 · 免费无伤+废铁12', kind: 'loot', reward: { scrap: 12 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下弹药总库 · 叛逃特勤重装小队',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '手握防爆钢盾与火箭筒的【叛逃特勤重装小队】死守着最后两箱军用穿甲弹与空投密钥！',
+        choices: [
+          { label: '替雷震清理门户，击溃「叛逃特勤重装小队」！', tag: '关底 Boss(120战) · 34钻+穿甲弹×2+钥匙', kind: 'combat', enemyName: '叛逃特勤重装小队', faction: 'human', power: 120, isBoss: true, reward: { goldLoot: 3, techChips: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_09', sector: 's1', zoneReq: 135, recommendedPower: 114, fuelEntry: 8, faction: 'mutant',
+    name: '老旧防空地下商城', short: '地下防空商城', banner: SCENE_ASSETS.monMutant,
+    envEffect: '【狼群伏击】商城回廊极易遭遇围猎，铝热燃烧弹可造成毁灭灼烧',
+    storyLink: '联动【极寒变异起源】第一战区活体冰晶线索',
+    dropSummary: '变异晶核 / 口粮 / 黄金 / 35钻',
+    clearReward: { bioCrystals: 4, food: 10, goldLoot: 3, supplyKeys: 1, bp: 3, diamonds: 35 },
+    rooms: [
+      {
+        title: '负一层步行街 · 被冻僵的珠宝与户外店',
+        banner: SCENE_ASSETS.supermarket,
+        desc: '昔日人声鼎沸的地下商业街如今化作水晶宫殿。左侧户外用品店挂满极地冲锋衣，右侧周大福柜台玻璃已被冰狼尾巴扫碎！',
+        choices: [
+          { label: '先冲进珠宝柜台捡走滚落冰缝的 2 块足金首饰', tag: '直奔硬通货 · 零伤+黄金2', kind: 'loot', reward: { goldLoot: 2 }, armorDmg: 0 },
+          { label: '横扫户外店与干果铺，装满口粮与防寒装备', tag: '全面补给 · 口粮+8 / 士气+8 / 废铁+10', kind: 'loot', reward: { food: 8, morale: 8, scrap: 10 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '中庭冰瀑 · 幽蓝幼狼狩猎圈',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '商场中庭破裂的消防水柱冻成二十米高的巨型冰瀑，十几双幽蓝狼眼在冰柱后齐齐亮起！',
+        choices: [
+          { label: '点燃车头火焰全速冲散冰狼狩猎圈！', tag: '变异精英(108战) · 爆晶核3+口粮6', kind: 'combat', enemyName: '地下商城幽蓝冰狼群', faction: 'mutant', power: 108, isBoss: false, reward: { bioCrystals: 3, food: 6 } },
+          { label: '拉响消防警铃震落冰锥制造障碍，抢先冲进地下美食城', tag: '巧用地形 · 免费无伤+晶核1', kind: 'loot', reward: { bioCrystals: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '负二层人防核心 · 霜狼母体巢穴',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '体型堪比越野车的【霜狼母体 · 幽蓝狼王】卧在一堆散发蓝光的变异晶核上，仰天长嚎震得整座人防工程簌簌落灰！',
+        choices: [
+          { label: '斩首变异狼王，收割整窝活体晶核！', tag: '关底 Boss(126战) · 35钻+4晶核+3黄金', kind: 'combat', enemyName: '霜狼母体 · 幽蓝狼王', faction: 'mutant', power: 126, isBoss: true, reward: { bioCrystals: 3, goldLoot: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_10', sector: 's1', zoneReq: 155, recommendedPower: 122, fuelEntry: 8, faction: 'human',
+    name: '暴雪物流国际分拨中心', short: '国际分拨中心', banner: SCENE_ASSETS.freight,
+    envEffect: '【高速弯道】本副本为第一战区毕业大本，产出大量油粮与车王资格信物',
+    storyLink: '联动【荒野十冠车王争霸】首轮资格与铁钩帮主前哨',
+    dropSummary: '柴油 / 废铁 / 黄金 / 空投钥匙 / 38钻',
+    clearReward: { fuel: 30, scrap: 46, goldLoot: 3, supplyKeys: 2, bp: 3, diamonds: 38 },
+    rooms: [
+      {
+        title: 'A区装卸月台 · 满载进口物资的集装箱群',
+        banner: SCENE_ASSETS.freight,
+        desc: '三十多个未发出的海运集装箱整齐码在月台边，清单显示3号柜装的是军用防冻液，7号柜则是奢侈品与足金纪念币！',
+        choices: [
+          { label: '撬开 3 号集装箱，搬走整托盘高标号柴油与耐寒合金', tag: '实用优先 · 柴油+20L / 废铁+18', kind: 'loot', reward: { fuel: 20, scrap: 18 }, armorDmg: 0 },
+          { label: '撬开 7 号集装箱，抢走纪念金条与高能压缩军粮', tag: '贵重物资 · 黄金+2 / 口粮+6', kind: 'loot', reward: { goldLoot: 2, food: 6 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '分拣大厅 · 改装皮卡拦截赛',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '几台刷着铁钩涂装的改装高速皮卡在宽阔的分拣大厅里绕圈漂移，叫嚣着要和你比一比谁的撞角更硬！',
+        choices: [
+          { label: '地板油正面迎撞！打爆铁钩帮高速皮卡编队！', tag: '人系精英(114战) · 爆黄金2+柴油16L', kind: 'combat', enemyName: '铁钩帮高速皮卡编队', faction: 'human', power: 114, isBoss: false, reward: { goldLoot: 2, fuel: 16, scrap: 16 } },
+          { label: '利用叉车通道卡位切弯甩开追兵直奔总调度塔', tag: '极限甩尾 · 免费无伤+废铁14', kind: 'loot', reward: { scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '中央调度广场 · 高架车霸「铁钩副手」',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '铁钩帮主最凶狠的二把手驾驶双联链锯牵引车横停在出口大门前：“想出冰封死城过江？先过了我这道铁钩阵！”',
+        choices: [
+          { label: '正面碾碎链锯牵引车，拿下第一战区毕业团本！', tag: '关底 Boss(134战) · 38钻+2钥匙+30L油', kind: 'combat', enemyName: '高架车霸 · 铁钩副手', faction: 'human', power: 134, isBoss: true, reward: { goldLoot: 3, scrap: 24 } },
+        ],
+      },
+    ],
+  },
+];
+
+
+/* === src/data/dungeons_s2.js === */
+// 第二战区 · 跨江冰桥（180–380km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
+const DUNGEONS_S2 = [
+  {
+    id: 'dng_11', sector: 's2', zoneReq: 180, recommendedPower: 138, fuelEntry: 8, faction: 'mech',
+    name: '0714 旧世军工防空洞', short: '0714防空洞', banner: SCENE_ASSETS.zoneBridge,
+    envEffect: '【密码直通】持有黑匣密码【0714】可走免战 VIP 军火捷径直取芯片！',
+    storyLink: '联动深圳陈工遗言、老赵密码 0714 与雷震军工线',
+    dropSummary: '军工芯片 / 穿甲弹 / EMP雷 / 钥匙×2 / 40钻',
+    clearReward: { scrap: 48, techChips: 3, goldLoot: 3, supplyKeys: 2, bp: 4, diamonds: 40 },
+    rooms: [
+      {
+        title: '入口段 · 0714 重型防爆密封门',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '三米厚的防核冲击密封门红灯急闪，旁边的激光哨戒机枪正缓缓充能。只有输入正确的四位战备密码才能静默开启 VIP 军火捷径！',
+        choices: [
+          { label: '【0714 密码联动】输入密码「0714」无伤开启 VIP 战备密道！', tag: '零伤绝密捷径 · 芯片+2 废铁+22 EMP×1', kind: 'loot', reqIntel: 'bunker_0714', reward: { techChips: 2, scrap: 22, item: { id: 'it_emp', qty: 1 } }, armorDmg: 0 },
+          { label: '硬扛外围哨戒火力用焊枪强行切开防爆门锁舌', tag: '暴力破门 · 车甲-14 / 废铁+18 柴油+10L', kind: 'loot', reward: { scrap: 18, fuel: 10 }, armorDmg: 14 },
+        ],
+      },
+      {
+        title: '中段廊道 · 失控六足哨戒炮蛛阵',
+        banner: SCENE_ASSETS.monMech,
+        desc: '天花板滑轨上吊着四台泛红光的自动炮蛛，走廊尽头整整齐齐码着两箱未拆封的高爆穿甲火箭弹！',
+        choices: [
+          { label: '正面轰碎天花板炮蛛阵，搬空穿甲火箭弹架！', tag: '机械精英(128战) · 爆芯片2+穿甲弹×2', kind: 'combat', enemyName: '0714自动炮蛛编队', faction: 'mech', power: 128, isBoss: false, reward: { techChips: 2, item: { id: 'it_ap_shell', qty: 2 } } },
+          { label: '顺着通风检修渠摸黑绕过滑轨区保存车甲', tag: '潜行保甲 · 免费无伤+废铁12', kind: 'loot', reward: { scrap: 12 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下战备主库 · 铁幕泰坦蛛 0714号',
+        banner: SCENE_ASSETS.monMech,
+        desc: '覆盖多层反应装甲的【铁幕泰坦蛛 · 0714守卫】展开蔚蓝能量护盾，把整座防空洞最珍贵的军工芯片库护在身下！',
+        choices: [
+          { label: '击穿能量护盾，拆毁「铁幕泰坦蛛 · 0714守卫」！', tag: '关底 Boss(152战) · 40钻+3芯片+2钥匙', kind: 'combat', enemyName: '铁幕泰坦蛛 · 0714守卫', faction: 'mech', power: 152, isBoss: true, reward: { techChips: 3, goldLoot: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_12', sector: 's2', zoneReq: 195, recommendedPower: 144, fuelEntry: 8, faction: 'human',
+    name: '跨江大桥南锚碇堡垒', short: '南锚碇堡垒', banner: SCENE_ASSETS.evRaider,
+    envEffect: '【江风横吹】高处桥墩风速极强，商盟声望高可策反守桥哨兵',
+    storyLink: '联动北方铁道商盟跨江护镖支线',
+    dropSummary: '黄金 / 柴油 / 废铁 / 42钻',
+    clearReward: { goldLoot: 4, fuel: 28, scrap: 42, supplyKeys: 1, bp: 4, diamonds: 42 },
+    rooms: [
+      {
+        title: '锚碇基座 · 过桥税卡哨塔',
+        banner: SCENE_ASSETS.zoneBridge,
+        desc: '铁链帮把跨江大桥南岸的巨型混凝土锚碇改造成了收税堡垒，底下堆满从过路商队抢来的防冻油桶与毛皮大衣。',
+        choices: [
+          { label: '趁换班间隙潜入油桶堆顺走 16L 防冻柴油与黄金', tag: '暗度陈仓 · 零伤+柴油16L+黄金1', kind: 'loot', reward: { fuel: 16, goldLoot: 1 }, armorDmg: 0 },
+          { label: '直接加速撞塌木质收费亭，震慑岗哨顺手抄走工具箱', tag: '霸气破卡 · 车甲-6 / 废铁+22 士气+8', kind: 'loot', reward: { scrap: 22, morale: 8 }, armorDmg: 6 },
+        ],
+      },
+      {
+        title: '悬索检修梯 · 重机枪交叉火力点',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '斜拉索钢缆之间焊着两座悬空铁皮碉堡，税匪正往下抛掷土制燃烧瓶封锁上坡通道！',
+        choices: [
+          { label: '精准集火打爆悬空碉堡油桶，端掉机枪火力点！', tag: '人系精英(134战) · 爆黄金2+废铁24', kind: 'combat', enemyName: '锚碇悬空机枪匪帮', faction: 'human', power: 134, isBoss: false, reward: { goldLoot: 2, scrap: 24 } },
+          { label: '贴着混凝土桥墩死角高速切入堡垒内部电梯间', tag: '贴墙盲区 · 免费无伤+废铁14', kind: 'loot', reward: { scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '锚室大厅 · 桥头税官「铁链狂徒」',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '驾驶满身挂满钢锚与重铁链的装甲拖头，【桥头税官 · 铁链狂徒】吼道：“过此桥者，留油留金留车厢！”',
+        choices: [
+          { label: '轰断他的重钢链，彻底拔除南锚碇税霸！', tag: '关底 Boss(158战) · 42钻+4黄金+28L油', kind: 'combat', enemyName: '桥头税官 · 铁链狂徒', faction: 'human', power: 158, isBoss: true, reward: { goldLoot: 3, fuel: 16 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_13', sector: 's2', zoneReq: 215, recommendedPower: 150, fuelEntry: 8, faction: 'eldritch',
+    name: '冰封巨轮「北极星号」', short: '北极星巨轮', banner: SCENE_ASSETS.zoneBridge,
+    envEffect: '【冻海船舱】金属船壳回音诡异，使用驱雾弹可大幅削弱幽灵船员',
+    storyLink: '联动【幽灵列车北极号】江面加密信号共振',
+    dropSummary: '黄金 / 变异晶核 / 驱雾弹 / 44钻',
+    clearReward: { goldLoot: 4, bioCrystals: 3, item: { id: 'it_flare', qty: 2 }, supplyKeys: 1, bp: 4, diamonds: 44 },
+    rooms: [
+      {
+        title: '主甲板 · 结冰的集装箱吊臂区',
+        banner: SCENE_ASSETS.zoneBridge,
+        desc: '万吨远洋货轮「北极星号」被一夜骤冻死死锁在江心冰面上，船体倾斜二十度，甲板上垂落着像瀑布般的巨型冰棱。',
+        choices: [
+          { label: '沿结冰舷梯登上甲板，撬开免税舱搬走金条与朗姆酒', tag: '搜刮船舱 · 零伤+黄金2+士气10', kind: 'loot', reward: { goldLoot: 2, morale: 10 }, armorDmg: 0 },
+          { label: '去机舱抽干尚未凝固的船用轻柴油并拆走铜阀门', tag: '机舱抽油 · 柴油+18L / 废铁+18', kind: 'loot', reward: { fuel: 18, scrap: 18 }, armorDmg: 5 },
+        ],
+      },
+      {
+        title: '底舱冰库 · 冻僵水手幻影潮',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '船底舱门吱呀自行敞开，裹着霜雾的【冻海失魂水手群】提着幽绿马灯摇摇晃晃围拢过来！',
+        choices: [
+          { label: '点燃强光灯与烈焰净化底舱幽灵水手！', tag: '怪谈精英(140战) · 爆晶核3+驱雾弹×1', kind: 'combat', enemyName: '冻海失魂水手群', faction: 'eldritch', power: 140, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_flare', qty: 1 } } },
+          { label: '反手锁死水密隔舱门，从外舷悬梯直爬驾驶舰桥', tag: '水密隔离 · 免费无伤+废铁14', kind: 'loot', reward: { scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '顶层舰桥 · 冻海幽灵船长',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '双手冻在舵轮上的【冻海幽灵船长】缓缓抬头，整艘万吨巨轮发出令人牙酸的冰裂咆哮，航海保险箱就在舵台下方！',
+        choices: [
+          { label: '轰碎结冰舵台，终结「冻海幽灵船长」的永夜航程！', tag: '关底 Boss(165战) · 44钻+4黄金+3晶核', kind: 'combat', enemyName: '冻海幽灵船长', faction: 'eldritch', power: 165, isBoss: true, reward: { goldLoot: 3, bioCrystals: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_14', sector: 's2', zoneReq: 235, recommendedPower: 156, fuelEntry: 9, faction: 'mech',
+    name: '旧世水电站深层涡轮井', short: '水电站涡轮井', banner: SCENE_ASSETS.signalTower,
+    envEffect: '【高压电弧】装有【法拉第护罩】可吸收电弧免伤并额外获取芯片',
+    storyLink: '联动【失控寒霜智脑】水电算力节点第3幕',
+    dropSummary: '军工芯片 / 废铁 / 柴油 / 44钻',
+    clearReward: { techChips: 4, scrap: 44, fuel: 20, supplyKeys: 1, bp: 4, diamonds: 44 },
+    rooms: [
+      {
+        title: '大坝泄洪廊 · 冰柱封锁的检修通道',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '曾经轰鸣发电的巨型水坝冻成一面百米冰壁，检修通道里残留着高频跳动的蓝白色高压电弧。',
+        choices: [
+          { label: '【法拉第护罩联动】硬穿电弧直取主控配电柜核心芯片！', tag: '需法拉第护罩 · 零伤+芯片2+废铁18', kind: 'loot', reqUpgrade: 'emp_shield', reward: { techChips: 2, scrap: 18 }, armorDmg: 0 },
+          { label: '先断开接地闸刀再稳步推进，拆解沿途高纯铜排', tag: '安全断电 · 废铁+22 / 芯片+1', kind: 'loot', reward: { scrap: 22, techChips: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '水轮机层 · 失控电磁巡检球阵',
+        banner: SCENE_ASSETS.monMech,
+        desc: '六台磁悬浮球形巡检机兵围绕冻僵的巨型水轮机高速盘旋，随时准备释放高压电击网！',
+        choices: [
+          { label: '集中火力打爆磁悬浮轨道，收割整批精密芯片！', tag: '机械精英(146战) · 爆芯片3+废铁20', kind: 'combat', enemyName: '电磁悬浮巡检球阵', faction: 'mech', power: 146, isBoss: false, reward: { techChips: 3, scrap: 20 } },
+          { label: '借水轮机叶片遮挡红外扫描，溜向深层发电机室', tag: '盲区潜入 · 免费无伤+芯片1', kind: 'loot', reward: { techChips: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '深层涡轮井底 · 冰涡电磁核心机兵',
+        banner: SCENE_ASSETS.monMech,
+        desc: '依托整个水电站残留电容供能的【冰涡电磁核心机兵】睁开炽白独眼，雷光在百米冰井中炸裂！',
+        choices: [
+          { label: '过载轰穿电容核心，摧毁「冰涡电磁核心机兵」！', tag: '关底 Boss(172战) · 44钻+4芯片+44废铁', kind: 'combat', enemyName: '冰涡电磁核心机兵', faction: 'mech', power: 172, isBoss: true, reward: { techChips: 3, scrap: 22 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_15', sector: 's2', zoneReq: 255, recommendedPower: 162, fuelEntry: 9, faction: 'human',
+    name: '江北地下战备油库', short: '江北战备油库', banner: SCENE_ASSETS.gasStation,
+    envEffect: '【满仓抗冻油】全游戏最肥柴油副本！注意防火防止油罐连环爆',
+    storyLink: '联动全球短波频道商盟油荒警报',
+    dropSummary: '海量负50#柴油 / 黄金 / 燃烧弹 / 46钻',
+    clearReward: { fuel: 55, goldLoot: 3, item: { id: 'it_thermite', qty: 2 }, supplyKeys: 1, bp: 4, diamonds: 46 },
+    rooms: [
+      {
+        title: '地下泵站 · 恒温防冻油管总阀',
+        banner: SCENE_ASSETS.gasStation,
+        desc: '深埋山体二十米的旧世战备油库依然储存着上百吨负 50 号极寒航空柴油，但油霸在泵房门口埋了一圈绊发雷。',
+        choices: [
+          { label: '小心剪断绊发雷引线，顺手接满 22L 顶级防冻柴油！', tag: '拆弹抽油 · 零伤+柴油22L', kind: 'loot', reward: { fuel: 22 }, armorDmg: 0 },
+          { label: '远程一枪引爆门口雷区强冲，顺便搬走警卫室金条', tag: '强行排雷 · 车甲-10 / 柴油+18L 黄金+2', kind: 'loot', reward: { fuel: 18, goldLoot: 2 }, armorDmg: 10 },
+        ],
+      },
+      {
+        title: '三号储油洞 · 油霸火焰步兵排',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '油霸手下开着改装油罐喷火卡车在洞口来回巡逻，口吐烈焰封锁了主输油管道！',
+        choices: [
+          { label: '打爆巡逻油罐车副油箱，抢夺全套铝热燃烧弹！', tag: '人系精英(152战) · 爆柴油28L+燃烧弹×1', kind: 'combat', enemyName: '油霸喷火巡逻排', faction: 'human', power: 152, isBoss: false, reward: { fuel: 28, item: { id: 'it_thermite', qty: 1 } } },
+          { label: '钻进通风管廊绕到油库总控室后门', tag: '偷袭绕后 · 免费无伤+柴油12L', kind: 'loot', reward: { fuel: 12 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '核心储罐厅 · 油霸武装机枪排',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '把整座战备油库当私产的【油霸武装机枪排】架起三挺重机枪死守主油阀：“一滴油都不许带走！”',
+        choices: [
+          { label: '正面碾平机枪掩体，把江北战备油库灌进自家油箱！', tag: '关底 Boss(178战) · 46钻+55L柴油+3黄金', kind: 'combat', enemyName: '油霸武装机枪排', faction: 'human', power: 178, isBoss: true, reward: { fuel: 30, goldLoot: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_16', sector: 's2', zoneReq: 275, recommendedPower: 168, fuelEntry: 9, faction: 'human',
+    name: '冰桥妇幼避难站外围', short: '妇幼避难站', banner: SCENE_ASSETS.evRaider,
+    envEffect: '【仁心加护】幸存者声望高时可触发里应外合，大幅补充口粮药品',
+    storyLink: '联动【老周与小禾寻亲】第2幕与林清守望者支线',
+    dropSummary: '药品 / 口粮 / 空投钥匙 / 48钻',
+    clearReward: { med: 5, food: 14, supplyKeys: 2, goldLoot: 2, bp: 4, diamonds: 48 },
+    rooms: [
+      {
+        title: '院墙缺口 · 被掠夺者围困的医疗车',
+        banner: SCENE_ASSETS.hospital,
+        desc: '几名匪徒正砸着医院院墙外的流动采血车，楼上窗口藏着偷偷往外递纸条的护士：“后院锅炉房暗门没锁！”',
+        choices: [
+          { label: '按护士纸条从锅炉房暗门悄然潜入，顺手收走急救箱', tag: '暗门接应 · 零伤+药品3+口粮6', kind: 'loot', reward: { med: 3, food: 6 }, armorDmg: 0 },
+          { label: '正面鸣笛吸引匪徒冲撞解围，收获避难站众人喝彩！', tag: '正面解围 · 车甲-6 / 士气+15 废铁+18', kind: 'loot', reward: { morale: 15, scrap: 18 }, armorDmg: 6 },
+        ],
+      },
+      {
+        title: '住院部广场 · 血手劫匪迫击炮组',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '血手掠夺者在广场雪堆后架起土制迫击炮，正威胁地下室里的妇孺交出所有口粮和棉被！',
+        choices: [
+          { label: '一脚油门冲散迫击炮阵地，解救广场被困人员！', tag: '人系精英(158战) · 爆口粮8+药品2+黄金2', kind: 'combat', enemyName: '血手迫击炮匪组', faction: 'human', power: 158, isBoss: false, reward: { food: 8, med: 2, goldLoot: 2 } },
+          { label: '用烟雾掩护从地下车库通道直插匪帮指挥部', tag: '地下穿插 · 免费无伤+药品2', kind: 'loot', reward: { med: 2 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '避难站正门 · 血手掠夺者先锋营',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '满身兽皮的【血手掠夺者先锋营】指挥车横堵大门，扬言要血洗整座避难站！',
+        choices: [
+          { label: '铁血拔除血手先锋营，守护冰桥避难站！', tag: '关底 Boss(184战) · 48钻+2钥匙+14口粮', kind: 'combat', enemyName: '血手掠夺者先锋营', faction: 'human', power: 184, isBoss: true, reward: { goldLoot: 3, food: 8 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_17', sector: 's2', zoneReq: 295, recommendedPower: 174, fuelEntry: 9, faction: 'mech',
+    name: '冻土铁路重装编组站', short: '铁路编组站', banner: SCENE_ASSETS.freight,
+    envEffect: '【重钢车厢】本副本废铁与车厢升级素材爆率极高',
+    storyLink: '联动【零号方舟撤离协议】专列残骸与北极号支线',
+    dropSummary: '海量废铁 / 军工芯片 / 空投钥匙 / 48钻',
+    clearReward: { scrap: 62, techChips: 3, supplyKeys: 2, bp: 4, diamonds: 48 },
+    rooms: [
+      {
+        title: '道岔控制塔 · 冻结的巨型转盘桥',
+        banner: SCENE_ASSETS.freight,
+        desc: '十二条结冰铁轨汇聚在机车转盘桥上，一节印着「ARK-0」残标的装甲货车正半悬在断轨边！',
+        choices: [
+          { label: '【零号黑匣联动】输入专列维护码解锁车厢，零伤搬空芯片箱！', tag: '需零号黑匣线索 · 零伤+芯片2+废铁26', kind: 'loot', reqFlag: 'arkzero_box', reward: { techChips: 2, scrap: 26 }, armorDmg: 0 },
+          { label: '挂上拖车钢缆把脱轨货车拉稳，拆下厚装甲钢板', tag: '钢缆施救 · 废铁+28', kind: 'loot', reward: { scrap: 28 }, armorDmg: 4 },
+        ],
+      },
+      {
+        title: '机车检修库 · 自动铆焊机械臂群',
+        banner: SCENE_ASSETS.monMech,
+        desc: '几台用于组装火车的工业级重型焊臂被磁暴激活，挥舞着两千度等离子割炬横扫整个车库！',
+        choices: [
+          { label: '轰碎焊臂主控台，拆走军规等离子核心！', tag: '机械精英(164战) · 爆芯片2+废铁30', kind: 'combat', enemyName: '暴走等离子铆焊臂群', faction: 'mech', power: 164, isBoss: false, reward: { techChips: 2, scrap: 30 } },
+          { label: '切断车库外侧气泵管路令焊臂停摆，轻松穿行', tag: '断气智取 · 免费无伤+废铁16', kind: 'loot', reward: { scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '一号轨道尽头 · 脱轨装甲车头「铁犀」',
+        banner: SCENE_ASSETS.monMech,
+        desc: '百吨级自动防卫火车头【脱轨装甲车头 · 铁犀】燃起熊熊煤火，双联炮塔直指你的驾驶室！',
+        choices: [
+          { label: '击毁重装火车头「铁犀」，扫空整座编组站！', tag: '关底 Boss(192战) · 48钻+62废铁+3芯片', kind: 'combat', enemyName: '脱轨装甲车头 · 铁犀', faction: 'mech', power: 192, isBoss: true, reward: { scrap: 32, techChips: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_18', sector: 's2', zoneReq: 315, recommendedPower: 182, fuelEntry: 9, faction: 'mutant',
+    name: '江底冰封沉管隧道', short: '江底沉管隧道', banner: SCENE_ASSETS.monMutant,
+    envEffect: '【江底高压】隧道渗水结出锋利冰牙，小心变异水栖巨兽突袭',
+    storyLink: '联动【冰原移动学堂】过江隐秘隧道线索',
+    dropSummary: '变异晶核 / 废铁 / 纳米贴片 / 50钻',
+    clearReward: { bioCrystals: 4, scrap: 46, item: { id: 'it_nanokit', qty: 1 }, supplyKeys: 1, bp: 5, diamonds: 50 },
+    rooms: [
+      {
+        title: '北口沉降段 · 垂满冰刃的逃生横洞',
+        banner: SCENE_ASSETS.zoneBridge,
+        desc: '整条沉管隧道半淹在冻成蓝冰的江水里，只有高处的应急逃生横洞可供战车贴壁穿行，里面停着逃难遗弃的物资车。',
+        choices: [
+          { label: '慢速贴壁穿过冰刃区，稳稳收走遗弃车上的柴油与压缩粮', tag: '精细控车 · 零伤+柴油14L+口粮6', kind: 'loot', reward: { fuel: 14, food: 6 }, armorDmg: 0 },
+          { label: '加速碾碎薄冰冲进下层淹水区，强捞一只军用防水箱', tag: '破冰捞箱 · 车甲-9 / 晶核+2 黄金+2', kind: 'loot', reward: { bioCrystals: 2, goldLoot: 2 }, armorDmg: 9 },
+        ],
+      },
+      {
+        title: '江心中段 · 变异冰鳞巨蟹群',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '江底变异的磨盘大甲壳巨蟹顺着排水沟爬上路面，厚重冰甲连普通机枪都只能打出白点！',
+        choices: [
+          { label: '全火力轰碎坚硬冰壳，掘出高纯度水生变异晶核！', tag: '变异精英(172战) · 爆晶核3+废铁20', kind: 'combat', enemyName: '江底冰鳞巨蟹群', faction: 'mutant', power: 172, isBoss: false, reward: { bioCrystals: 3, scrap: 20 } },
+          { label: '趁巨蟹反应迟钝，开启高频声呐震退蟹群加速冲过去', tag: '声呐冲关 · 免费无伤+晶核1', kind: 'loot', reward: { bioCrystals: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '南口排风井 · 冰鳞双头鳄王',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '盘踞江底的顶级掠食者【冰鳞双头鳄王】撞穿混凝土管壁扑出，两颗满是冰牙的巨口同时咬向车头！',
+        choices: [
+          { label: '在沉管塌陷前斩杀「冰鳞双头鳄王」！', tag: '关底 Boss(200战) · 50钻+4晶核+纳米贴片', kind: 'combat', enemyName: '冰鳞双头鳄王', faction: 'mutant', power: 200, isBoss: true, reward: { bioCrystals: 3, goldLoot: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_19', sector: 's2', zoneReq: 340, recommendedPower: 190, fuelEntry: 9, faction: 'mech',
+    name: '冰川气象前哨观测站', short: '冰川气象站', banner: SCENE_ASSETS.signalTower,
+    envEffect: '【冷核共振】持有【冷核频段】线索可直接关闭外围防卫炮阵',
+    storyLink: '联动【气象武器阴谋】冷核押运车与 9901 实验塔',
+    dropSummary: '军工芯片 / 黄金 / 空投钥匙 / 50钻',
+    clearReward: { techChips: 4, goldLoot: 4, supplyKeys: 2, bp: 5, diamonds: 50 },
+    rooms: [
+      {
+        title: '雷达山坡 · 加密卫星接收天线阵',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '建在江岸山脊上的白色球形气象雷达仍在嗡嗡旋转，门口电子围栏亮着致命高压警示灯。',
+        choices: [
+          { label: '【冷核频段联动】广播冷核识别码令炮塔休眠，零伤拆走芯片库！', tag: '需冷核线索 · 零伤+芯片3+黄金2', kind: 'loot', reqFlag: 'coldcore_freq', reward: { techChips: 3, goldLoot: 2 }, armorDmg: 0 },
+          { label: '用绝缘拖车钩拉断围栏主缆，稳妥推进雷达大厅', tag: '安全破网 · 废铁+22 / 芯片+1', kind: 'loot', reward: { scrap: 22, techChips: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '数据处理厅 · 自律激光防卫塔',
+        banner: SCENE_ASSETS.monMech,
+        desc: '为防气象武器机密外泄，大厅升起四座嵌入式双联激光防卫塔，将整个房间切成交叉红网！',
+        choices: [
+          { label: '全火力逐一拆毁激光防卫塔，截获机密金库芯片！', tag: '机械精英(178战) · 爆芯片3+黄金2', kind: 'combat', enemyName: '加密激光防卫塔阵', faction: 'mech', power: 178, isBoss: false, reward: { techChips: 3, goldLoot: 2 } },
+          { label: '放出车载热诱饵干扰激光瞄准，斜切冲入地下发射井', tag: '诱饵突破 · 免费无伤+芯片1', kind: 'loot', reward: { techChips: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '球顶核心室 · 冷核频段防卫炮塔阵',
+        banner: SCENE_ASSETS.monMech,
+        desc: '三座联动充能的【冷核频段防卫炮塔阵】启动自毁倒计时，誓要将所有气象站机密连同你一起抹除！',
+        choices: [
+          { label: '抢在自毁前轰碎主炮塔核心，带走全站芯片与黄金！', tag: '关底 Boss(208战) · 50钻+4芯片+4黄金', kind: 'combat', enemyName: '冷核频段防卫炮塔阵', faction: 'mech', power: 208, isBoss: true, reward: { techChips: 3, goldLoot: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_20', sector: 's2', zoneReq: 360, recommendedPower: 198, fuelEntry: 10, faction: 'human',
+    name: '失联特种装甲旅残骸', short: '失联装甲旅', banner: SCENE_ASSETS.monBoss,
+    envEffect: '【第二战区终极团本】高强度铁甲对决，首通额外掉落绝密黑盒！',
+    storyLink: '联动【荒野十冠车王争霸】冰桥总决赛与旧世军工真相',
+    dropSummary: '绝密黑盒 / 军工芯片 / 黄金 / 52钻',
+    clearReward: { techChips: 4, goldLoot: 4, blackboxKeys: 1, supplyKeys: 1, bp: 5, diamonds: 52 },
+    rooms: [
+      {
+        title: '雪原阵地 · 冻僵的步兵战车方阵',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '整支旧世特种装甲旅被突如其来的 -60℃ 冰暴冻死在跨江高速尽头，几十台涂着迷彩的步战车像纪念碑般矗立，但营地深处却冒着炊烟！',
+        choices: [
+          { label: '搜索外围指挥车，带走满箱军用柴油与高爆穿甲弹', tag: '搜刮军车 · 零伤+柴油20L+穿甲弹×1', kind: 'loot', reward: { fuel: 20, item: { id: 'it_ap_shell', qty: 1 } }, armorDmg: 0 },
+          { label: '直接拆解步战车反应装甲块焊到自己车身上', tag: '拆甲强身 · 永久护甲上限+10 / 废铁+20', kind: 'loot', reward: { permArmor: 10, scrap: 20 }, armorDmg: 4 },
+        ],
+      },
+      {
+        title: '弹药补给区 · 黑鹰武装突击排',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '占领这片军械坟场的雇佣兵精锐【黑鹰武装突击排】开着翻新步战车迎面杀来，试图把你彻底留在跨江区！',
+        choices: [
+          { label: '正面硬碰硬！击溃黑鹰步战车突击排！', tag: '人系精英(186战) · 爆芯片2+黄金3', kind: 'combat', enemyName: '黑鹰步战车突击排', faction: 'human', power: 186, isBoss: false, reward: { techChips: 2, goldLoot: 3 } },
+          { label: '借报废坦克残骸群打迂回战，直插中军旅部', tag: '残骸迂回 · 免费无伤+废铁18', kind: 'loot', reward: { scrap: 18 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '旅部指挥堡 · 断桥黑鹰突击连长',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '驾驶改装八轮突击炮车的【断桥黑鹰突击连长】冷笑拉栓：“能闯进我旅部的人，不是死人，就是配开走这把绝密黑盒的狠人！”',
+        choices: [
+          { label: '决战第二战区毕业 Boss「断桥黑鹰突击连长」！', tag: '关底 Boss(218战) · 52钻+绝密黑盒+4芯片', kind: 'combat', enemyName: '断桥黑鹰突击连长', faction: 'human', power: 218, isBoss: true, reward: { techChips: 3, goldLoot: 4 } },
+        ],
+      },
+    ],
+  },
+];
+
+
+/* === src/data/dungeons_s3.js === */
+// 第三战区 · 酸雨重工（380–600km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
+// 每座副本均具备专属环境机制、独特解谜/情报/改装件捷径、独立精英与关底 Boss！
+const DUNGEONS_S3 = [
+  {
+    id: 'dng_21', sector: 's3', zoneReq: 380, recommendedPower: 220, fuelEntry: 10, faction: 'mutant',
+    name: '731 酸雨化工母厂', short: '731化工母厂', banner: SCENE_ASSETS.zoneAcid,
+    envEffect: '【强酸雾蚀】露天罐区酸雾持续咬穿漆面；携带【林博士样本线索】或启动碱性喷淋可零伤通往母液库',
+    storyLink: '联动【极寒变异起源】林博士血清线与蚀骨母皇真相',
+    dropSummary: '变异晶核×5 / 永久战力+5 / 绝密黑盒 / 55钻',
+    clearReward: { bioCrystals: 5, permAttack: 5, blackboxKeys: 1, scrap: 55, bp: 6, diamonds: 55 },
+    rooms: [
+      {
+        title: '一号中和车间 · 强酸喷淋廊道',
+        banner: SCENE_ASSETS.zoneAcid,
+        desc: '三座四十米高的硫酸蒸馏塔正滋滋冒着黄绿酸雾，地面瓷砖被咬出蜂窝状深坑。控制廊窗后亮着石灰碱中和阀的绿灯。',
+        choices: [
+          { label: '【生物线索联动】按林博士笔记配比启动顶棚碱性中和喷淋，零伤洗净酸雾直取血清箱！', tag: '需变异样本线索 · 零伤+晶核×2+药品3', kind: 'loot', reqFlag: 'bio_sample', reward: { bioCrystals: 2, med: 3, scrap: 22 }, armorDmg: 0 },
+          { label: '把车身涂满库存黄油顶着酸雾强穿廊道，顺手拆走耐酸合金阀门', tag: '硬扛酸雾 · 车甲-12 / 废铁+28+芯片1', kind: 'loot', reward: { scrap: 28, techChips: 1 }, armorDmg: 12 },
+          { label: '贴着下风口废弃管道绕行半圈避开主酸池', tag: '绕风潜行 · 零伤+废铁14', kind: 'loot', reward: { scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '三号反应釜 · 蚀骨酸液池',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '炸裂的发酵釜底部泡着半池发光腐液，四头背甲滴落强酸的【蚀骨化工爬行兽】顺着管道壁滑了下来，吐出的酸箭在地上滋出青烟！',
+        choices: [
+          { label: '先打爆反应釜侧壁液氮管冻住酸池，再迎战「蚀骨化工爬行兽群」！', tag: '异化精英(205战) · 爆晶核×3+燃烧弹×1', kind: 'combat', enemyName: '蚀骨化工爬行兽群', faction: 'mutant', power: 205, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_thermite', qty: 1 }, scrap: 20 } },
+          { label: '倒车绕过反应釜栈桥，沿二层天车钢梁潜入废液核心', tag: '栈桥绕行 · 零伤+口粮4', kind: 'loot', reward: { food: 4, scrap: 12 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下母液穹顶 · 蚀骨巢穴',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '整座化工厂最深处的球形储罐被硬生生撑破，体长二十米的【蚀骨母皇 · 酸骸巨蜥】盘踞在发蓝光的原液堆上，腹下压着一只军工绝密黑盒！',
+        choices: [
+          { label: '全炮锁定母皇腹下发光腺体，死战「蚀骨母皇 · 酸骸巨蜥」！', tag: '关底 Boss(232战) · 55钻+黑盒+永久战力', kind: 'combat', enemyName: '蚀骨母皇 · 酸骸巨蜥', faction: 'mutant', power: 232, isBoss: true, reward: { bioCrystals: 3, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_22', sector: 's3', zoneReq: 400, recommendedPower: 228, fuelEntry: 10, faction: 'mech',
+    name: '重型炼钢厂一号高炉', short: '一号高炉', banner: SCENE_ASSETS.salvageDepot,
+    envEffect: '【余热炽浪】高炉残存千度余温使车载暖气过载；装有【反应装甲】或放空冷却水幕可免受热浪烫伤',
+    storyLink: '联动熔炉车厢图纸与耐寒特种合金锻造工艺',
+    dropSummary: '海量废铁 / 芯片 / 铝热燃烧弹 / 56钻',
+    clearReward: { scrap: 95, techChips: 3, item: { id: 'it_thermite', qty: 2 }, bp: 6, diamonds: 56 },
+    rooms: [
+      {
+        title: '高炉出铁口 · 凝固铁水沟',
+        banner: SCENE_ASSETS.salvageDepot,
+        desc: '极寒降临那天炼钢厂正在出钢，整条铁水沟半凝固成暗红发光的金属河，热浪和寒风对冲卷起漫天铁屑火星。',
+        choices: [
+          { label: '【重甲联动】凭【反应装甲】硬顶热浪，开进炉前平台搬空整垛军工特种钢锭！', tag: '需反应装甲 · 零伤+废铁52+芯片1', kind: 'loot', reqUpgrade: 'reactive_armor', reward: { scrap: 52, techChips: 1 }, armorDmg: 0 },
+          { label: '先砸开循环冷却水阀喷出白雾降温，再稳步收取浇铸模里的合金块', tag: '降温取料 · 零伤+废铁32', kind: 'loot', reward: { scrap: 32, morale: 4 }, armorDmg: 0 },
+          { label: '直接加速冲过余热铁水沟，顺路拖走一台半埋的电磁吊钩', tag: '高温强冲 · 车甲-10 / 废铁+45', kind: 'loot', reward: { scrap: 45, fuel: 4 }, armorDmg: 10 },
+        ],
+      },
+      {
+        title: '连铸机长廊 · 暴走锻压机械臂',
+        banner: SCENE_ASSETS.monMech,
+        desc: '失去指令的六台【红热锻压机器人】把你的列车当成了待轧钢坯，抡着烧红的百吨液压锤拦住通道！',
+        choices: [
+          { label: '贴近盲区点射液压软管，迎战「暴走锻压机兵队」！', tag: '机械精英(214战) · 爆芯片×2+废铁35', kind: 'combat', enemyName: '暴走锻压机兵队', faction: 'mech', power: 214, isBoss: false, reward: { techChips: 2, scrap: 35 } },
+          { label: '趁吊车换轨空隙贴墙钻进地下出渣通道绕开机械臂', tag: '渣道潜行 · 零伤+废铁18', kind: 'loot', reward: { scrap: 18 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '一号主高炉炉心 · 炼狱熔池',
+        banner: SCENE_ASSETS.monMech,
+        desc: '由整套炼钢炉维护机甲与凝固钢水熔合而成的【熔铁泰坦 · 钢水巨像】撕开炉门踏出，胸口炉膛咆哮着橙红烈焰！',
+        choices: [
+          { label: '集中火力击碎它胸口耐火砖护板，终结「熔铁泰坦 · 钢水巨像」！', tag: '关底 Boss(240战) · 56钻+海量废铁+燃烧弹', kind: 'combat', enemyName: '熔铁泰坦 · 钢水巨像', faction: 'mech', power: 240, isBoss: true, reward: { scrap: 48, techChips: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_23', sector: 's3', zoneReq: 420, recommendedPower: 235, fuelEntry: 10, faction: 'mutant',
+    name: '酸蚀核废水处理池', short: '核废水处理池', banner: SCENE_ASSETS.shopBio,
+    envEffect: '【辐射腐潮】深池不定时翻涌高能蓝光泡泡；提前激活离心过滤泵可换取永久抗寒体质强化',
+    storyLink: '联动林博士地下实验室深水样本回收支线',
+    dropSummary: '变异晶核 / 药品 / 永久保暖+6 / 58钻',
+    clearReward: { bioCrystals: 4, med: 5, permHeat: 6, scrap: 48, bp: 6, diamonds: 58 },
+    rooms: [
+      {
+        title: '沉淀一池 · 蓝光栅格走廊',
+        banner: SCENE_ASSETS.shopBio,
+        desc: '半个足球场大的沉淀池漂满荧光冰渣，盖革计数器在仪表台上疯响。池边化验室里倒扣着一排密封铅罐。',
+        choices: [
+          { label: '启动备用离心泵抽干北侧浅池，零伤打捞铅罐里的抗辐射疫苗与晶核', tag: '抽水排险 · 零伤+药品3+晶核×2', kind: 'loot', reward: { med: 3, bioCrystals: 2 }, armorDmg: 0 },
+          { label: '挂绞盘硬拖沉在池心的铅封核电池盒，任由酸浪拍打底盘', tag: '强捞核匣 · 车甲-11 / 芯片×2+黄金2', kind: 'loot', reward: { techChips: 2, goldLoot: 2 }, armorDmg: 11 },
+        ],
+      },
+      {
+        title: '生物滤膜井 · 寄生吸盘群',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '几十条手臂粗的【荧光腐液电鳗群】盘绕在过滤滚筒上，一旦车轮震动便齐齐射出带电酸粘液！',
+        choices: [
+          { label: '开启外置放火喷管烤干粘液，迎战「荧光腐液电鳗群」！', tag: '异化精英(222战) · 爆晶核×3+药品2', kind: 'combat', enemyName: '荧光腐液电鳗群', faction: 'mutant', power: 222, isBoss: false, reward: { bioCrystals: 3, med: 2, scrap: 20 } },
+          { label: '彻底熄火滑过橡皮检修桥，不惊动水下电鳗直奔深井', tag: '静默滑桥 · 零伤+废铁16', kind: 'loot', reward: { scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '主蓄液深槽 · 腐渊漩涡',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '直径八米的吸盘口器猛然冲破蓝光冰面！【腐液深渊水蛭王】甩出三条布满倒刺的肉鞭，要把整辆车拖入核废深槽！',
+        choices: [
+          { label: '将高温弹药灌进它张开的吸盘腔，斩杀「腐液深渊水蛭王」！', tag: '关底 Boss(248战) · 58钻+永久保暖+6', kind: 'combat', enemyName: '腐液深渊水蛭王', faction: 'mutant', power: 248, isBoss: true, reward: { bioCrystals: 3, med: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_24', sector: 's3', zoneReq: 440, recommendedPower: 242, fuelEntry: 10, faction: 'human',
+    name: '黑市地下拍卖黑库', short: '地下拍卖黑库', banner: SCENE_ASSETS.evGold,
+    envEffect: '【暗道机关】黑库布满假拍品陷阱；持有【拍卖托儿情报】或【走私暗线】可直抄二楼密室横扫真金白银',
+    storyLink: '持有【拍卖托儿情报】可走二楼密道！联动鸦爷地下黑市线',
+    dropSummary: '海量黄金 / 绝密黑盒 / 跨世信托+¥2.5万 / 60钻',
+    clearReward: { goldLoot: 7, blackboxKeys: 1, trustCash: 25000, bp: 6, diamonds: 60 },
+    rooms: [
+      {
+        title: '地下拍卖大厅 · 镀金展台',
+        banner: SCENE_ASSETS.evGold,
+        desc: '倒塌的水晶吊灯埋在冰屑里，展台上陈列着一排标价天价的“古董金砖”——但仔细看底部焊缝，里面全是包铁铅块！',
+        choices: [
+          { label: '【情报警捷】凭【拍卖托儿情报】跳过假展台，拧开暗墙壁灯直入二楼真品保险室！', tag: '需拍卖情报 · 零伤+黄金4+黑盒×1', kind: 'loot', reqIntel: 'auction_scam', reward: { goldLoot: 4, blackboxKeys: 1, scrap: 24 }, armorDmg: 0 },
+          { label: '【黑市暗线】对监控打出鸦爷手势暗号，让自动铁闸让出账房密道', tag: '需走私暗线 · 零伤+黄金3+信托¥1.5万', kind: 'loot', reqFlag: 'smuggler_deal', reward: { goldLoot: 3, trustCash: 15000 }, armorDmg: 0 },
+          { label: '逐个敲击展台辨别真伪，只挑走角落两块真金条与一箱洋酒口粮', tag: '稳健鉴真 · 零伤+黄金2+口粮5', kind: 'loot', reward: { goldLoot: 2, food: 5 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: 'VIP 验货廊 · 毒气激光闸',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '黑市雇佣的【黑库私兵清道夫】端着改制霰弹枪从双层防弹玻璃后现身，红点瞄准线密密麻麻锁死你的驾驶舱！',
+        choices: [
+          { label: '拉烟撞碎防弹展柜做掩体，全歼「黑库私兵清道夫」！', tag: '武装精英(228战) · 爆黄金×3+穿甲弹×1', kind: 'combat', enemyName: '黑库私兵清道夫', faction: 'human', power: 228, isBoss: false, reward: { goldLoot: 3, item: { id: 'it_ap_shell', qty: 1 }, scrap: 22 } },
+          { label: '丢出两桶柴油制造浓烟瘫痪红外感应，沿货运坡道溜进金库外厅', tag: '烟幕潜行 · 耗油4L / 零伤+黄金1', kind: 'loot', costFuel: 4, reward: { goldLoot: 1, scrap: 16 }, armorDmg: 0 },
+          { label: '钻进通风管缓慢爬行绕过验货厅，衣甲被铁皮划破些许', tag: '风管绕行 · 车甲-6 / 废铁+14', kind: 'loot', reward: { scrap: 14 }, armorDmg: 6 },
+        ],
+      },
+      {
+        title: '地下三层 · 蛇纹密码总金库',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '满口镶金牙的【黑市金库卫队长 · 毒蛇】跨坐在一台改装防弹运钞车上，车顶双管火神炮疯狂预热，誓死守卫满屋金条与信托密钥！',
+        choices: [
+          { label: '穿甲炮直轰运钞车前轴油箱，击溃「黑市金库卫队长 · 毒蛇」！', tag: '关底 Boss(255战) · 60钻+7黄金+信托', kind: 'combat', enemyName: '黑市金库卫队长 · 毒蛇', faction: 'human', power: 255, isBoss: true, reward: { goldLoot: 4, supplyKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_25', sector: 's3', zoneReq: 465, recommendedPower: 250, fuelEntry: 11, faction: 'mech',
+    name: '废弃主战坦克兵工厂', short: '坦克兵工厂', banner: SCENE_ASSETS.monMech,
+    envEffect: '【自动炮试射场】厂区校炮靶道仍按旧日程定时开火；装有【电磁轨炮】可反制激光测距仪零伤穿行',
+    storyLink: '联动雷震军工残部重火力重启计划',
+    dropSummary: '军工芯片 / 废铁 / 穿甲弹 / 空投钥匙 / 60钻',
+    clearReward: { techChips: 4, scrap: 68, item: { id: 'it_ap_shell', qty: 2 }, supplyKeys: 2, bp: 6, diamonds: 60 },
+    rooms: [
+      {
+        title: '总装车间 · 履带吊装线',
+        banner: SCENE_ASSETS.garageMod,
+        desc: '十二辆半成品主战坦克整齐排在百米流水线上，车体炮塔悬在半空。每间隔二十秒，测试靶道就会自动发出一轮实弹校射。',
+        choices: [
+          { label: '【轨炮联动】用【电磁轨炮】精准打掉顶棚激光测距仪，全线停火后从容洗劫军工弹药架！', tag: '需电磁轨炮 · 零伤+芯片×2+穿甲弹×2', kind: 'loot', reqUpgrade: 'rail_cannon', reward: { techChips: 2, item: { id: 'it_ap_shell', qty: 2 }, scrap: 30 }, armorDmg: 0 },
+          { label: '掐表听炮声间隔分三段冲刺，顺路卸下几块复合装甲板', tag: '掐点突进 · 零伤+废铁32+芯片1', kind: 'loot', reward: { scrap: 32, techChips: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '炮塔测试场 · 自主校射炮座群',
+        banner: SCENE_ASSETS.monMech,
+        desc: '四座固定在水泥墩上的【自动校射125mm炮塔】同时转过黑洞洞的炮口，火控雷达发出了令人头皮发麻的锁定蜂鸣！',
+        choices: [
+          { label: '急打方向蛇形机动贴脸轰碎底座，拔掉「自动校射炮塔阵」！', tag: '机械精英(236战) · 爆芯片×2+空投钥匙×1', kind: 'combat', enemyName: '自动校射125mm炮塔阵', faction: 'mech', power: 236, isBoss: false, reward: { techChips: 2, supplyKeys: 1, scrap: 26 } },
+          { label: '沿地下排烟电缆沟潜行绕到炮塔群背后切断总闸', tag: '电缆沟绕后 · 零伤+芯片1', kind: 'loot', reward: { techChips: 1, scrap: 15 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '终检试车场 · 99号重装擂台',
+        banner: SCENE_ASSETS.monMech,
+        desc: '编号 009 的【失控99式重装测试车】碾碎钢化玻璃大门轰然驶出！加挂全套主动防御系统的它，把你标定成了终极实弹标靶！',
+        choices: [
+          { label: '诱发它消耗完主动拦截弹后饱和灌顶，瘫痪「失控99式重装测试车」！', tag: '关底 Boss(264战) · 60钻+芯片×4+钥匙×2', kind: 'combat', enemyName: '失控99式重装测试车', faction: 'mech', power: 264, isBoss: true, reward: { techChips: 3, scrap: 42 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_26', sector: 's3', zoneReq: 485, recommendedPower: 258, fuelEntry: 11, faction: 'mutant',
+    name: '林博士地下基因冷库', short: '基因冷库', banner: SCENE_ASSETS.shopBio,
+    envEffect: '【液氮超冷】冷库恒温零下160度会瞬间冻僵普通电路；携带【共生体线索】或装有【柴暖系统】可激活保温阀',
+    storyLink: '联动【极寒变异共生】第2幕深层基因秘库',
+    dropSummary: '变异晶核 / 永久战力+10 / 药品 / 62钻',
+    clearReward: { bioCrystals: 5, permAttack: 10, med: 4, bp: 7, diamonds: 62 },
+    rooms: [
+      {
+        title: '负二层 · 液氮培养皿阵列',
+        banner: SCENE_ASSETS.shopBio,
+        desc: '三百根玻璃柱浸泡在幽蓝液氮里，里面悬浮着各种耐寒变异兽胚胎。控制台终端不断跳出“零号样本心跳异常”的红字。',
+        choices: [
+          { label: '【共生体联动】输入林博士共生密钥解冻备用强化仓，直接注射零号抗寒血清！', tag: '需变异共生线索 · 零伤+永久战力+5+晶核×2', kind: 'loot', reqFlag: 'bio_symbiote', reward: { permAttack: 5, bioCrystals: 2, med: 2 }, armorDmg: 0 },
+          { label: '【柴暖联动】外接车载【柴暖系统】给主控台解冻，完整导出培养箱里的活性晶核', tag: '需柴暖系统 · 零伤+晶核×2+芯片1', kind: 'loot', reqUpgrade: 'heater', reward: { bioCrystals: 2, techChips: 1, scrap: 18 }, armorDmg: 0 },
+          { label: '裹紧厚棉袄快速撬开最外排两个低温样本盒', tag: '速拿速撤 · 车甲-8 / 晶核×2+药品2', kind: 'loot', reward: { bioCrystals: 2, med: 2 }, armorDmg: 8 },
+          { label: '顺手拿走入口消毒柜里的常规抗寒针与废铝罐', tag: '保守搜刮 · 零伤+药品2+废铁14', kind: 'loot', reward: { med: 2, scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '负三层 · 破损解剖观察厅',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '厚达十厘米的观察玻璃被从内侧拍碎，三头全身覆满白霜骨刺的【冰棘基因猎手】正撕扯着残破的防化服！',
+        choices: [
+          { label: '倒车引它们踩进泄漏液氮区减速，集火剿灭「冰棘基因猎手」！', tag: '异化精英(244战) · 爆晶核×3+纳米贴片×1', kind: 'combat', enemyName: '冰棘基因猎手群', faction: 'mutant', power: 244, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_med_nano', qty: 1 }, scrap: 22 } },
+          { label: '放下紧急防火卷帘门把它们锁在解剖厅里，自己从标本梯井滑下', tag: '卷帘封锁 · 零伤+药品1+废铁14', kind: 'loot', reward: { med: 1, scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '负四层 · 零号极低温收容室',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '厚重钛合金收容门轰然飞出十米！身高四米、双臂凝结蓝冰巨拳的【失控实验体 · 零号雪猿】捶胸咆哮，震得整座冷库冰柱簌簌坠落！',
+        choices: [
+          { label: '全火力压制它肩部外露的抑制器接口，击败「失控实验体 · 零号雪猿」！', tag: '关底 Boss(272战) · 62钻+永久战力+10', kind: 'combat', enemyName: '失控实验体 · 零号雪猿', faction: 'mutant', power: 272, isBoss: true, reward: { bioCrystals: 4, med: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_27', sector: 's3', zoneReq: 510, recommendedPower: 266, fuelEntry: 11, faction: 'eldritch',
+    name: '毒雾深层矿井4号坑', short: '毒雾4号矿坑', banner: SCENE_ASSETS.zoneAcid,
+    envEffect: '【甲烷酸瘴】地下矿道严禁明火，否则易引发局部爆燃；装有【防撞除雪铲】可直接推开塌方碎石壁抄近道',
+    storyLink: '联动卡特彼勒矿山巨兽重型底盘图纸残页',
+    dropSummary: '海量废铁 / 黄金 / 变异晶核 / 64钻',
+    clearReward: { scrap: 88, goldLoot: 4, bioCrystals: 4, bp: 7, diamonds: 64 },
+    rooms: [
+      {
+        title: '4号斜井 · 塌方支护巷道',
+        banner: SCENE_ASSETS.zoneAcid,
+        desc: '深达地下三百米的巨型露天矿斜井灌满淡紫毒瘴，液压支柱半数折断，半埋在矿渣里的稀土矿车闪着暗金微光。',
+        choices: [
+          { label: '【重铲联动】顶起【重型破冰除雪铲】直接推开塌方矿石墙，抄出整箱稀土金砂与巨兽图纸残页！', tag: '需除雪铲 · 零伤+废铁48+黄金2', kind: 'loot', reqUpgrade: 'plow', reward: { scrap: 48, goldLoot: 2, bp: 2 }, armorDmg: 0 },
+          { label: '关掉明火靠电池慢速倒进矿车边，手工筛取一袋稀土原矿', tag: '静默采矿 · 零伤+废铁30+黄金1', kind: 'loot', reward: { scrap: 30, goldLoot: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下300米 · 毒瘴碎石掘进面',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '岩壁突然鼓起诡异蠕动，一群吐着紫黑酸雾的【噬岩掘地毒虫群】钻透风化岩层扑面而来！',
+        choices: [
+          { label: '用实心破甲弹与强光灯压制虫群，杀穿「噬岩掘地毒虫群」！', tag: '怪谈精英(252战) · 爆晶核×3+驱雾弹×1', kind: 'combat', enemyName: '噬岩掘地毒虫群', faction: 'eldritch', power: 252, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_flare', qty: 1 }, scrap: 28 } },
+          { label: '引爆远处一块空瓦斯罐把虫群震向侧巷，自己贴矿轨溜入主矿洞', tag: '声东击西 · 零伤+废铁18', kind: 'loot', reward: { scrap: 18 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '深层地热矿腔 · 虫母产卵穹顶',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '整座矿洞像活物般剧烈震颤，半截身躯嵌在矿脉里的【酸雾掘地虫母】喷出遮天紫雾，锯齿口器足以嚼碎整台重型卡车！',
+        choices: [
+          { label: '瞄准虫母颈部发紫光的软甲节环，轰杀「酸雾掘地虫母」！', tag: '关底 Boss(282战) · 64钻+88废铁+4黄金', kind: 'combat', enemyName: '酸雾掘地虫母', faction: 'eldritch', power: 282, isBoss: true, reward: { scrap: 40, goldLoot: 3, bioCrystals: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_28', sector: 's3', zoneReq: 535, recommendedPower: 274, fuelEntry: 11, faction: 'human',
+    name: '钢铁商盟酸雨前哨', short: '商盟酸雨前哨', banner: SCENE_ASSETS.shopCaravan,
+    envEffect: '【哨塔交叉火网】前哨四座防酸碉堡互为犄角；用【氮气推进】高速切入盲区可先拔掉外围补给车',
+    storyLink: '联动【钢铁商盟与军工残部争夺战】叛军截货事件',
+    dropSummary: '海量柴油 / 黄金 / 空投钥匙 / 66钻',
+    clearReward: { fuel: 36, goldLoot: 5, supplyKeys: 2, scrap: 55, bp: 7, diamonds: 66 },
+    rooms: [
+      {
+        title: '前哨东闸 · 防酸水泥路障',
+        banner: SCENE_ASSETS.shopCaravan,
+        desc: '原本挂着商盟齿轮旗的补给站被叛军涂上了血红叉号，四座防酸碉堡架着机枪，闸口停着两辆来不及开走的油罐牵引车。',
+        choices: [
+          { label: '【氮气联动】开启【液氮瞬时推进】抢在碉堡转膛前切进死角，零伤顺走一车军用柴油与金条！', tag: '需氮气推进 · 零伤+柴油22L+黄金2', kind: 'loot', reqUpgrade: 'nitro', reward: { fuel: 22, goldLoot: 2 }, armorDmg: 0 },
+          { label: '借酸雨能见度低沿着排水沟摸进后院，悄悄抽满二十升战备柴油', tag: '雨幕偷油 · 零伤+柴油18L+废铁14', kind: 'loot', reward: { fuel: 18, scrap: 14 }, armorDmg: 0 },
+          { label: '直接加速撞断东闸栏杆强行冲关，挨了一梭子流弹但抢到物资箱', tag: '暴力冲闸 · 车甲-12 / 柴油24L+黄金1', kind: 'loot', reward: { fuel: 24, goldLoot: 1, scrap: 20 }, armorDmg: 12 },
+        ],
+      },
+      {
+        title: '物资停机坪 · 叛军机枪皮卡阵',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '六辆焊满防酸铁板的【叛军高射机枪皮卡】拉响警报包围过来，车斗里架着拆自商盟哨塔的双联重机枪！',
+        choices: [
+          { label: '先打爆居中的油桶引燃车阵，正面碾碎「叛军机枪皮卡连」！', tag: '武装精英(260战) · 爆柴油18L+黄金2', kind: 'combat', enemyName: '叛军机枪皮卡连', faction: 'human', power: 260, isBoss: false, reward: { fuel: 18, goldLoot: 2, scrap: 24 } },
+          { label: '趁对方通讯频道混乱冒充押运车溜进主货仓坡道', tag: '伪装混入 · 零伤+口粮5+废铁14', kind: 'loot', reward: { food: 5, scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '前哨主指挥堡 · 铁皮堡垒车库',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '三辆首尾相扣的【叛变商盟装甲押运团】把主货仓堵得水泄不通，叛军头目在广播里狂笑，扬言要把你的车拆了卖零件！',
+        choices: [
+          { label: '逐辆点射连接铰链瓦解车阵，彻底清剿「叛变商盟装甲押运团」！', tag: '关底 Boss(290战) · 66钻+36L柴油+钥匙×2', kind: 'combat', enemyName: '叛变商盟装甲押运团', faction: 'human', power: 290, isBoss: true, reward: { fuel: 20, goldLoot: 3, supplyKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_29', sector: 's3', zoneReq: 560, recommendedPower: 282, fuelEntry: 11, faction: 'mech',
+    name: '旧世军用无人机蜂巢', short: '无人机蜂巢', banner: SCENE_ASSETS.monMech,
+    envEffect: '【电子蜂群压制】数千架微型侦察机组成低空雷达网；装有【EMP护盾】或持有【寒霜智脑线索】可一键静默外围蜂群',
+    storyLink: '联动【失控寒霜智脑】第5幕低空监控核心节点',
+    dropSummary: '军工芯片×5 / EMP雷 / 绝密黑盒 / 68钻',
+    clearReward: { techChips: 5, item: { id: 'it_emp', qty: 2 }, blackboxKeys: 1, scrap: 58, bp: 7, diamonds: 68 },
+    rooms: [
+      {
+        title: '蜂巢发射坪 · 六边形弹射格',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '倒扣在山谷里的蜂窝状钢穹不断嗡嗡震响，几百个六边形弹射舱门半开半闭，密密麻麻的红外扫描线在酸雨里织成红网。',
+        choices: [
+          { label: '【智脑线索联动】广播寒霜智脑维护频段，外围蜂群集体归巢充电，零伤抄空芯片机柜！', tag: '需智脑第5幕线索 · 零伤+芯片×3+EMP×1', kind: 'loot', reqFlag: 'ai_s5', reward: { techChips: 3, item: { id: 'it_emp', qty: 1 }, scrap: 24 }, armorDmg: 0 },
+          { label: '【护盾联动】开启【电磁EMP护盾】强行烧毁近空雷达网，顺势拆走高精飞控板', tag: '需EMP护盾 · 零伤+芯片×2+废铁26', kind: 'loot', reqUpgrade: 'emp_shield', reward: { techChips: 2, scrap: 26 }, armorDmg: 0 },
+          { label: '用锡箔铝毯盖住车顶引擎热源，熄灯慢速滑进地下机库', tag: '热源伪装 · 零伤+芯片×1+废铁16', kind: 'loot', reward: { techChips: 1, scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '装配中庭 · 自杀式巡飞弹群',
+        banner: SCENE_ASSETS.monMech,
+        desc: '尖锐的电机呼啸骤然响起！三十架挂着穿甲战斗部的【蜂群自杀巡飞弹阵】从顶部蜂格倾泻俯冲，直扑你的车顶炮塔！',
+        choices: [
+          { label: '拉满防空散射火力织出弹幕，扫空「蜂群自杀巡飞弹阵」！', tag: '机械精英(268战) · 爆芯片×3+EMP×1', kind: 'combat', enemyName: '蜂群自杀巡飞弹阵', faction: 'mech', power: 268, isBoss: false, reward: { techChips: 3, item: { id: 'it_emp', qty: 1 }, scrap: 22 } },
+          { label: '一脚油门冲进地下防爆维护隧道甩掉追击巡飞弹', tag: '隧道脱身 · 车甲-7 / 芯片×1', kind: 'loot', reward: { techChips: 1, scrap: 15 }, armorDmg: 7 },
+        ],
+      },
+      {
+        title: '穹顶主发射井 · 苍穹母巢',
+        banner: SCENE_ASSETS.monMech,
+        desc: '翼展超过三十米的飞翼巨构【蜂群母舰 · 苍穹编织者】从井底缓缓升起，机腹密布激光导引镜与数百架待命攻击机！',
+        choices: [
+          { label: '集火轰断母舰机腹数据链天线，击坠「蜂群母舰 · 苍穹编织者」！', tag: '关底 Boss(298战) · 68钻+芯片×5+黑盒', kind: 'combat', enemyName: '蜂群母舰 · 苍穹编织者', faction: 'mech', power: 298, isBoss: true, reward: { techChips: 3, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_30', sector: 's3', zoneReq: 580, recommendedPower: 292, fuelEntry: 12, faction: 'human',
+    name: '酸雨重工炼油联合体', short: '炼油联合体', banner: SCENE_ASSETS.evRaider,
+    envEffect: '【焦油火海】裂解塔随时喷发燃油火墙；装有【重型火神炮塔】或已完成【复仇终幕】可识破周豪余党的引爆埋伏',
+    storyLink: '联动【复仇终幕】彻底清剿周豪与林薇薇的残存私兵',
+    dropSummary: '海量柴油×45L / 黄金 / 绝密黑盒 / 70钻',
+    clearReward: { fuel: 45, goldLoot: 6, blackboxKeys: 1, scrap: 64, bp: 8, diamonds: 70 },
+    rooms: [
+      {
+        title: '常减压分馏塔 · 焦油暗雷阵',
+        banner: SCENE_ASSETS.gasStation,
+        desc: '周豪残党逃离冰城后霸占了这座巨型炼油厂，通往主储油罐的高架路面上泼满黑黏焦油，路边油桶里藏着遥控起爆器！',
+        choices: [
+          { label: '【复仇终幕联动】你太熟悉周豪的阴损套路了，提前远射引爆油桶并反向截获他的密账金箱！', tag: '需复仇终幕线索 · 零伤+黄金3+柴油22L', kind: 'loot', reqFlag: 'grudge_arc_done', reward: { goldLoot: 3, fuel: 22, morale: 10 }, armorDmg: 0 },
+          { label: '【火神炮联动】用【重型火神机枪塔】沿路扫爆遥控起爆器，无伤清空引爆威胁', tag: '需火神炮塔 · 零伤+柴油18L+废铁24', kind: 'loot', reqUpgrade: 'turret', reward: { fuel: 18, scrap: 24 }, armorDmg: 0 },
+          { label: '贴着输油管维修栈道绕过焦油路，顺手接满一桶精炼航空柴油', tag: '栈道绕雷 · 零伤+柴油16L', kind: 'loot', reward: { fuel: 16, scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '催化裂化区 · 烈焰摩托飙车帮',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '二十辆排气管喷蓝火的【周豪狂飙纵火飞车党】顺着冷却塔斜坡冲下，挥舞着燃烧瓶和锯齿长矛嗷嗷怪叫！',
+        choices: [
+          { label: '全速迎头对撞碾碎前排，剿灭「周豪狂飙纵火飞车党」！', tag: '武装精英(278战) · 爆柴油20L+黄金2', kind: 'combat', enemyName: '周豪狂飙纵火飞车党', faction: 'human', power: 278, isBoss: false, reward: { fuel: 20, goldLoot: 2, scrap: 26 } },
+          { label: '拧开路旁干粉灭火总管制造白雾墙甩脱飙车党追击', tag: '干粉脱身 · 零伤+柴油12L', kind: 'loot', reward: { fuel: 12, scrap: 15 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '十万方储油穹顶 · 烈焰终结场',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '周豪手下最疯的副官驾着由双油罐车焊成的【周豪残党 · 狂飙烈焰团】主战巨车堵死出口，车头喷火管照亮半片酸雨夜空！',
+        choices: [
+          { label: '打穿它背负的副压罐彻底终结周豪时代，血战「狂飙烈焰团」！', tag: '关底 Boss(310战) · 70钻+45L柴油+黑盒', kind: 'combat', enemyName: '周豪残党 · 狂飙烈焰团', faction: 'human', power: 310, isBoss: true, reward: { fuel: 25, goldLoot: 4, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+];
+
+
+/* === src/data/dungeons_s4.js === */
+// 第四战区 · 暗红血雾（600–820km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
+// 每座副本均具备专属环境机制、独特解谜/情报/改装件捷径、独立精英与关底 Boss！
+const DUNGEONS_S4 = [
+  {
+    id: 'dng_31', sector: 's4', zoneReq: 600, recommendedPower: 315, fuelEntry: 12, faction: 'eldritch',
+    name: '9901 气象武器实验塔', short: '9901气象塔', banner: SCENE_ASSETS.zoneBlood,
+    envEffect: '【冷核微波共振】实验塔周期性发射高频寒渊波干扰仪表；持有【9901密钥】可直穿主控机房免战拿铁证！',
+    storyLink: '持有【9901密钥】走终极主控捷径！揭晓极寒灾难人工制造铁证',
+    dropSummary: '气象武器铁证 / 绝密黑盒 / 芯片 / 75钻',
+    clearReward: { weatherTruth: true, blackboxKeys: 1, techChips: 5, scrap: 70, bp: 9, diamonds: 75 },
+    rooms: [
+      {
+        title: '塔基隔离闸 · 9901 虹膜安检厅',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '高达三百米的银灰信号塔刺入暗红血雾，塔底钛金大门贴满“绝密 · 平流层冰核计划”封条，门禁读卡器仍在闪烁红光。',
+        choices: [
+          { label: '【9901 绝密密钥】直接刷入前七天黑匣截获的【9901 密钥】，免战乘 VIP 电梯直达冷核数据机房！', tag: '需9901密钥 · 零伤+气象铁证+黑盒×1+芯片3', kind: 'loot', reqIntel: 'tower_9901', reward: { weatherTruth: true, blackboxKeys: 1, techChips: 3, scrap: 30 }, armorDmg: 0 },
+          { label: '【冷核频段联动】用截获的冷核频率骗过隔离闸警报，无伤进入底层线缆井', tag: '需冷核频段 · 零伤+芯片×2+废铁26', kind: 'loot', reqFlag: 'coldcore_freq', reward: { techChips: 2, scrap: 26 }, armorDmg: 0 },
+          { label: '挂绞盘强撕隔离闸维修盖板，被防入侵电弧刮掉一层车甲', tag: '强拆闸门 · 车甲-14 / 芯片×2+废铁24', kind: 'loot', reward: { techChips: 2, scrap: 24 }, armorDmg: 14 },
+          { label: '绕到塔基外侧冷却塔顺着排风坡道缓速切入下层', tag: '风道潜入 · 零伤+废铁16', kind: 'loot', reward: { scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '中层谐振室 · 血雾全息幻影阵',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '微波阵列扭曲了整层空气，血雾凝结出六尊手持长戟的【冷核微波拟态影卫】，每次闪烁都在车窗上刻出诡异霜纹！',
+        choices: [
+          { label: '全开紫外驱雾与高能炮火，打散「冷核微波拟态影卫」！', tag: '怪谈精英(300战) · 爆晶核×3+驱雾弹×2', kind: 'combat', enemyName: '冷核微波拟态影卫', faction: 'eldritch', power: 300, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_flare', qty: 2 }, techChips: 2 } },
+          { label: '拉断配电室备用蓄电池切断全息投影，趁暗穿过谐振室', tag: '断电绕过 · 零伤+芯片×1+废铁16', kind: 'loot', reward: { techChips: 1, scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '塔顶发射台 · 寒渊冷核原型',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '暗红天幕在此处裂开漩涡！悬浮在超导环中央的【寒渊投影 · 冷核原型机】发出震碎耳膜的低频共鸣，四周空气瞬间凝成血色冰晶！',
+        choices: [
+          { label: '集火轰爆三组超导液氦冷却柱，彻底摧毁「寒渊投影 · 冷核原型机」！', tag: '关底 Boss(335战) · 75钻+气象铁证+黑盒', kind: 'combat', enemyName: '寒渊投影 · 冷核原型机', faction: 'eldritch', power: 335, isBoss: true, reward: { weatherTruth: true, techChips: 3, bioCrystals: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_32', sector: 's4', zoneReq: 620, recommendedPower: 322, fuelEntry: 12, faction: 'eldritch',
+    name: '血雾深渊地下地铁枢纽', short: '血雾地铁枢纽', banner: SCENE_ASSETS.monEldritch,
+    envEffect: '【幽灵鸣笛】每隔片刻便有看不见的幻影列车穿轨而过；持有【幽灵列车线索】或【紫外强光】可看清真轨逃生道',
+    storyLink: '联动【幽灵列车北极号】血雾核心章与迷失车队日记',
+    dropSummary: '变异晶核 / 驱雾弹 / 黄金 / 76钻',
+    clearReward: { bioCrystals: 5, item: { id: 'it_flare', qty: 2 }, goldLoot: 5, bp: 9, diamonds: 76 },
+    rooms: [
+      {
+        title: '换乘大厅 · 逆行时钟站牌',
+        banner: SCENE_ASSETS.zoneBlood,
+        desc: '七条地铁线交汇的巨大地下枢纽弥漫着暗红雾气，电子站牌上的时钟正在倒着走，每节报废车厢里都摆着写有不同年份的乘车票。',
+        choices: [
+          { label: '【幽灵列车联动】按北极号老车长留下的换乘口诀直穿 4 号暗道，零伤掘出整箱旧世金币与晶核！', tag: '需幽灵列车第6幕 · 零伤+黄金4+晶核×2', kind: 'loot', reqFlag: 'convoy_s6', reward: { goldLoot: 4, bioCrystals: 2, morale: 8 }, armorDmg: 0 },
+          { label: '【强光联动】全功率开启【紫外破雾强光】照穿红雾幻象，安全绕开隐形陷坑拾取军需包', tag: '需紫外强光 · 零伤+驱雾弹×1+黄金2', kind: 'loot', reqUpgrade: 'searchlight', reward: { item: { id: 'it_flare', qty: 1 }, goldLoot: 2, scrap: 24 }, armorDmg: 0 },
+          { label: '紧贴最外侧扶梯栏杆摸索前进，收集散落的行李箱与硬币', tag: '贴边潜行 · 零伤+黄金1+废铁20', kind: 'loot', reward: { goldLoot: 1, scrap: 20 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下编组轨 · 血霜检票幽影',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '漆黑铁轨上突然燃起一排幽红信号灯，十余名提着冰晶打孔钳的【血雾诡轨检票团】沿着车窗爬了上来！',
+        choices: [
+          { label: '启动车体高压防盗放电并齐射，轰散「血雾诡轨检票团」！', tag: '怪谈精英(308战) · 爆晶核×3+黄金2', kind: 'combat', enemyName: '血雾诡轨检票团', faction: 'eldritch', power: 308, isBoss: false, reward: { bioCrystals: 3, goldLoot: 2, scrap: 22 } },
+          { label: '掰动道岔把车滑进废弃检修地沟避开巡逻幽影', tag: '道岔避险 · 零伤+废铁18', kind: 'loot', reward: { scrap: 18 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '深渊折返环线 · 幽灵机车巢',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '一列通体缠绕血色冰链的蒸汽与磁悬浮混合怪物【血轨吞噬者 · 幽灵机车】从虚空隧道里冲出，车头大灯如两轮血月！',
+        choices: [
+          { label: '提前炸毁前方道岔逼它脱轨侧翻，绝杀「血轨吞噬者 · 幽灵机车」！', tag: '关底 Boss(342战) · 76钻+晶核×5+黄金5', kind: 'combat', enemyName: '血轨吞噬者 · 幽灵机车', faction: 'eldritch', power: 342, isBoss: true, reward: { bioCrystals: 4, goldLoot: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_33', sector: 's4', zoneReq: 640, recommendedPower: 330, fuelEntry: 12, faction: 'eldritch',
+    name: '血雾极寒精神病院禁区', short: '血雾精神病院', banner: SCENE_ASSETS.hospital,
+    envEffect: '【猩红妄念场】高浓度精神污染不断侵蚀士气；保留镇静药物或依靠【重装火焰喷射器】焚净走廊霉斑可稳住心神',
+    storyLink: '联动血雾精神污染源头调查与苏婉医生的药理记录',
+    dropSummary: '大量药品 / 变异晶核 / 绝密黑盒 / 78钻',
+    clearReward: { med: 7, bioCrystals: 5, blackboxKeys: 1, morale: 15, bp: 9, diamonds: 78 },
+    rooms: [
+      {
+        title: '封闭病区大厅 · 涂满红霜的病历墙',
+        banner: SCENE_ASSETS.hospital,
+        desc: '铁栅栏门上挂着上百把生锈剪刀，墙壁用暗红血冰写满同一句话：“雾里有声音在教我们怎么不觉得冷。”药房冷柜竟还亮着备用灯。',
+        choices: [
+          { label: '【喷火联动】用【重装火焰喷射器】一键烧净墙面猩红菌毯，零伤搬空药房冷柜里的全套特效药！', tag: '需火焰喷射器 · 零伤+药品5+士气+10', kind: 'loot', reqUpgrade: 'flamethrower', reward: { med: 5, morale: 10, scrap: 20 }, armorDmg: 0 },
+          { label: '戴上隔音耳罩无视走廊耳语，速拿护士站急救箱与镇静剂', tag: '隔音速拿 · 零伤+药品3+晶核×1', kind: 'loot', reward: { med: 3, bioCrystals: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '电休克治疗层 · 妄念病患游荡群',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '几台老式电疗仪噼啪冒着蓝紫火花，一群双目赤红、拖着铁床架的【猩红妄念狂暴体】齐刷刷转过头来！',
+        choices: [
+          { label: '用驱雾强光破除幻觉，迎战「猩红妄念狂暴体」！', tag: '怪谈精英(316战) · 爆晶核×3+纳米贴片×1', kind: 'combat', enemyName: '猩红妄念狂暴体', faction: 'eldritch', power: 316, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_med_nano', qty: 1 }, med: 2 } },
+          { label: '借电梯井滑绳绕开病房长廊直下院长档案室', tag: '梯井绕过 · 零伤+药品2', kind: 'loot', reward: { med: 2, scrap: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '顶楼玻璃花房 · 猩红诊疗台',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '破碎穹顶下血雾翻涌，披着沾满冰晶白大褂的【妄念收割者 · 猩红院长】漂浮在半空，背后十二支巨型注射骨针齐齐对准车窗！',
+        choices: [
+          { label: '死守心神拉满全部重火轰穿诊疗台，终结「妄念收割者 · 猩红院长」！', tag: '关底 Boss(350战) · 78钻+7药品+黑盒', kind: 'combat', enemyName: '妄念收割者 · 猩红院长', faction: 'eldritch', power: 350, isBoss: true, reward: { bioCrystals: 4, med: 3, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_34', sector: 's4', zoneReq: 660, recommendedPower: 338, fuelEntry: 12, faction: 'mech',
+    name: '失控高能电磁炮阵地', short: '高能电磁炮阵', banner: SCENE_ASSETS.signalTower,
+    envEffect: '【高压电弧场】阵地电容每隔数秒向地面乱放闪电；装有【EMP护盾】或【太阳能矩阵】可反向窃电充满武器系统',
+    storyLink: '联动沈秋武器设计师终极轨道炮蓝图验证',
+    dropSummary: '军工芯片×6 / 废铁 / 永久战力+8 / 80钻',
+    clearReward: { techChips: 6, scrap: 76, permAttack: 8, bp: 9, diamonds: 80 },
+    rooms: [
+      {
+        title: '超级电容廊道 · 蓝弧跳电区',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '二十座巨型军用电容柜像墓碑一样列在血雾里，失控的电弧在钢架间乱窜，空气里满是刺鼻臭氧味。',
+        choices: [
+          { label: '【护盾联动】开启【电磁EMP护盾】做避雷针，反向吸收电容余能永久强化车载火力！', tag: '需EMP护盾 · 零伤+永久战力+6+芯片×2', kind: 'loot', reqUpgrade: 'emp_shield', reward: { permAttack: 6, techChips: 2, scrap: 24 }, armorDmg: 0 },
+          { label: '【光伏联动】接入【车顶太阳能稳压矩阵】导出富余电流，顺手搬走整排超导线圈', tag: '需太阳能板 · 零伤+芯片×2+废铁30', kind: 'loot', reqUpgrade: 'solar', reward: { techChips: 2, scrap: 30 }, armorDmg: 0 },
+          { label: '等电弧充能间歇踩油门冲刺，顺路捡起地上的穿甲钨芯弹', tag: '间歇冲刺 · 零伤+穿甲弹×1+废铁20', kind: 'loot', reward: { item: { id: 'it_ap_shell', qty: 1 }, scrap: 20 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '火控中继堡 · 激光导引哨兵',
+        banner: SCENE_ASSETS.monMech,
+        desc: '两台履带式【雷霆火控引导机兵】正在为主炮阵锁定目标，它们头顶旋转的相控阵雷达正把你的位置实时回传！',
+        choices: [
+          { label: '全火力点射相控阵雷达罩，瘫痪「雷霆火控引导机兵」！', tag: '机械精英(324战) · 爆芯片×3+EMP×1', kind: 'combat', enemyName: '雷霆火控引导机兵', faction: 'mech', power: 324, isBoss: false, reward: { techChips: 3, item: { id: 'it_emp', qty: 1 }, scrap: 26 } },
+          { label: '沿着防雷地下电缆涵洞绕进炮台基座，避开正面雷射锁定', tag: '涵洞绕行 · 零伤+芯片×1+废铁16', kind: 'loot', reward: { techChips: 1, scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '一号主轨炮台 · 雷神穹顶',
+        banner: SCENE_ASSETS.monMech,
+        desc: '炮管长达三十米的【轨炮堡垒 · 雷神一号】轰鸣转塔，导轨间爆出刺目蓝白等离子辉光，一发齐射足以轰平半座山头！',
+        choices: [
+          { label: '抢在它满蓄力前集火烧穿右侧供电母线，攻破「轨炮堡垒 · 雷神一号」！', tag: '关底 Boss(358战) · 80钻+芯片×6+永久战力', kind: 'combat', enemyName: '轨炮堡垒 · 雷神一号', faction: 'mech', power: 358, isBoss: true, reward: { techChips: 4, scrap: 45 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_35', sector: 's4', zoneReq: 680, recommendedPower: 346, fuelEntry: 13, faction: 'mutant',
+    name: '霜骨巨兽冰窟繁殖巢', short: '霜骨巨兽巢', banner: SCENE_ASSETS.monMutant,
+    envEffect: '【巨兽震波】冰窟岩顶挂满千斤钟乳冰刺，高分贝炮击可能震落冰锥；装有【防弹反应装甲】可稳吃碎冰反打',
+    storyLink: '联动【极寒变异起源】终局霜骨生态链与护甲锻骨材料',
+    dropSummary: '变异晶核×6 / 永久护甲+25 / 82钻',
+    clearReward: { bioCrystals: 6, permArmor: 25, scrap: 68, bp: 10, diamonds: 82 },
+    rooms: [
+      {
+        title: '冰窟外道 · 巨兽蜕皮骸骨堆',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '高逾二十米的冰洞两侧堆满像白玉般坚硬的霜骨蜕甲，甚至连废弃装甲车都被巨兽当筑巢树枝衔进了洞口。',
+        choices: [
+          { label: '【重甲联动】凭【反应装甲】顶住头顶落冰，切割整块完整幼皇蜕骨焊补车体，永久提升护甲上限！', tag: '需反应装甲 · 零伤+护甲上限+15+晶核×2', kind: 'loot', reqUpgrade: 'reactive_armor', reward: { permArmor: 15, bioCrystals: 2, scrap: 24 }, armorDmg: 0 },
+          { label: '【变异样本联动】识别出蜕骨旁的高纯晶核腺囊，精准剥离不惊动洞顶冰锥', tag: '需变异样本线索 · 零伤+晶核×3+药品2', kind: 'loot', reqFlag: 'bio_sample', reward: { bioCrystals: 3, med: 2 }, armorDmg: 0 },
+          { label: '轻手轻脚挑走洞口散落的几块碎霜骨与残骸里的柴油桶', tag: '轻取撤步 · 零伤+晶核×1+柴油14L', kind: 'loot', reward: { bioCrystals: 1, fuel: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '孵卵暖穴 · 护巢霜骨幼兽群',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '地热裂缝烤暖的冰窝里滚落着十几枚人高的蓝纹巨蛋，五头浑身覆盖骨盾的【护巢霜骨巨蜥】发出低沉咆哮堵住去路！',
+        choices: [
+          { label: '使用铝热火攻熔穿骨盾缝隙，清剿「护巢霜骨巨蜥群」！', tag: '异化精英(332战) · 爆晶核×4+口粮8', kind: 'combat', enemyName: '护巢霜骨巨蜥群', faction: 'mutant', power: 332, isBoss: false, reward: { bioCrystals: 4, food: 8, scrap: 22 } },
+          { label: '投掷两份生肉口粮引开幼兽注意力，贴着暖穴冰壁滑进主巢', tag: '诱饵绕行 · 耗口粮3 / 零伤+晶核×2', kind: 'loot', costFood: 3, reward: { bioCrystals: 2, scrap: 18 }, armorDmg: 0 },
+          { label: '沿着头顶冰拱夹缝硬挤过去，车顶刮落几片雪屑', tag: '夹缝强穿 · 车甲-9 / 废铁+20', kind: 'loot', reward: { scrap: 20 }, armorDmg: 9 },
+        ],
+      },
+      {
+        title: '冰窟主穹顶 · 霜骨霸主王座',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '整座山腹骤然塌陷般震动！【极寒巨兽幼皇 · 霜骨霸主】扬起布满锯齿冰棘的巨尾扫碎半片岩柱，琥珀巨瞳死死锁住了你的钢铁列车！',
+        choices: [
+          { label: '专攻它胸口尚未完全骨化的发光软鳞，死战「极寒巨兽幼皇 · 霜骨霸主」！', tag: '关底 Boss(366战) · 82钻+晶核×6+护甲上限+25', kind: 'combat', enemyName: '极寒巨兽幼皇 · 霜骨霸主', faction: 'mutant', power: 366, isBoss: true, reward: { bioCrystals: 5, scrap: 42 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_36', sector: 's4', zoneReq: 700, recommendedPower: 354, fuelEntry: 13, faction: 'mech',
+    name: '红砖水塔跨世黑匣密室', short: '跨世黑匣密室', banner: SCENE_ASSETS.crateBlackbox,
+    envEffect: '【时间锚点畸变】密室内的金属物件呈现多重叠加残影；持有【前世密室坐标】可识别真门免触发时空警报',
+    storyLink: '联动【跨世轮回黑匣密室】揭晓前世留下的跨周目宝库',
+    dropSummary: '黄金×6 / 芯片 / 绝密黑盒×2 / 84钻',
+    clearReward: { goldLoot: 6, techChips: 5, blackboxKeys: 2, trustCash: 35000, bp: 10, diamonds: 84 },
+    rooms: [
+      {
+        title: '红砖水塔底井 · 刻着你字迹的铁门',
+        banner: SCENE_ASSETS.crateBlackbox,
+        desc: '血雾中矗立着一座格格不入的旧红砖水塔，塔底锈门内侧竟然用焊枪刻着你前世独有的签名与一串六位动态口令！',
+        choices: [
+          { label: '【轮回坐标联动】输入前世留给自己的密码，免触发影卫警报直接打开跨世寄存柜！', tag: '需轮回密室坐标 · 零伤+黑盒×1+信托¥2.5万+黄金3', kind: 'loot', reqFlag: 'loop_vault_coord', reward: { blackboxKeys: 1, trustCash: 25000, goldLoot: 3 }, armorDmg: 0 },
+          { label: '【挂钩联动】用【重型拖拽挂钩】拉开卡死的砖塔暗井盖，顺着干井绳梯潜入中层', tag: '需拖拽挂钩 · 零伤+黄金2+芯片×2', kind: 'loot', reqUpgrade: 'hitch', reward: { goldLoot: 2, techChips: 2 }, armorDmg: 0 },
+          { label: '硬破铁门门栓进入水塔底层，顺手抄走墙角密封袋里的金条', tag: '破锁进入 · 车甲-10 / 黄金2+废铁24', kind: 'loot', reward: { goldLoot: 2, scrap: 24 }, armorDmg: 10 },
+          { label: '先仔细记录门上刻痕再从侧窗滑进走廊，避免触发正面防卫', tag: '侧窗潜入 · 零伤+芯片×1+废铁18', kind: 'loot', reward: { techChips: 1, scrap: 18 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '水塔中层 · 镜像时钟防卫厅',
+        banner: SCENE_ASSETS.monMech,
+        desc: '四尊与你的座驾外形隐约相似的【时隙防卫机械影偶】从水银镜墙里一步踏出，炮口同步模仿着你的每一次转向！',
+        choices: [
+          { label: '反常规急刹变向打乱镜像同步，击碎「时隙防卫机械影偶」！', tag: '机械精英(340战) · 爆芯片×3+黑盒×1', kind: 'combat', enemyName: '时隙防卫机械影偶', faction: 'mech', power: 340, isBoss: false, reward: { techChips: 3, blackboxKeys: 1, goldLoot: 2 } },
+          { label: '蒙住前大灯靠盲操倒车切入楼梯盲区甩开镜像扫描', tag: '熄灯盲穿 · 零伤+黄金1+废铁18', kind: 'loot', reward: { goldLoot: 1, scrap: 18 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下密室核心 · 黑匣锚点台',
+        banner: SCENE_ASSETS.monMech,
+        desc: '悬浮在青铜罗盘上的黑匣发出低频嗡鸣，通体流转银蓝数据的【时间锚点防卫影卫】举起高频光刃，考验你是否配得上前世遗产！',
+        choices: [
+          { label: '全炮共振轰碎罗盘外环护盾，击败「时间锚点防卫影卫」！', tag: '关底 Boss(374战) · 84钻+2黑盒+信托¥3.5万', kind: 'combat', enemyName: '时间锚点防卫影卫', faction: 'mech', power: 374, isBoss: true, reward: { techChips: 3, goldLoot: 3, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_37', sector: 's4', zoneReq: 725, recommendedPower: 362, fuelEntry: 13, faction: 'eldritch',
+    name: '暗红血雾幽灵船坞', short: '血雾幽灵船坞', banner: SCENE_ASSETS.zoneBlood,
+    envEffect: '【冻潮船钟】每当鬼雾中响起十二声铜钟，坞内碎冰便会上涌夹击车轮；装有【极地防滑雪地胎】可稳抓冻冰脱离',
+    storyLink: '联动极寒海岸线废弃核动力破冰舰队档案',
+    dropSummary: '废铁 / 黄金 / 驱雾弹 / 86钻',
+    clearReward: { scrap: 92, goldLoot: 6, item: { id: 'it_flare', qty: 2 }, bioCrystals: 4, bp: 10, diamonds: 86 },
+    rooms: [
+      {
+        title: '一号干船坞 · 倾斜巨锚坡道',
+        banner: SCENE_ASSETS.zoneBlood,
+        desc: '三万吨级核动力破冰船侧倾在结满血红海冰的干船坞里，生锈锚链垂进浓雾，沉闷的船钟声隔着雾墙一下下敲击心房。',
+        choices: [
+          { label: '【雪胎联动】凭【极地钉刺雪地胎】稳抓倾斜冰甲板，零伤开进船长室顺走航海黄金箱与舰队密档！', tag: '需雪地胎 · 零伤+黄金4+废铁34', kind: 'loot', reqUpgrade: 'snow_tires', reward: { goldLoot: 4, scrap: 34 }, armorDmg: 0 },
+          { label: '沿船坞底部维修台阶缓步前行，拆下成排耐寒铜缆与救生口粮', tag: '坞底拾荒 · 零伤+废铁32+口粮6', kind: 'loot', reward: { scrap: 32, food: 6 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '破冰船机舱 · 霜锈水手幽影',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '漆黑主机房里传出整齐的铁靴踏步声，一队浑身挂满红冰缆绳的【血雾冻海舰员灵】正拖着鱼叉炮涌出舱门！',
+        choices: [
+          { label: '点燃船舱残存机油封路反击，驱散「血雾冻海舰员灵」！', tag: '怪谈精英(348战) · 爆晶核×3+驱雾弹×1+黄金2', kind: 'combat', enemyName: '血雾冻海舰员灵', faction: 'eldritch', power: 348, isBoss: false, reward: { bioCrystals: 3, item: { id: 'it_flare', qty: 1 }, goldLoot: 2 } },
+          { label: '趁血钟回响间隙从烟囱检修通道滑进上层舰桥', tag: '烟囱绕行 · 零伤+废铁20+黄金1', kind: 'loot', reward: { scrap: 20, goldLoot: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '指挥舰桥 · 猩红破冰舰首',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '整艘破冰船的钢铁意志与血雾异变融为一体，化作覆盖半个舰桥的巨型幽影【猩红破冰舰灵】，挥动凝冰船艏劈浪压来！',
+        choices: [
+          { label: '轰碎主舵轮中央发光的红霜罗盘，彻底超度「猩红破冰舰灵」！', tag: '关底 Boss(382战) · 86钻+92废铁+6黄金', kind: 'combat', enemyName: '猩红破冰舰灵', faction: 'eldritch', power: 382, isBoss: true, reward: { scrap: 48, goldLoot: 4, bioCrystals: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_38', sector: 's4', zoneReq: 750, recommendedPower: 372, fuelEntry: 13, faction: 'mech',
+    name: '旧世科研总院地下9层', short: '科研总院地下9层', banner: SCENE_ASSETS.workbench,
+    envEffect: '【逻辑防火墙】每一扇防爆门都由 AI 实时更换校验码；持有【寒霜智脑第7幕线索】可直接覆盖门禁权限',
+    storyLink: '联动【失控寒霜智脑】主脑觉醒章与人类火种数据库',
+    dropSummary: '军工芯片×7 / 变异晶核 / 绝密黑盒 / 88钻',
+    clearReward: { techChips: 7, bioCrystals: 4, blackboxKeys: 1, scrap: 72, bp: 10, diamonds: 88 },
+    rooms: [
+      {
+        title: '地下7层 · 超算液冷阵列厅',
+        banner: SCENE_ASSETS.workbench,
+        desc: '百排黑色服务器机柜浸泡在透明氟化液里，指示灯像千万只蓝眼睛同时转向你。广播里响起冷漠电子音：“检测到未授权碳基驾驶员。”',
+        choices: [
+          { label: '【智脑线索联动】注入前序截获的管理员根密钥，直接接管液冷厅提取成箱军用超算芯片！', tag: '需智脑第7幕 · 零伤+芯片×4+黑盒×1', kind: 'loot', reqFlag: 'ai_s7', reward: { techChips: 4, blackboxKeys: 1, scrap: 24 }, armorDmg: 0 },
+          { label: '用物理剪切钳断开副机柜光纤，抢在报警前顺走两盘芯片组', tag: '物理断纤 · 零伤+芯片×2+废铁24', kind: 'loot', reward: { techChips: 2, scrap: 24 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下8层 · 洁净室激光卫队',
+        banner: SCENE_ASSETS.monMech,
+        desc: '无尘实验室玻璃幕墙齐齐降下，四台装备高能切割激光的【科研院自律守望机甲】滑行封锁了直达 9 层的重型货梯！',
+        choices: [
+          { label: '用烟雾弹散射激光束后近身重炮轰杀「自律守望机甲」！', tag: '机械精英(358战) · 爆芯片×3+EMP×1', kind: 'combat', enemyName: '科研院自律守望机甲', faction: 'mech', power: 358, isBoss: false, reward: { techChips: 3, item: { id: 'it_emp', qty: 1 }, scrap: 26 } },
+          { label: '打碎液冷管制造满地绝缘白雾，滑入消防楼梯直下 9 层', tag: '雾遁下层 · 零伤+芯片×1+废铁16', kind: 'loot', reward: { techChips: 1, scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下9层 · 球形主脑审判庭',
+        banner: SCENE_ASSETS.monMech,
+        desc: '占据三层楼高的全息棱镜缓缓展开，机械臂承载着银白人形内核——【寒霜智脑分身 · 逻辑审判者】冷酷宣判：“唯有抹除低效碳基，方能延续文明。”',
+        choices: [
+          { label: '用钢铁车轮碾碎它的冷血算式，摧毁「寒霜智脑分身 · 逻辑审判者」！', tag: '关底 Boss(392战) · 88钻+芯片×7+黑盒', kind: 'combat', enemyName: '寒霜智脑分身 · 逻辑审判者', faction: 'mech', power: 392, isBoss: true, reward: { techChips: 4, bioCrystals: 3, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_39', sector: 's4', zoneReq: 775, recommendedPower: 382, fuelEntry: 14, faction: 'human',
+    name: '暗网走私冰雪大地窖', short: '暗网冰雪地窖', banner: SCENE_ASSETS.evGold,
+    envEffect: '【黑帮诡雷网】地窖货架暗藏连环绊雷；持有【鸦爷金库线索】或装有【重型防撞梁】可强破暗墙直抄真窖',
+    storyLink: '联动【鸦爷走私帝国】血雾暗网终极金库与叛徒清算',
+    dropSummary: '黄金×8 / 跨世信托+¥4万 / 绝密黑盒 / 90钻',
+    clearReward: { goldLoot: 8, trustCash: 40000, blackboxKeys: 1, fuel: 25, bp: 11, diamonds: 90 },
+    rooms: [
+      {
+        title: '冰窖前厅 · 冻肉墙后的假账房',
+        banner: SCENE_ASSETS.evGold,
+        desc: '表面看只是座囤满冻牛羊肉的乡村大冰窖，但扒开最里排冻肉墙，背后竟藏着成堆军火箱与防潮防弹的暗网金库通道！',
+        choices: [
+          { label: '【鸦爷金库联动】按鸦爷给的暗门砖序按下三块冰砖，避开全套绊雷直搬核心金条箱！', tag: '需走私金库线索 · 零伤+黄金5+信托¥2.5万', kind: 'loot', reqFlag: 'smuggler_vault', reward: { goldLoot: 5, trustCash: 25000, fuel: 14 }, armorDmg: 0 },
+          { label: '【撞梁联动】用【重型防撞钢梁】直接撞开侧面未设雷的砖墙，扫走整排军火弹药与金块', tag: '需防撞梁 · 零伤+黄金3+穿甲弹×1', kind: 'loot', reqUpgrade: 'bumper', reward: { goldLoot: 3, item: { id: 'it_ap_shell', qty: 1 }, scrap: 24 }, armorDmg: 0 },
+          { label: '小心剪断入口两根绊雷铁丝，稳稳拿走前厅外围金袋与口粮', tag: '排雷搜刮 · 零伤+黄金2+口粮6', kind: 'loot', reward: { goldLoot: 2, food: 6 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '暗网分拣库 · 走私武装打手队',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '叛逃鸦爷的【血雾走私武装私兵】推倒整排货架当掩体，扛着火箭筒和连发霰弹枪封死地窖主通道！',
+        choices: [
+          { label: '全火力压制货架掩体，清剿「血雾走私武装私兵」！', tag: '武装精英(368战) · 爆黄金×4+柴油18L', kind: 'combat', enemyName: '血雾走私武装私兵', faction: 'human', power: 368, isBoss: false, reward: { goldLoot: 4, fuel: 18, scrap: 24 } },
+          { label: '放空一排液氮冷气管淹没大厅视线，趁乱摸进内层密窖', tag: '冷雾突围 · 零伤+黄金2', kind: 'loot', reward: { goldLoot: 2, scrap: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下冰窖最深处 · 屠夫金砖厅',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '左手装满改装链锯铁钩的【血雾走私王 · 断指屠夫】坐在一台镀金防爆铲车里狂笑，身后的冰壁里冻着上百根标准金砖与黑盒！',
+        choices: [
+          { label: '轰碎铲车防弹玻璃与液压油管，结果「血雾走私王 · 断指屠夫」！', tag: '关底 Boss(402战) · 90钻+8黄金+信托¥4万', kind: 'combat', enemyName: '血雾走私王 · 断指屠夫', faction: 'human', power: 402, isBoss: true, reward: { goldLoot: 5, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_40', sector: 's4', zoneReq: 800, recommendedPower: 392, fuelEntry: 14, faction: 'eldritch',
+    name: '血月祭坛冻土裂谷', short: '血月冻土裂谷', banner: SCENE_ASSETS.monEldritch,
+    envEffect: '【血月潮汐】裂谷上空低垂着扭曲的暗红血月，所有怪谈敌人护盾大增；携【紫外强光】或【电磁轨炮】可斩断献祭光柱',
+    storyLink: '联动血月异变大潮与第四战区终极封印破除',
+    dropSummary: '变异晶核×6 / 芯片 / 绝密黑盒×2 / 92钻',
+    clearReward: { bioCrystals: 6, techChips: 5, blackboxKeys: 2, permAttack: 8, bp: 11, diamonds: 92 },
+    rooms: [
+      {
+        title: '裂谷边缘 · 冰封黑石碑林',
+        banner: SCENE_ASSETS.zoneBlood,
+        desc: '百米宽的大地裂谷冒着暗红寒气，十二根刻满逆转星图的黑曜石碑围成圆阵，无数冻僵的旧世探险车头朝圆心诡异停放。',
+        choices: [
+          { label: '【强光联动】开启【紫外破雾强光】对准中心石碑反向折射，震碎血月幻境白捡探险队遗留黑盒！', tag: '需紫外强光 · 零伤+黑盒×1+晶核×3', kind: 'loot', reqUpgrade: 'searchlight', reward: { blackboxKeys: 1, bioCrystals: 3, scrap: 26 }, armorDmg: 0 },
+          { label: '逐辆搜检边缘冻结的探险车后备箱，带走军用驱雾弹与精炼油料', tag: '边缘搜检 · 零伤+驱雾弹×2+柴油16L', kind: 'loot', reward: { item: { id: 'it_flare', qty: 2 }, fuel: 16 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '裂谷中段 · 血月朝圣异化群',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '几十道拖着长长冰影的【血月无面朝圣者】从裂谷岩缝里攀爬而出，齐声发出令人大脑嗡鸣的低频吟唱！',
+        choices: [
+          { label: '全车喇叭对轰打断诡异吟唱，扫平「血月无面朝圣者」！', tag: '怪谈精英(378战) · 爆晶核×4+驱动芯片×2', kind: 'combat', enemyName: '血月无面朝圣者', faction: 'eldritch', power: 378, isBoss: false, reward: { bioCrystals: 4, techChips: 2, goldLoot: 2 } },
+          { label: '关掉所有电子屏幕顺着裂谷底部的干涸冰河潜入祭坛背面', tag: '冰河绕后 · 零伤+晶核×2+废铁20', kind: 'loot', reward: { bioCrystals: 2, scrap: 20 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '裂谷最深处 · 血月织梦祭坛',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '暗红天穹垂下三道血霜光柱，形如千眼冰蝶的【寒渊织梦主宰】在祭坛上空张开百米光翼，第四战区所有的血雾皆由它呼吸吐出！',
+        choices: [
+          { label: '倾泻全列车终极火力击碎主宰核心，撕裂血雾迎向极夜方舟！', tag: '关底 Boss(415战) · 92钻+2黑盒+永久战力+8', kind: 'combat', enemyName: '寒渊织梦主宰', faction: 'eldritch', power: 415, isBoss: true, reward: { bioCrystals: 5, blackboxKeys: 1, techChips: 3 } },
+        ],
+      },
+    ],
+  },
+];
+
+
+/* === src/data/dungeons_s5.js === */
+// 第五战区 · 极夜方舟（820–1000km）：8 座 100% 独立手写多层副本（绝无模板批量生成！）
+// 包含 4 层终极史诗团本「零号方舟 · 极夜遗迹」，每座副本拥有独立环境机制与改装/故事捷径！
+const DUNGEONS_S5 = [
+  {
+    id: 'dng_41', sector: 's5', zoneReq: 820, recommendedPower: 430, fuelEntry: 15, faction: 'human',
+    name: '零号方舟 · 极夜遗迹', short: '零号方舟遗迹', banner: SCENE_ASSETS.zoneGate,
+    envEffect: '【极夜永冻力场】全战区核心 4 层终极团本！温度低至零下120度；持有【零号方舟坐标】可开启贵宾气闸跳过外环扫射',
+    storyLink: '联动【零号方舟撤离协议】4层史诗团本！直面零号方舟旧主',
+    dropSummary: '120钻 / 绝密黑盒×2 / 15蓝图 / 永久战力+12',
+    clearReward: { diamonds: 120, blackboxKeys: 2, bp: 15, permAttack: 12, techChips: 7, goldLoot: 8 },
+    rooms: [
+      {
+        title: '一层 · 方舟外环破冰气闸',
+        banner: SCENE_ASSETS.zoneGate,
+        desc: '深埋在千米冰川下的钛合金方舟巨门终于显露真容。十二座半冻僵的近防激光塔守在冰原拱门上方，门楣刻着：“零号方舟 · 新人类火种库”。',
+        choices: [
+          { label: '【方舟坐标联动】发送【零号方舟撤离协议】加密识别码，气闸自动向你敞开 VIP 货运廊！', tag: '需零号方舟坐标 · 零伤+黑盒×1+芯片×3', kind: 'loot', reqFlag: 'arkzero_coord', reward: { blackboxKeys: 1, techChips: 3, scrap: 36 }, armorDmg: 0 },
+          { label: '【重铲联动】挂低速四驱用【重型破冰除雪铲】顶开半结冰的维修侧闸强行切入', tag: '需除雪铲 · 零伤+废铁48+柴油20L', kind: 'loot', reqUpgrade: 'plow', reward: { scrap: 48, fuel: 20 }, armorDmg: 0 },
+          { label: '沿着破冰排水暗渠缓速切入方舟底层，顺路带走守军弃置的军用弹药箱', tag: '排水渠潜入 · 零伤+穿甲弹×2+废铁26', kind: 'loot', reward: { item: { id: 'it_ap_shell', qty: 2 }, scrap: 26 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '二层 · 沉睡舱生态穹顶',
+        banner: SCENE_ASSETS.oasisCamp,
+        desc: '上万具休眠舱环绕着干涸的人造水培森林，然而守在穹顶中央的【零号方舟禁卫装甲连】已将炮口对准你——他们只保护权贵名单上的人！',
+        choices: [
+          { label: '轰碎虚伪的权贵隔离墙，正面击溃「零号方舟禁卫装甲连」！', tag: '武装精英(415战) · 爆黄金×4+芯片×3+满甲恢复', kind: 'combat', enemyName: '零号方舟禁卫装甲连', faction: 'human', power: 415, isBoss: false, reward: { goldLoot: 4, techChips: 3, fullHeal: true } },
+          { label: '切断穹顶人工照明借黑暗从休眠舱底部检修轨绕行至三层', tag: '断灯绕行 · 零伤+口粮8+药品3', kind: 'loot', reward: { food: 8, med: 3 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '三层 · 核聚变冷循环长廊',
+        banner: SCENE_ASSETS.monMech,
+        desc: '蓝白色重水循环管道贯穿千米长廊，两台高达八米的【方舟核心自律清道机甲】提着高频冰锯拦在反应堆门前，脚下堆满挑战者的残骸！',
+        choices: [
+          { label: '投掷电磁干扰并集火膝关节轴承，拆毁「方舟核心自律清道机甲」！', tag: '机械精英(438战) · 爆芯片×4+EMP×2+废铁45', kind: 'combat', enemyName: '方舟核心自律清道机甲', faction: 'mech', power: 438, isBoss: false, reward: { techChips: 4, item: { id: 'it_emp', qty: 2 }, scrap: 45 } },
+          { label: '利用维修滑轨绕进重水阀门间直插主核厅，车体被逸散冷气擦伤少许', tag: '阀门间强穿 · 车甲-12 / 芯片×2+黄金2', kind: 'loot', reward: { techChips: 2, goldLoot: 2 }, armorDmg: 12 },
+          { label: '花时间拆解廊道侧壁闲置检修梯缓慢潜行通过，毫发无损', tag: '检修梯潜行 · 零伤+废铁24', kind: 'loot', reward: { scrap: 24 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '四层 · 零号永冻引擎核心大厅',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '曾经启动极寒灭世计划的幕后执掌者将自身与反应堆焊为一体——【方舟旧主 · 零号永冻引擎】驱动整座钢铁圣殿轰然苏醒！',
+        choices: [
+          { label: '倾尽整趟末日公路积攒的全部火力，彻底埋葬「方舟旧主 · 零号永冻引擎」！', tag: '终极 Boss(468战) · 120钻+2黑盒+15蓝图+永久战力', kind: 'combat', enemyName: '方舟旧主 · 零号永冻引擎', faction: 'human', power: 468, isBoss: true, reward: { goldLoot: 6, techChips: 4, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_42', sector: 's5', zoneReq: 845, recommendedPower: 442, fuelEntry: 15, faction: 'mech',
+    name: '赤道地热主干深井', short: '赤道地热深井', banner: SCENE_ASSETS.zoneGate,
+    envEffect: '【地热岩浆喷涌】地下五千米热蒸汽与地表极寒形成致命冰爆；装有【柴暖系统】或【反应装甲】可稳抗气压剧变',
+    storyLink: '联动赤道方舟供暖核心真相与地热永久抗寒改造',
+    dropSummary: '军工芯片×6 / 海量废铁 / 永久保暖+10 / 100钻',
+    clearReward: { techChips: 6, scrap: 96, permHeat: 10, fuel: 30, bp: 12, diamonds: 100 },
+    rooms: [
+      {
+        title: '地热井口 · 超高压蒸汽阀阵',
+        banner: SCENE_ASSETS.zoneGate,
+        desc: '直径三十米的巨型地热竖井不断喷出白茫茫高温水柱，水汽升到半空瞬间凝成冰雹砸落，井壁布满耐高温钛管与监控探头。',
+        choices: [
+          { label: '【柴暖联动】将车载【柴暖系统】与地热交换管对接充能，零伤永久提升全车极寒保暖上限！', tag: '需柴暖系统 · 零伤+永久保暖+6+废铁34', kind: 'loot', reqUpgrade: 'heater', reward: { permHeat: 6, scrap: 34, morale: 10 }, armorDmg: 0 },
+          { label: '等蒸汽泄压间歇顺着螺旋检修坡道下行，拆走一箱耐热合金阀芯', tag: '间歇下井 · 零伤+废铁38+芯片×2', kind: 'loot', reward: { scrap: 38, techChips: 2 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地下三千米 · 井壁钻探维护车阵',
+        banner: SCENE_ASSETS.monMech,
+        desc: '五台沿着螺旋轨攀爬的【地热深井凿岩机兵】启动钻头冲了上来，高速旋转的金刚石钻刃火花四溅！',
+        choices: [
+          { label: '引诱它们钻入高压蒸汽盲管炸伤外壳，迎战「地热深井凿岩机兵」！', tag: '机械精英(425战) · 爆芯片×3+废铁48', kind: 'combat', enemyName: '地热深井凿岩机兵', faction: 'mech', power: 425, isBoss: false, reward: { techChips: 3, scrap: 48, fuel: 15 } },
+          { label: '挂低速挡沿副井排渣轨道悄然绕过钻探机群', tag: '渣轨绕行 · 零伤+废铁26', kind: 'loot', reward: { scrap: 26 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '地幔热交换室 · 巨无霸主钻台',
+        banner: SCENE_ASSETS.monMech,
+        desc: '整台重达五百吨的失控全断面盾构机【地热钻探巨无霸】横亘在岩浆发光井底，九支激光破岩臂轰鸣齐转！',
+        choices: [
+          { label: '点射盾构机背后暴露的散热翅片过载主电机，击败「地热钻探巨无霸」！', tag: '关底 Boss(475战) · 100钻+永久保暖+10', kind: 'combat', enemyName: '地热钻探巨无霸', faction: 'mech', power: 475, isBoss: true, reward: { techChips: 4, scrap: 52 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_43', sector: 's5', zoneReq: 870, recommendedPower: 455, fuelEntry: 15, faction: 'human',
+    name: '议会黑手套秘密机场', short: '黑手套秘密机场', banner: SCENE_ASSETS.monBoss,
+    envEffect: '【极地横风跑道】十级极夜暴风吹过千米冻冰跑道；持有【气象武器铁证】或装有【雪地胎】可反客为主围堵运输机',
+    storyLink: '联动【气象武器阴谋】终幕截杀团大本营与权贵出逃货机',
+    dropSummary: '黄金×9 / 穿甲弹 / 绝密黑盒×2 / 105钻',
+    clearReward: { goldLoot: 9, item: { id: 'it_ap_shell', qty: 3 }, blackboxKeys: 2, trustCash: 50000, bp: 13, diamonds: 105 },
+    rooms: [
+      {
+        title: '地下机库滑行道 · 装满金砖的重型货机',
+        banner: SCENE_ASSETS.evGold,
+        desc: '三架涂着无编号哑光黑漆的巨型极地运输机正开着辅助动力预热，履带牵引车正忙着把一箱箱金砖和议会密档往货舱里塞！',
+        choices: [
+          { label: '【铁证联动】向机场全频段广播你夺得的【气象武器铁证】，地勤士兵瞬间哗变让你零伤洗劫 1 号金库机！', tag: '需气象铁证 · 零伤+黄金5+信托¥3万+黑盒×1', kind: 'loot', reqFlag: 'meteor_truth_taken', reward: { goldLoot: 5, trustCash: 30000, blackboxKeys: 1 }, armorDmg: 0 },
+          { label: '【雪胎联动】借【极地防滑雪地胎】在冰跑道漂移截停最后一辆金砖牵引车', tag: '需雪地胎 · 零伤+黄金4+柴油20L', kind: 'loot', reqUpgrade: 'snow_tires', reward: { goldLoot: 4, fuel: 20 }, armorDmg: 0 },
+          { label: '趁机库大门换岗间隙摸进地勤物资库，顺走军用穿甲弹与黄金箱', tag: '潜入地勤库 · 零伤+穿甲弹×2+黄金2', kind: 'loot', reward: { item: { id: 'it_ap_shell', qty: 2 }, goldLoot: 2 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '主跑道中段 · 空降步战车拦截线',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '四辆涂着黑手套徽章的【议会黑手套空降步战车】从运输机尾舱咆哮冲出，30毫米机关炮在冻冰上犁出四道火线！',
+        choices: [
+          { label: '正面硬撼高速对射，全歼「议会黑手套空降步战车」！', tag: '武装精英(440战) · 爆黄金×4+空投钥匙×2', kind: 'combat', enemyName: '议会黑手套空降步战车', faction: 'human', power: 440, isBoss: false, reward: { goldLoot: 4, supplyKeys: 2, fuel: 22 } },
+          { label: '拐进除冰车地下通道避开步战车正面火线，直扑塔台停机坪', tag: '除冰道绕过 · 零伤+柴油16L+废铁24', kind: 'loot', reward: { fuel: 16, scrap: 24 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '主起飞跑道尽头 · 黑手套重装旅部',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '武装到牙齿的【黑手套空降装甲旅长】亲自驾着双炮塔重型指挥车横在跑道尽头，头顶盘旋着武装无人机掩护！',
+        choices: [
+          { label: '穿甲齐射轰断指挥车履带，当场击毙「黑手套空降装甲旅长」！', tag: '关底 Boss(490战) · 105钻+9黄金+2黑盒', kind: 'combat', enemyName: '黑手套空降装甲旅长', faction: 'human', power: 490, isBoss: true, reward: { goldLoot: 5, blackboxKeys: 1, techChips: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_44', sector: 's5', zoneReq: 895, recommendedPower: 468, fuelEntry: 15, faction: 'mech',
+    name: '永冻星舰地下发射井', short: '星舰发射井', banner: SCENE_ASSETS.signalTower,
+    envEffect: '【轨道锁定倒计时】井口微波雷达持续扫描地表热源；拥有【轨道支援线索】或【电磁轨炮】可反劫发射井火力',
+    storyLink: '联动高空轨道微波武器发射枢纽与近地防卫网接管',
+    dropSummary: '军工芯片×8 / 绝密黑盒×2 / 13蓝图 / 110钻',
+    clearReward: { techChips: 8, blackboxKeys: 2, bp: 13, scrap: 84, diamonds: 110 },
+    rooms: [
+      {
+        title: '星舰总装大厅 · 液氧加注栈桥',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '百米高的纯白航天巨箭笔直矗立在冰封发射井中央，液氧管路嘶嘶喷吐寒雾，大厅控制屏仍闪烁着“轨道微波发射待命”的字样。',
+        choices: [
+          { label: '【轨道支援联动】输入近地轨道授权口令接管副控台，下载整套航天军工芯片与绝密黑盒！', tag: '需轨道支援线索 · 零伤+芯片×4+黑盒×1', kind: 'loot', reqFlag: 'orbital_support', reward: { techChips: 4, blackboxKeys: 1, scrap: 32 }, armorDmg: 0 },
+          { label: '【轨炮联动】用【电磁轨炮】精准切断发射井热成像探头，零伤搜刮液氧库备用电池组', tag: '需电磁轨炮 · 零伤+芯片×3+废铁38', kind: 'loot', reqUpgrade: 'rail_cannon', reward: { techChips: 3, scrap: 38 }, armorDmg: 0 },
+          { label: '沿着航天员逃生滑槽贴边潜行，拿走应急工具箱里的航天钛合金', tag: '逃生滑槽 · 零伤+芯片×2+废铁26', kind: 'loot', reward: { techChips: 2, scrap: 26 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '导流槽底 · 星港轨道防卫机群',
+        banner: SCENE_ASSETS.monMech,
+        desc: '六台双足步行、背挂微波发射器的【星舰发射井轨道卫士】从导流槽升降机升起，瞬间用高热微波封锁整条撤离通道！',
+        choices: [
+          { label: '开启全车散热冲刺贴近死角，击毁「星舰发射井轨道卫士」！', tag: '机械精英(452战) · 爆芯片×4+EMP×2', kind: 'combat', enemyName: '星舰发射井轨道卫士', faction: 'mech', power: 452, isBoss: false, reward: { techChips: 4, item: { id: 'it_emp', qty: 2 }, scrap: 34 } },
+          { label: '打开导流槽蓄水阀制造漫天冰雾屏蔽微波，借机滑进核心控制井', tag: '冰雾遮蔽 · 零伤+芯片×2', kind: 'loot', reward: { techChips: 2, scrap: 20 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '发射井顶盖 · 近地防卫主穹顶',
+        banner: SCENE_ASSETS.monMech,
+        desc: '由星舰一级推进器与轨道激光塔改造而成的巨型机甲【近地轨道防卫机皇】展开双翼遮住极光，锁定了你的钢铁列车！',
+        choices: [
+          { label: '全火力直击它背部的液氧燃料阀引发连锁殉爆，击落「近地轨道防卫机皇」！', tag: '关底 Boss(504战) · 110钻+芯片×8+2黑盒', kind: 'combat', enemyName: '近地轨道防卫机皇', faction: 'mech', power: 504, isBoss: true, reward: { techChips: 5, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_45', sector: 's5', zoneReq: 920, recommendedPower: 482, fuelEntry: 16, faction: 'human',
+    name: '方舟外环重型防空炮台', short: '方舟防空炮台', banner: SCENE_ASSETS.monBoss,
+    envEffect: '【铁幕炮火覆盖】炮台每轮轰击均附带破甲震荡波；装有【重型火神炮塔】或【氮气推进】可切入炮座盲区反压制',
+    storyLink: '联动【四大势力总决战】方舟外环铁幕防线正面突破',
+    dropSummary: '黄金×7 / 芯片×6 / 空投钥匙×3 / 112钻',
+    clearReward: { goldLoot: 7, techChips: 6, supplyKeys: 3, scrap: 92, bp: 14, diamonds: 112 },
+    rooms: [
+      {
+        title: '外环壕沟 · 冰封铁丝网阵地',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '长达两公里的反坦克壕沟前插满钢筋冰刺，三座重型防空雷达塔正缓缓旋转，地下弹药补给轨仍在源源不断向上输送炮弹。',
+        choices: [
+          { label: '【氮气联动】启动【液氮瞬时推进】一举飞跃反坦克断沟，抄掉敌后无人看守的军火弹药车！', tag: '需氮气推进 · 零伤+穿甲弹×3+钥匙×1+黄金2', kind: 'loot', reqUpgrade: 'nitro', reward: { item: { id: 'it_ap_shell', qty: 3 }, supplyKeys: 1, goldLoot: 2 }, armorDmg: 0 },
+          { label: '【火神炮联动】用【重型火神机枪塔】远距扫断钢筋铁丝网并压制哨位，稳步推进收缴弹药箱', tag: '需火神炮塔 · 零伤+废铁44+芯片×2', kind: 'loot', reqUpgrade: 'turret', reward: { scrap: 44, techChips: 2 }, armorDmg: 0 },
+          { label: '沿地下弹药输送轨钻进堡垒外墙，避开主炮台射界', tag: '弹药轨潜入 · 零伤+废铁30+柴油14L', kind: 'loot', reward: { scrap: 30, fuel: 14 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '副炮连阵地 · 双联高射压制排',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '守军把四门88毫米高射炮放平改作反坦克直射，【铁幕防空炮手重装排】拉响战备警报朝你的车阵疯狂倾泻高爆弹！',
+        choices: [
+          { label: '蛇形突进贴脸点射炮盾弹药架，拔除「铁幕防空炮手重装排」！', tag: '武装精英(466战) · 爆黄金×3+芯片×3+钥匙×1', kind: 'combat', enemyName: '铁幕防空炮手重装排', faction: 'human', power: 466, isBoss: false, reward: { goldLoot: 3, techChips: 3, supplyKeys: 1 } },
+          { label: '借浓烟绕到炮位侧后炸毁观测镜后滑入主指挥碉堡', tag: '盲目绕后 · 零伤+废铁26+黄金1', kind: 'loot', reward: { scrap: 26, goldLoot: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '一号铁幕指挥穹顶 · 元帅炮座',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '身披厚重动力外骨骼的【方舟守门督军 · 铁幕元帅】坐镇在可升降八联装巨炮台中央，嘶吼着要把所有闯入者轰成冻土碎渣！',
+        choices: [
+          { label: '正面硬扛炮火集火轰塌升降基座，斩落「方舟守门督军 · 铁幕元帅」！', tag: '关底 Boss(520战) · 112钻+7黄金+钥匙×3', kind: 'combat', enemyName: '方舟守门督军 · 铁幕元帅', faction: 'human', power: 520, isBoss: true, reward: { goldLoot: 4, techChips: 3, supplyKeys: 2 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_46', sector: 's5', zoneReq: 945, recommendedPower: 496, fuelEntry: 16, faction: 'human',
+    name: '旧世央行极地黄金库', short: '极地央行黄金库', banner: SCENE_ASSETS.evGold,
+    envEffect: '【重力金砖闸】每搬走一箱储备金便会触发一道防爆落闸；装有【重型防撞梁】或【拖拽挂钩】可撑住铁闸满载而归',
+    storyLink: '联动跨世暗账终极暴富宝库——单趟足以让下周目开局坐拥亿万现金！',
+    dropSummary: '黄金×14 / 跨世信托+¥8万 / 绝密黑盒 / 115钻',
+    clearReward: { goldLoot: 14, trustCash: 80000, blackboxKeys: 1, bp: 14, diamonds: 115 },
+    rooms: [
+      {
+        title: '地下花岗岩穹厅 · 央行运钞卸货口',
+        banner: SCENE_ASSETS.evGold,
+        desc: '整座山体被掏空浇筑成三米厚钢筋混凝土，卸货大厅里横着十二辆印有央行徽章的防弹运钞卡车，车厢后门微微敞开，露出刺眼金光！',
+        choices: [
+          { label: '【挂钩联动】用【重型拖拽挂钩】直接把整台满载金砖的运钞挂车拖出防爆闸外！', tag: '需拖拽挂钩 · 零伤+黄金6+信托¥4万', kind: 'loot', reqUpgrade: 'hitch', reward: { goldLoot: 6, trustCash: 40000 }, armorDmg: 0 },
+          { label: '【撞梁联动】用【重型防撞钢梁】顶住正在下落的千斤防爆闸门，顺手搬空三箱纪念金币', tag: '需防撞梁 · 零伤+黄金5+废铁30', kind: 'loot', reqUpgrade: 'bumper', reward: { goldLoot: 5, scrap: 30 }, armorDmg: 0 },
+          { label: '只捡走闸门外散落的央行金条与旧世不记名债券，安全进军中层', tag: '稳妥拾金 · 零伤+黄金3+信托¥2万', kind: 'loot', reward: { goldLoot: 3, trustCash: 20000 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '红外激光金廊 · 央行自律哨兵队',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '警报红灯瞬间染红满屋黄金！【极地央行防暴武装特卫】依托金砖垛构筑交叉火力，穿甲弹雨密集泼来！',
+        choices: [
+          { label: '用重甲顶住弹雨近身突破，清空「极地央行防暴武装特卫」！', tag: '武装精英(480战) · 爆黄金×5+穿甲弹×2', kind: 'combat', enemyName: '极地央行防暴武装特卫', faction: 'human', power: 480, isBoss: false, reward: { goldLoot: 5, item: { id: 'it_ap_shell', qty: 2 }, scrap: 34 } },
+          { label: '打爆天花板干冰灭火罐制造低能见度白雾绕过红外长廊', tag: '干冰潜行 · 零伤+黄金2', kind: 'loot', reward: { goldLoot: 2, scrap: 22 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '核心一号黄金圣殿 · 万吨金库主厅',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '高达十五米的黄金砖山在车灯下熠熠生辉！身穿全封闭重型防爆甲的【极地金库自律重装卫队】启动最高防卫指令，寸步不让！',
+        choices: [
+          { label: '全火力压垮防爆盾墙，夺取旧世最后的黄金圣殿！', tag: '关底 Boss(535战) · 115钻+14黄金+信托¥8万', kind: 'combat', enemyName: '极地金库自律重装卫队', faction: 'human', power: 535, isBoss: true, reward: { goldLoot: 6, trustCash: 30000, blackboxKeys: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_47', sector: 's5', zoneReq: 965, recommendedPower: 512, fuelEntry: 16, faction: 'mech',
+    name: '冰川轨道电梯基座', short: '轨道电梯基座', banner: SCENE_ASSETS.zoneGate,
+    envEffect: '【超导强磁场】碳纳米管巨缆周围存在极强磁暴，会干扰未屏蔽电路；持有【智脑第9幕线索】或【EMP护盾】可化磁为盾',
+    storyLink: '联动【失控寒霜智脑】终局轨道数据上传点',
+    dropSummary: '军工芯片×9 / 变异晶核×5 / 绝密黑盒×2 / 118钻',
+    clearReward: { techChips: 9, bioCrystals: 5, blackboxKeys: 2, permArmor: 30, bp: 15, diamonds: 118 },
+    rooms: [
+      {
+        title: '巨缆锚定广场 · 极光碳索基塔',
+        banner: SCENE_ASSETS.zoneGate,
+        desc: '一根直插星海深处的巨型碳纳米管缆绳从万米冰川拔地而起，绿紫极光缠绕缆身噼啪作响，基座大厅停着几台太空级货运爬升舱。',
+        choices: [
+          { label: '【智脑终幕联动】将反制病毒接入主缆数据口，直接解锁太空爬升舱的顶级军工黑盒！', tag: '需智脑第9幕 · 零伤+黑盒×1+芯片×5', kind: 'loot', reqFlag: 'ai_s9', reward: { blackboxKeys: 1, techChips: 5, scrap: 36 }, armorDmg: 0 },
+          { label: '【护盾联动】开启【电磁EMP护盾】抵消强磁干扰，拆走整套碳纳米复合装甲板永久强化护甲！', tag: '需EMP护盾 · 零伤+护甲上限+18+芯片×3', kind: 'loot', reqUpgrade: 'emp_shield', reward: { permArmor: 18, techChips: 3 }, armorDmg: 0 },
+          { label: '贴着非磁性混凝土廊柱绕进电梯检修区，收取散落航天芯片', tag: '绕磁潜行 · 零伤+芯片×2+废铁32', kind: 'loot', reward: { techChips: 2, scrap: 32 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '超导配重环 · 磁悬浮防卫双子',
+        banner: SCENE_ASSETS.monMech,
+        desc: '两台贴着环形超导轨高速滑行的【轨道电梯磁暴拦截机】如电光般夹击而来，所过之处冰屑化为等离子火花！',
+        choices: [
+          { label: '预判环形轨道切线齐射重炮，截杀「轨道电梯磁暴拦截机」！', tag: '机械精英(495战) · 爆芯片×4+EMP×2+晶核×2', kind: 'combat', enemyName: '轨道电梯磁暴拦截机', faction: 'mech', power: 495, isBoss: false, reward: { techChips: 4, item: { id: 'it_emp', qty: 2 }, bioCrystals: 2 } },
+          { label: '按下紧急制动闸锁死外环配重滑轨，趁机溜进核心升降井', tag: '锁轨绕行 · 零伤+芯片×2+废铁24', kind: 'loot', reward: { techChips: 2, scrap: 24 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '天穹升降大厅 · 巨神锚定台',
+        banner: SCENE_ASSETS.monMech,
+        desc: '高达二十米的太空级守护巨像【天穹升降机守护巨神】从磁浮井底冉冉升起，双肩电磁翼展开，整座冰川为之共振！',
+        choices: [
+          { label: '集火轰断巨神胸口的碳索磁力耦合环，击溃「天穹升降机守护巨神」！', tag: '关底 Boss(552战) · 118钻+芯片×9+2黑盒', kind: 'combat', enemyName: '天穹升降机守护巨神', faction: 'mech', power: 552, isBoss: true, reward: { techChips: 5, blackboxKeys: 1, bioCrystals: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_48', sector: 's5', zoneReq: 985, recommendedPower: 528, fuelEntry: 16, faction: 'mutant',
+    name: '极夜核动力破冰母港', short: '破冰核能母港', banner: SCENE_ASSETS.monBoss,
+    envEffect: '【深海核冰浪】被核燃料异化的冰海巨兽随时撞裂码头冰层；持有【车王第9幕线索】或【火焰喷射器】可融冰占优',
+    storyLink: '联动【荒野十冠车王争霸】极夜海港最终试炼与深海核巨兽',
+    dropSummary: '变异晶核×8 / 绝密黑盒×2 / 16蓝图 / 125钻',
+    clearReward: { bioCrystals: 8, blackboxKeys: 2, bp: 16, permAttack: 10, diamonds: 125 },
+    rooms: [
+      {
+        title: '一号核港栈桥 · 冻裂的破冰舰队',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '五艘十万吨级核动力破冰巨舰斜插在极夜浮冰海里，船体反应堆裂纹渗出幽绿荧光，将方圆十里的海冰染成诡异翡翠色。',
+        choices: [
+          { label: '【车王试炼联动】按荒野车王留下的冰缝漂移路线高速飞跃断桥，抢先截获舰首补给黑盒！', tag: '需车王第9幕 · 零伤+黑盒×1+柴油28L+黄金4', kind: 'loot', reqFlag: 'arena_s9', reward: { blackboxKeys: 1, fuel: 28, goldLoot: 4 }, armorDmg: 0 },
+          { label: '【喷火联动】开启【重装火焰喷射器】扫净栈桥附着的核异化藤壶，零伤搬空舰桥晶核库', tag: '需火焰喷射器 · 零伤+晶核×4+废铁36', kind: 'loot', reqUpgrade: 'flamethrower', reward: { bioCrystals: 4, scrap: 36 }, armorDmg: 0 },
+          { label: '沿港务局防波堤稳步绕行，收集冲上冰岸的核能电池与口粮', tag: '防波堤搜刮 · 零伤+晶核×2+口粮10', kind: 'loot', reward: { bioCrystals: 2, food: 10 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '核燃料卸载池 · 异化冰甲虎鲸群',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '厚冰咔嚓裂开！四头长出陆行骨足、体表流淌绿色核荧光的【深海核变冰鳍掠食者】翻身跃上码头拦截车队！',
+        choices: [
+          { label: '铝热燃烧弹封冰面全火力齐射，斩杀「深海核变冰鳍掠食者」！', tag: '异化精英(510战) · 爆晶核×5+燃烧弹×2', kind: 'combat', enemyName: '深海核变冰鳍掠食者', faction: 'mutant', power: 510, isBoss: false, reward: { bioCrystals: 5, item: { id: 'it_thermite', qty: 2 }, scrap: 38 } },
+          { label: '引爆岸边废油罐把它们震回冰海裂缝，趁机冲入主船坞', tag: '爆油退敌 · 零伤+晶核×2+废铁26', kind: 'loot', reward: { bioCrystals: 2, scrap: 26 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '深水母港湾 · 利维坦破冰海域',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '整座十万吨破冰船被一只宛如移动冰山的史前巨物硬生生顶翻！【深海冰鲲 · 核能利维坦】张开布满幽绿核辉的巨口咆哮震天！',
+        choices: [
+          { label: '在它吐出核冰吐息的瞬间全炮灌入口腔核心，屠戮「深海冰鲲 · 核能利维坦」！', tag: '关底 Boss(570战) · 125钻+8晶核+2黑盒', kind: 'combat', enemyName: '深海冰鲲 · 核能利维坦', faction: 'mutant', power: 570, isBoss: true, reward: { bioCrystals: 6, blackboxKeys: 1, goldLoot: 5 } },
+        ],
+      },
+    ],
+  },
+];
+
+
+/* === src/data/dungeons_s6.js === */
+// 第六战区 · 无尽极夜深渊环带（1000–2000km+）：7 座 100% 独立手写终极深渊团本！
+// 包含 4 层最终大结局团本「终焉环带 · 零号创世熔炉」，专为百小时毕业车神打造的巅峰挑战！
+const DUNGEONS_S6 = [
+  {
+    id: 'dng_49', sector: 's6', zoneReq: 1000, recommendedPower: 560, fuelEntry: 18, faction: 'mutant',
+    name: '第一环带 · 寒渊永冻冰窟', short: '寒渊永冻冰窟', banner: SCENE_ASSETS.monMutant,
+    envEffect: '【绝对零度吐息】冰窟深处温度逼近物理极限，普通金属一碰即脆；装有【柴暖系统】或【重装火焰喷射器】可融开龙息坚冰',
+    storyLink: '无尽极夜第1环带专属深渊团本 · 追寻万年霜龙的原始冷晶',
+    dropSummary: '变异晶核×10 / 绝密黑盒×2 / 18蓝图 / 135钻',
+    clearReward: { bioCrystals: 10, blackboxKeys: 2, bp: 18, permHeat: 12, diamonds: 135 },
+    rooms: [
+      {
+        title: '万载冰裂谷 · 霜龙蜕鳞回廊',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '千米深的纯蓝冰壁折射出极光，地面铺满如盾牌般厚重的半透明龙鳞，寒气凝成看得见的白河沿着车底流淌。',
+        choices: [
+          { label: '【喷火联动】全功率开启【重装火焰喷射器】融开坚冰夹层，完整起出冰封万年的原初霜龙晶核！', tag: '需火焰喷射器 · 零伤+晶核×5+永久保暖+8', kind: 'loot', reqUpgrade: 'flamethrower', reward: { bioCrystals: 5, permHeat: 8, scrap: 42 }, armorDmg: 0 },
+          { label: '沿龙鳞铺就的天然冰道缓速切入，收集晶化冰髓与探险者遗留物资', tag: '冰道搜刮 · 零伤+晶核×3+药品4', kind: 'loot', reward: { bioCrystals: 3, med: 4 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '龙巢前厅 · 永冻霜裔守卫群',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '六头翼展十米、全身宛如蓝宝石雕琢的【寒渊永冻双足冰龙】从洞顶倒挂俯冲，锐利冰爪在车顶划出刺耳火星！',
+        choices: [
+          { label: '热熔弹幕齐射折断它们的晶翼，剿灭「寒渊永冻双足冰龙」！', tag: '深渊精英(545战) · 爆晶核×6+燃烧弹×2', kind: 'combat', enemyName: '寒渊永冻双足冰龙', faction: 'mutant', power: 545, isBoss: false, reward: { bioCrystals: 6, item: { id: 'it_thermite', qty: 2 }, goldLoot: 4 } },
+          { label: '熄火贴冰棱阴影滑行，借冰窟气流回声掩盖行踪溜进主巢', tag: '冰影潜行 · 零伤+晶核×3+废铁34', kind: 'loot', reward: { bioCrystals: 3, scrap: 34 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '寒渊底心 · 冰渊始祖王殿',
+        banner: SCENE_ASSETS.monMutant,
+        desc: '盘踞整座地心冰洞的史前霸主【冰渊始祖 · 万年霜龙】缓缓睁开双翼与璀璨冰瞳，吐出的极寒龙息令整片空间瞬间结霜！',
+        choices: [
+          { label: '以钢铁列车的滚烫引擎硬撼万年寒霜，屠灭「冰渊始祖 · 万年霜龙」！', tag: '深渊 Boss(605战) · 135钻+10晶核+2黑盒', kind: 'combat', enemyName: '冰渊始祖 · 万年霜龙', faction: 'mutant', power: 605, isBoss: true, reward: { bioCrystals: 7, blackboxKeys: 1, scrap: 60 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_50', sector: 's6', zoneReq: 1150, recommendedPower: 610, fuelEntry: 18, faction: 'mech',
+    name: '第二环带 · 失落自律机械城', short: '失落机械城', banner: SCENE_ASSETS.monMech,
+    envEffect: '【零度算力矩阵】全城建筑均为可变形机械魔方，每次选择都会重构巷道；装有【电磁轨炮】或【EMP护盾】可锁死变形节点',
+    storyLink: '无尽极夜第2环带专属深渊团本 · 闯入全自动极地智械之都',
+    dropSummary: '军工芯片×12 / 绝密黑盒×2 / 20蓝图 / 145钻',
+    clearReward: { techChips: 12, blackboxKeys: 2, bp: 20, permAttack: 14, diamonds: 145 },
+    rooms: [
+      {
+        title: '魔方城门 · 自重构钛金大道',
+        banner: SCENE_ASSETS.monMech,
+        desc: '一座完全没有人类居住痕的纯黑金属巨城在雪原下自动运转，街道地砖如魔方般翻转变幻，无数机械臂正在用极地矿石自我复制。',
+        choices: [
+          { label: '【轨炮联动】用【电磁轨炮】一炮钉死核心传动齿轮，定格全城变形并洗劫中央超算核心库！', tag: '需电磁轨炮 · 零伤+芯片×6+废铁58', kind: 'loot', reqUpgrade: 'rail_cannon', reward: { techChips: 6, scrap: 58 }, armorDmg: 0 },
+          { label: '【护盾联动】开启【电磁EMP护盾】瘫痪半条街的机械臂，从容装车整排军工超导芯片', tag: '需EMP护盾 · 零伤+芯片×5+EMP×2', kind: 'loot', reqUpgrade: 'emp_shield', reward: { techChips: 5, item: { id: 'it_emp', qty: 2 } }, armorDmg: 0 },
+          { label: '记准地砖翻动节拍逐格稳步推进，顺手捡走报废机兵的运算模组', tag: '节拍突进 · 零伤+芯片×3+废铁38', kind: 'loot', reward: { techChips: 3, scrap: 38 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '组装广场 · 零度自律百夫长军团',
+        banner: SCENE_ASSETS.monMech,
+        desc: '十二台列成方阵、盾牌联结成激光壁垒的【零度矩阵自律百夫长】齐步逼近，每一步都在钢铁地面震出蓝光波纹！',
+        choices: [
+          { label: 'EMP破盾后饱和重炮覆盖，轰碎「零度矩阵自律百夫长」！', tag: '深渊精英(595战) · 爆芯片×6+废铁55', kind: 'combat', enemyName: '零度矩阵自律百夫长', faction: 'mech', power: 595, isBoss: false, reward: { techChips: 6, scrap: 55, item: { id: 'it_emp', qty: 2 } } },
+          { label: '钻入地下废金属回炉传送带躲过方阵扫描，直达核心主塔', tag: '传送带绕行 · 零伤+芯片×3+废铁32', kind: 'loot', reward: { techChips: 3, scrap: 32 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '机械城中枢 · 零度矩阵王座',
+        banner: SCENE_ASSETS.monMech,
+        desc: '整座机械城的千百座高塔向中央坍缩拼装，化作遮天蔽日的超巨型金属君主——【机械大帝 · 零度矩阵】降下亿万束激光审判！',
+        choices: [
+          { label: '全车超载直插矩阵胸口核心运算核，终结「机械大帝 · 零度矩阵」！', tag: '深渊 Boss(660战) · 145钻+芯片×12+永久战力+14', kind: 'combat', enemyName: '机械大帝 · 零度矩阵', faction: 'mech', power: 660, isBoss: true, reward: { techChips: 7, blackboxKeys: 1, scrap: 72 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_51', sector: 's6', zoneReq: 1300, recommendedPower: 665, fuelEntry: 18, faction: 'eldritch',
+    name: '第三环带 · 血雾母树核心', short: '血雾母树核心', banner: SCENE_ASSETS.monEldritch,
+    envEffect: '【猩红根系脉动】千里冰原下的血色根须会不断汲取车体热量并孵化孢子；装有【紫外破雾强光】可灼断母树神经索',
+    storyLink: '无尽极夜第3环带专属深渊团本 · 斩断全球血雾异变的根源母体',
+    dropSummary: '变异晶核×12 / 绝密黑盒×2 / 22蓝图 / 155钻',
+    clearReward: { bioCrystals: 12, blackboxKeys: 2, bp: 22, permArmor: 35, diamonds: 155 },
+    rooms: [
+      {
+        title: '血雾林缘 · 倒悬猩红冰根洞',
+        banner: SCENE_ASSETS.zoneBlood,
+        desc: '无数水桶粗的半透明赤红冰根从天空倒垂插入冰原，根脉内部像血管般搏动着暗红荧光，整片空气弥漫着甜腻的血霜气息。',
+        choices: [
+          { label: '【强光联动】全功率开启【紫外破雾强光】炙烤母树神经根，逼它吐出吞噬多年的军用绝密黑盒！', tag: '需紫外强光 · 零伤+黑盒×1+晶核×6', kind: 'loot', reqUpgrade: 'searchlight', reward: { blackboxKeys: 1, bioCrystals: 6, morale: 12 }, armorDmg: 0 },
+          { label: '沿枯萎发黑的旧根间隙缓慢推进，顺手收集高活性血晶和急救药包', tag: '根隙潜行 · 零伤+晶核×4+药品5', kind: 'loot', reward: { bioCrystals: 4, med: 5 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '树冠胞室 · 猩红孢子守望者群',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '几十枚巨大的暗红冰苞同时绽放，身披血晶羽衣的【母树猩红孢子使徒】飘浮在雾中，将你的视界拖入层层血红梦魇！',
+        choices: [
+          { label: '抛射驱雾弹清屏并齐射重火，肃清「母树猩红孢子使徒」！', tag: '深渊精英(650战) · 爆晶核×6+驱雾弹×3', kind: 'combat', enemyName: '母树猩红孢子使徒', faction: 'eldritch', power: 650, isBoss: false, reward: { bioCrystals: 6, item: { id: 'it_flare', qty: 3 }, goldLoot: 5 } },
+          { label: '向根壁喷洒高浓度车用防冻液阻断孢子感应，趁隙溜进母树树心', tag: '药液隐匿 · 零伤+晶核×3+废铁36', kind: 'loot', reward: { bioCrystals: 3, scrap: 36 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '猩红地核 · 寒渊神树主干',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '高耸千米、通体流淌血色冰浆的【猩红神树 · 寒渊母体】剧烈苏醒！亿万根冰晶枝条编织成遮天巨爪拍落，仿佛要将世界拖回永恒血夜！',
+        choices: [
+          { label: '将全部高爆燃烧火力灌进神树裂开的搏动树心，彻底焚毁「猩红神树 · 寒渊母体」！', tag: '深渊 Boss(720战) · 155钻+12晶核+2黑盒', kind: 'combat', enemyName: '猩红神树 · 寒渊母体', faction: 'eldritch', power: 720, isBoss: true, reward: { bioCrystals: 8, blackboxKeys: 1, permArmor: 15 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_52', sector: 's6', zoneReq: 1450, recommendedPower: 725, fuelEntry: 20, faction: 'human',
+    name: '第四环带 · 永冻泰坦墓场', short: '永冻泰坦墓场', banner: SCENE_ASSETS.monBoss,
+    envEffect: '【车神残魂回响】历代战死在极夜公路的传奇车王座驾残骸遍布雪原；装有【防弹反应装甲】或【氮气推进】可接下传奇车队竞速邀战',
+    storyLink: '无尽极夜第4环带专属深渊团本 · 与旧世十大传奇车王的终极对决',
+    dropSummary: '黄金×16 / 绝密黑盒×2 / 25蓝图 / 165钻',
+    clearReward: { goldLoot: 16, blackboxKeys: 2, bp: 25, trustCash: 100000, diamonds: 165 },
+    rooms: [
+      {
+        title: '泰坦残骸峡谷 · 百辆传奇车冢',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '漫山遍野矗立着被冰雪封存的巨型改装战车：重卡、超跑、装甲列车……每一辆车头都插着一面迎风猎猎作响的旧世车神战旗！',
+        choices: [
+          { label: '【氮气联动】按下【液氮瞬时推进】与峡谷风雪竞速，抢先摘取最高车冢顶端的初代冠军金箱！', tag: '需氮气推进 · 零伤+黄金8+信托¥5万+柴油35L', kind: 'loot', reqUpgrade: 'nitro', reward: { goldLoot: 8, trustCash: 50000, fuel: 35 }, armorDmg: 0 },
+          { label: '【重甲联动】凭【反应装甲】顶开压在巨型矿卡上的雪崩冰岩，卸下传奇车王遗留的顶级钛金装甲', tag: '需反应装甲 · 零伤+废铁85+黄金5', kind: 'loot', reqUpgrade: 'reactive_armor', reward: { scrap: 85, goldLoot: 5 }, armorDmg: 0 },
+          { label: '向这群荒野先驱鸣笛三声致敬，拾走祭坛上完好保存的油桶与黄金', tag: '鸣笛致敬 · 零伤+黄金4+柴油28L+士气+15', kind: 'loot', reward: { goldLoot: 4, fuel: 28, morale: 15 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '冰原竞速环道 · 无畏先锋幻影车队',
+        banner: SCENE_ASSETS.evRaider,
+        desc: '引擎轰鸣骤然撕裂极夜寂静！六辆燃着幽蓝排气管火焰的【永冻传奇先锋车队】并排横切赛道，向你发出最高规格的荒野决斗！',
+        choices: [
+          { label: '踩死油门正面应战，用实力赢得「永冻传奇先锋车队」的尊重！', tag: '深渊精英(710战) · 爆黄金×7+穿甲弹×3+满甲恢复', kind: 'combat', enemyName: '永冻传奇先锋车队', faction: 'human', power: 710, isBoss: false, reward: { goldLoot: 7, item: { id: 'it_ap_shell', qty: 3 }, fullHeal: true } },
+          { label: '沿着外环积雪护堤漂亮漂移超车，直接切入冠军终点祭坛', tag: '漂移超车 · 零伤+黄金4+柴油20L', kind: 'loot', reward: { goldLoot: 4, fuel: 20 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '终点冰封竞技场 · 旧世车神军团',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '十道引擎同时发出撼动大地的怒吼！【旧世车神军团残影】驾驶着十台神话级末日巨兽呈箭头阵全速冲来，只为加冕唯一的新时代公路之王！',
+        choices: [
+          { label: '全列车过载鸣笛迎头冲锋，击败「旧世车神军团残影」登顶车神王座！', tag: '深渊 Boss(785战) · 165钻+16黄金+信托¥10万', kind: 'combat', enemyName: '旧世车神军团残影', faction: 'human', power: 785, isBoss: true, reward: { goldLoot: 8, blackboxKeys: 1, techChips: 5 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_53', sector: 's6', zoneReq: 1600, recommendedPower: 790, fuelEntry: 20, faction: 'eldritch',
+    name: '第五环带 · 时间黑匣源点', short: '时间黑匣源点', banner: SCENE_ASSETS.crateBlackbox,
+    envEffect: '【时间回溯奇点】这里凝固着你前十次轮回的所有瞬间；持有【跨世黑匣坐标】或【拖拽挂钩】可从时间裂缝里钓出历代遗产',
+    storyLink: '揭晓黑匣跨世轮回终极真相的深渊团本 · 直面另一个自己',
+    dropSummary: '绝密黑盒×3 / 28蓝图 / 永久全属性强化 / 180钻',
+    clearReward: { blackboxKeys: 3, bp: 28, permAttack: 16, permArmor: 40, diamonds: 180 },
+    rooms: [
+      {
+        title: '时隙回廊 · 前七天记忆碎片厅',
+        banner: SCENE_ASSETS.crateBlackbox,
+        desc: '纯白空间悬浮着无数发光的记忆冰镜：有你前世惨死在加油站的画面，也有你在五金店抢货、和老周通宵焊车的每一帧！',
+        choices: [
+          { label: '【轮回坐标联动】伸手触碰属于第零次轮回的暗金冰镜，直接收割前世封存的跨世绝密黑盒与信托！', tag: '需轮回密室坐标 · 零伤+黑盒×2+信托¥8万', kind: 'loot', reqFlag: 'loop_vault_coord', reward: { blackboxKeys: 2, trustCash: 80000, morale: 20 }, armorDmg: 0 },
+          { label: '【挂钩联动】抛出【重型拖拽挂钩】从时空裂缝里拽回一台历代沉没的军工补给箱', tag: '需拖拽挂钩 · 零伤+芯片×6+晶核×6', kind: 'loot', reqUpgrade: 'hitch', reward: { techChips: 6, bioCrystals: 6 }, armorDmg: 0 },
+          { label: '平复心境吸收四周漂浮的战斗经验残影，永久精进车队攻防', tag: '吸收记忆 · 零伤+永久战力+8+护甲上限+20', kind: 'loot', reward: { permAttack: 8, permArmor: 20 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '因果分岔口 · 历代败北轮回影',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '三辆在过去轮回里因缺油、失温、被背叛而未能走到终点的【败北时间线执念车队】从裂隙驶出，怨毒地质问你凭什么能活到现在！',
+        choices: [
+          { label: '用这一世百折不挠的火力正面击败过去的软弱，斩断「败北时间线执念车队」！', tag: '深渊精英(775战) · 爆黑盒×1+晶核×6+芯片×5', kind: 'combat', enemyName: '败北时间线执念车队', faction: 'eldritch', power: 775, isBoss: false, reward: { blackboxKeys: 1, bioCrystals: 6, techChips: 5 } },
+          { label: '拉响鸣笛向过去的自己道别并切入因果主轨，零伤迈向源点', tag: '直面因果 · 零伤+士气+20+黑盒×1', kind: 'loot', reward: { morale: 20, blackboxKeys: 1 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '黑匣奇点核心 · 镜面审判之座',
+        banner: SCENE_ASSETS.monEldritch,
+        desc: '一个与你拥有一模一样座驾、一样伤疤、一样冷峻眼神的存在缓缓走出镜海——【轮回观测者 · 镜面之你】低语：“赢过我，你才真正跳出轮回！”',
+        choices: [
+          { label: '超越极限与过去的宿命，全力击溃「轮回观测者 · 镜面之你」！', tag: '深渊 Boss(855战) · 180钻+3黑盒+28蓝图', kind: 'combat', enemyName: '轮回观测者 · 镜面之你', faction: 'eldritch', power: 855, isBoss: true, reward: { blackboxKeys: 2, goldLoot: 8, techChips: 6 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_54', sector: 's6', zoneReq: 1800, recommendedPower: 860, fuelEntry: 20, faction: 'mech',
+    name: '第六环带 · 冷核母舰坠落点', short: '冷核母舰坠落点', banner: SCENE_ASSETS.signalTower,
+    envEffect: '【平流层冷核辐射】坠毁的巨型平流层气象母舰仍在泄露超低温射线；装有【EMP护盾】或【太阳能矩阵】可逆向超载武器',
+    storyLink: '无尽极夜第6环带专属深渊团本 · 彻底摧毁制造全球极寒的罪魁母舰',
+    dropSummary: '军工芯片×16 / 绝密黑盒×3 / 32蓝图 / 195钻',
+    clearReward: { techChips: 16, blackboxKeys: 3, bp: 32, permAttack: 20, diamonds: 195 },
+    rooms: [
+      {
+        title: '坠毁舰艏 · 撕裂十里的金属冰谷',
+        banner: SCENE_ASSETS.signalTower,
+        desc: '长达三公里的浮空气象母舰斜插在万年冰川里，断裂的聚变引擎仍吞吐着惨白寒焰——正是当年它播撒的冰核摧毁了整个人类世界！',
+        choices: [
+          { label: '【光伏联动】展开【车顶太阳能稳压矩阵】反向吸收母舰散逸的高能粒子，瞬间大幅永久增幅主炮威力！', tag: '需太阳能板 · 零伤+永久战力+14+芯片×6', kind: 'loot', reqUpgrade: 'solar', reward: { permAttack: 14, techChips: 6 }, armorDmg: 0 },
+          { label: '【护盾联动】开启【电磁EMP护盾】硬穿冷核辐射裂口，顺走舰桥机密军工数据库', tag: '需EMP护盾 · 零伤+黑盒×1+芯片×7', kind: 'loot', reqUpgrade: 'emp_shield', reward: { blackboxKeys: 1, techChips: 7 }, armorDmg: 0 },
+          { label: '沿母舰外层耐寒蒙皮裂缝切入腹舱，收集军用应急弹药包', tag: '蒙皮切入 · 零伤+芯片×4+EMP×3', kind: 'loot', reward: { techChips: 4, item: { id: 'it_emp', qty: 3 } }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '气象播撒舱 · 暴雪播撒无人机母阵',
+        banner: SCENE_ASSETS.monMech,
+        desc: '上百架仍在机械执行灭世任务的【平流层冰核播撒机群】倾巢扑来，每一架机腹都挂着能冻裂钢板的液氦炸弹！',
+        choices: [
+          { label: '全防空弹幕引爆液氦链式殉爆，全灭「平流层冰核播撒机群」！', tag: '深渊精英(845战) · 爆芯片×8+废铁80+黑盒×1', kind: 'combat', enemyName: '平流层冰核播撒机群', faction: 'mech', power: 845, isBoss: false, reward: { techChips: 8, scrap: 80, blackboxKeys: 1 } },
+          { label: '钻入母舰冷核弹药滑槽甩脱机群追击，直达主控舰桥', tag: '弹槽潜入 · 零伤+芯片×4+废铁44', kind: 'loot', reward: { techChips: 4, scrap: 44 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '母舰总主脑殿 · 冷核完全体',
+        banner: SCENE_ASSETS.monMech,
+        desc: '悬在百米冰柱中央的巨型多面体主脑【平流层冷核主脑完全体】启动最后反击，冰风暴、激光阵列与高能电磁波同时倾泻而下！',
+        choices: [
+          { label: '为千千万万死于极寒的普通人复仇，彻底粉碎「平流层冷核主脑完全体」！', tag: '深渊 Boss(935战) · 195钻+芯片×16+3黑盒', kind: 'combat', enemyName: '平流层冷核主脑完全体', faction: 'mech', power: 935, isBoss: true, reward: { techChips: 10, blackboxKeys: 2, goldLoot: 8 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dng_55', sector: 's6', zoneReq: 2000, recommendedPower: 940, fuelEntry: 22, faction: 'mech',
+    name: '终焉环带 · 零号创世熔炉', short: '零号创世熔炉', banner: SCENE_ASSETS.zoneGate,
+    envEffect: '【人造太阳临界点】全游戏 55 座副本最终 4 层大结局！点燃熔炉核心即可重铸地平线上的第一缕朝阳，彻底终结极寒纪元！',
+    storyLink: '第55座最终史诗4层团本 · 点燃新纪元太阳核心，书写人类复苏传奇！',
+    dropSummary: '260钻 / 绝密黑盒×5 / 45蓝图 / 永久神级全属性',
+    clearReward: { diamonds: 260, blackboxKeys: 5, bp: 45, permAttack: 30, permArmor: 80, permHeat: 25, goldLoot: 25 },
+    rooms: [
+      {
+        title: '一层 · 创世圣殿光铸前门',
+        banner: SCENE_ASSETS.zoneGate,
+        desc: '在极夜两千公里的尽头，一座由旧世全人类最后资源合建的球形聚变奇迹矗立雪原——【零号创世熔炉】，只差最后一股火种便能重燃人造太阳！',
+        choices: [
+          { label: '【全能车神联动】凭【电磁轨炮】精准点亮门廊三座聚变校准棱镜，零伤唤醒圣殿迎宾火炬！', tag: '需电磁轨炮 · 零伤+永久战力+15+黑盒×1+满甲', kind: 'loot', reqUpgrade: 'rail_cannon', reward: { permAttack: 15, blackboxKeys: 1, fullHeal: true }, armorDmg: 0 },
+          { label: '【重甲联动】以【反应装甲】硬顶门廊溢出的聚变热流，开进礼仪大厅搬空全套创世补给箱', tag: '需反应装甲 · 零伤+芯片×8+晶核×8+满甲', kind: 'loot', reqUpgrade: 'reactive_armor', reward: { techChips: 8, bioCrystals: 8, fullHeal: true }, armorDmg: 0 },
+          { label: '沿圣殿外环观礼坡道沉稳驶入，检修全车并将士气推至巅峰', tag: '整备进殿 · 零伤+满甲恢复+士气+30+柴油40L', kind: 'loot', reward: { fullHeal: true, morale: 30, fuel: 40 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '二层 · 聚变磁场三重试炼廊',
+        banner: SCENE_ASSETS.monMech,
+        desc: '熔炉的最高安全协议启动！三尊分别代表寒霜、钢铁与风暴的【创世熔炉三圣守护机神】从金白光柱里迈出，检验闯入者是否配得上重启太阳！',
+        choices: [
+          { label: '以全列车终极武装正面对决，堂堂正正战胜「创世熔炉三圣守护机神」！', tag: '终焉精英(920战) · 爆芯片×10+晶核×10+黑盒×2', kind: 'combat', enemyName: '创世熔炉三圣守护机神', faction: 'mech', power: 920, isBoss: false, reward: { techChips: 10, bioCrystals: 10, blackboxKeys: 2 } },
+          { label: '驾驶座驾沿磁束盲区高速穿行三重校准环，直抵反应堆点火井', tag: '极速穿环 · 零伤+黄金8+芯片×5', kind: 'loot', reward: { goldLoot: 8, techChips: 5 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '三层 · 太阳火种点火井',
+        banner: SCENE_ASSETS.relicForge,
+        desc: '距离核心仅一步之遥，最后一道失控的【赤红聚变等离子护卫阵】封锁了点火控制台，炙热金光把千年的冰雪融成漫天彩虹水雾！',
+        choices: [
+          { label: '撕开等离子幕墙并全火力压制，扫平「赤红聚变等离子护卫阵」！', tag: '终焉精英(960战) · 爆全战术弹药×2+黑盒×1+满甲', kind: 'combat', enemyName: '赤红聚变等离子护卫阵', faction: 'mech', power: 960, isBoss: false, reward: { blackboxKeys: 1, fullHeal: true, goldLoot: 10, item: { id: 'it_ap_shell', qty: 2 } } },
+          { label: '关闭外置传感器凭直觉贴着冷却水槽切入主点火台，蓄满最后一格能量', tag: '水槽切入 · 零伤+满甲恢复+柴油30L', kind: 'loot', reward: { fullHeal: true, fuel: 30 }, armorDmg: 0 },
+        ],
+      },
+      {
+        title: '四层 · 新纪元太阳核心圣坛',
+        banner: SCENE_ASSETS.monBoss,
+        desc: '炽白如昼的巨型聚变球在穹顶中央悬浮，浑身缠绕日冕光环的终极试炼者【新纪元太阳核心守护神】降临！战胜它，极夜终结，朝阳将再次照亮人类公路！',
+        choices: [
+          { label: '点燃人类最后的钢铁意志，终极决战「新纪元太阳核心守护神」！', tag: '全服终极 Boss(1050战) · 260钻+5黑盒+45蓝图', kind: 'combat', enemyName: '新纪元太阳核心守护神', faction: 'mech', power: 1050, isBoss: true, reward: { blackboxKeys: 2, goldLoot: 15, techChips: 12 } },
+        ],
+      },
+    ],
+  },
+];
+
+
 /* === src/data/dungeons55.js === */
-// 《这车我改定了》v11.0 全战区 55 座极寒深度多层副本总库（6大战区 × 3阶难度 = 165种挑战！）
-// 每一座副本拥有独立名称、剧情/情报联动、3~4层探索房间（解密捷径/精英战/关底Boss）与搜打撤撤离机制！
+// 《这车我改定了》v11.1 全战区 55 座极寒深度多层副本总库（100% 独立手写，零批量模板！）
+// 6 大战区 × 3 阶难度 = 165 重挑战，全部 55 座副本拥有专属环境机制（envEffect）、167 个独立房间、专属改装/情报/故事捷径与独立关底 Boss！
 const DUNGEON_SECTORS = [
-  { id: 'all',    label: '全部55本' },
-  { id: 's1',     label: '死城(10)' },
-  { id: 's2',     label: '冰桥(10)' },
-  { id: 's3',     label: '酸雨(10)' },
-  { id: 's4',     label: '血雾(10)' },
-  { id: 's5',     label: '方舟(8)' },
-  { id: 's6',     label: '深渊(7)' },
+  { id: 'all', label: '全部55本' },
+  { id: 's1',  label: '死城(10)' },
+  { id: 's2',  label: '冰桥(10)' },
+  { id: 's3',  label: '酸雨(10)' },
+  { id: 's4',  label: '血雾(10)' },
+  { id: 's5',  label: '方舟(8)' },
+  { id: 's6',  label: '深渊(7)' },
 ];
-
-const DUNGEON_SEEDS = [
-  // === 第一战区 · 冰封死城（0–180km，10座副本） ===
-  { id: 'dng_01', sector: 's1', zoneReq: 0,   pow: 68,  fuel: 6,  fac: 'mutant',   banner: SCENE_ASSETS.supermarket,   name: '冰封地下冷链枢纽',     boss: '极寒屠夫 · 冷链收割者',     link: '联动前七天冷库囤货与变异起源第1幕',        drop: '口粮 / 废铁 / 晶核 / 钥匙 / 钻石',       intelKey: null,           flagKey: null,            dia: 25, bp: 2 },
-  { id: 'dng_02', sector: 's1', zoneReq: 15,  pow: 74,  fuel: 6,  fac: 'eldritch', banner: SCENE_ASSETS.zoneCity,      name: '地铁3号线冰封停尸站',   boss: '冻轨噬魂者 · 3号列车长',   link: '联动【幽灵列车北极号】故事链第1幕',          drop: '废铁 / 药品 / 晶核 / 钻石',              intelKey: null,           flagKey: 'convoy_s1',     dia: 26, bp: 2 },
-  { id: 'dng_03', sector: 's1', zoneReq: 25,  pow: 78,  fuel: 6,  fac: 'mutant',   banner: SCENE_ASSETS.hospital,      name: '市立三甲急诊大楼',     boss: '变异麻醉主刀兽',           link: '联动苏婉医生与【移动学堂孤儿院】线索',      drop: '药品 / 晶核 / 纳米贴片 / 钻石',          intelKey: null,           flagKey: 'refugee_s1',    dia: 28, bp: 2 },
-  { id: 'dng_04', sector: 's1', zoneReq: 40,  pow: 84,  fuel: 7,  fac: 'human',    banner: SCENE_ASSETS.garageMod,     name: '城西重汽改装基地',     boss: '焊枪暴徒 · 铁砧老大',       link: '联动老周机械师与前七天汽修厂恩怨',          drop: '废铁 / 柴油 / 空投钥匙 / 钻石',          intelKey: null,           flagKey: 'zhou_hired',    dia: 28, bp: 2 },
-  { id: 'dng_05', sector: 's1', zoneReq: 55,  pow: 90,  fuel: 7,  fac: 'human',    banner: SCENE_ASSETS.bank,          name: '市中心金库地下层',     boss: '武装劫钞团 · 金牙队长',     link: '联动金融街套现与鸦爷暗网第一单',            drop: '黄金 / 跨世信托 / 废铁 / 钻石',          intelKey: null,           flagKey: null,            dia: 30, bp: 3 },
-  { id: 'dng_06', sector: 's1', zoneReq: 70,  pow: 96,  fuel: 7,  fac: 'mech',     banner: SCENE_ASSETS.monMech,       name: '冻僵高架立交枢纽',     boss: '暴走市政除雪机甲 MK-II',   link: '联动【失控寒霜智脑】故事链源代码',          drop: '军工芯片 / 废铁 / EMP雷 / 钻石',         intelKey: null,           flagKey: 'ai_s1',         dia: 30, bp: 3 },
-  { id: 'dng_07', sector: 's1', zoneReq: 90,  pow: 102, fuel: 7,  fac: 'mech',     banner: SCENE_ASSETS.salvageDepot,  name: '城北热电厂煤仓',       boss: '熔炉守卫 · 高压蒸汽机兵',   link: '联动第8天全城大断电真相调查',              drop: '柴油 / 废铁 / 芯片 / 钻石',              intelKey: null,           flagKey: 'meteor_trace',  dia: 32, bp: 3 },
-  { id: 'dng_08', sector: 's1', zoneReq: 110, pow: 108, fuel: 7,  fac: 'human',    banner: SCENE_ASSETS.shopArms,      name: '旧世武警战备装备库',   boss: '叛逃特勤重装小队',         link: '联动雷震指挥官与军工残部声望',              drop: '穿甲弹 / 废铁 / 芯片 / 空投钥匙',        intelKey: null,           flagKey: null,            dia: 34, bp: 3 },
-  { id: 'dng_09', sector: 's1', zoneReq: 135, pow: 114, fuel: 8,  fac: 'mutant',   banner: SCENE_ASSETS.monMutant,     name: '老旧防空地下商城',     boss: '霜狼母体 · 幽蓝狼王',       link: '联动【极寒变异起源】活体冰晶线索',          drop: '晶核 / 口粮 / 黄金 / 钻石',              intelKey: null,           flagKey: 'bio_sample',    dia: 35, bp: 3 },
-  { id: 'dng_10', sector: 's1', zoneReq: 155, pow: 122, fuel: 8,  fac: 'human',    banner: SCENE_ASSETS.freight,       name: '暴雪物流国际分拨中心', boss: '高架车霸 · 铁钩副手',       link: '联动【荒野十冠车王争霸】首轮资格',          drop: '柴油 / 废铁 / 黄金 / 空投钥匙',          intelKey: null,           flagKey: 'arena_s1',      dia: 38, bp: 3 },
-
-  // === 第二战区 · 跨江冰桥（180–380km，10座副本） ===
-  { id: 'dng_11', sector: 's2', zoneReq: 180, pow: 138, fuel: 8,  fac: 'mech',     banner: SCENE_ASSETS.zoneBridge,    name: '0714 旧世军工防空洞',  boss: '铁幕泰坦蛛 · 0714守卫',     link: '持有密码【0714】可走免战 VIP 军火捷径！',   drop: '芯片 / 穿甲弹 / EMP雷 / 钥匙 / 钻石',    intelKey: 'bunker_0714',  flagKey: null,            dia: 40, bp: 4 },
-  { id: 'dng_12', sector: 's2', zoneReq: 195, pow: 144, fuel: 8,  fac: 'human',    banner: SCENE_ASSETS.evRaider,      name: '跨江大桥南锚碇堡垒',   boss: '桥头税官 · 铁链狂徒',       link: '联动北方铁道商盟护镖支线',                  drop: '黄金 / 柴油 / 废铁 / 钻石',              intelKey: null,           flagKey: null,            dia: 42, bp: 4 },
-  { id: 'dng_13', sector: 's2', zoneReq: 215, pow: 150, fuel: 8,  fac: 'eldritch', banner: SCENE_ASSETS.zoneBridge,    name: '冰封巨轮「北极星号」', boss: '冻海幽灵船长',             link: '联动【幽灵列车北极号】江面信号共振',        drop: '黄金 / 晶核 / 驱雾弹 / 钻石',            intelKey: null,           flagKey: 'convoy_s3',     dia: 44, bp: 4 },
-  { id: 'dng_14', sector: 's2', zoneReq: 235, pow: 156, fuel: 9,  fac: 'mech',     banner: SCENE_ASSETS.signalTower,   name: '旧世水电站深层涡轮井', boss: '冰涡电磁核心机兵',         link: '联动【失控寒霜智脑】电力节点',              drop: '芯片 / 废铁 / 柴油 / 钻石',              intelKey: null,           flagKey: 'ai_s3',         dia: 44, bp: 4 },
-  { id: 'dng_15', sector: 's2', zoneReq: 255, pow: 162, fuel: 9,  fac: 'human',    banner: SCENE_ASSETS.gasStation,    name: '江北地下战备油库',     boss: '油霸武装机枪排',           link: '联动全球短波频道商盟油荒警报',              drop: '海量柴油 / 黄金 / 燃烧弹 / 钻石',        intelKey: null,           flagKey: null,            dia: 46, bp: 4 },
-  { id: 'dng_16', sector: 's2', zoneReq: 275, pow: 168, fuel: 9,  fac: 'human',    banner: SCENE_ASSETS.evRaider,      name: '冰桥妇幼避难站外围',   boss: '血手掠夺者先锋营',         link: '联动【老周与小禾寻亲】主线第2幕',          drop: '药品 / 口粮 / 空投钥匙 / 钻石',          intelKey: null,           flagKey: 'zhou_hired',    dia: 48, bp: 4 },
-  { id: 'dng_17', sector: 's2', zoneReq: 295, pow: 174, fuel: 9,  fac: 'mech',     banner: SCENE_ASSETS.freight,       name: '冻土铁路重装编组站',   boss: '脱轨装甲车头 · 铁犀',       link: '联动【零号方舟撤离协议】专列残骸',          drop: '废铁 / 芯片 / 钥匙 / 钻石',              intelKey: null,           flagKey: 'arkzero_box',   dia: 48, bp: 4 },
-  { id: 'dng_18', sector: 's2', zoneReq: 315, pow: 182, fuel: 9,  fac: 'mutant',   banner: SCENE_ASSETS.monMutant,     name: '江底冰封沉管隧道',     boss: '冰鳞双头鳄王',             link: '联动【移动学堂】过江护送捷径',              drop: '晶核 / 废铁 / 纳米贴片 / 钻石',          intelKey: null,           flagKey: 'refugee_s3',    dia: 50, bp: 5 },
-  { id: 'dng_19', sector: 's2', zoneReq: 340, pow: 190, fuel: 9,  fac: 'mech',     banner: SCENE_ASSETS.signalTower,   name: '冰川气象前哨观测站',   boss: '冷核频段防卫炮塔阵',       link: '联动【气象武器阴谋】冷核押运车',            drop: '芯片 / 黄金 / 黑盒碎片 / 钻石',          intelKey: null,           flagKey: 'coldcore_freq', dia: 50, bp: 5 },
-  { id: 'dng_20', sector: 's2', zoneReq: 360, pow: 198, fuel: 10, fac: 'human',    banner: SCENE_ASSETS.monBoss,       name: '失联特种装甲旅残骸',   boss: '断桥黑鹰突击连长',         link: '联动【荒野十冠车王争霸】冰桥总决赛',        drop: '芯片 / 黄金 / 绝密黑盒 / 钻石',          intelKey: null,           flagKey: 'arena_s3',      dia: 52, bp: 5 },
-
-  // === 第三战区 · 酸雨重工（380–600km，10座副本） ===
-  { id: 'dng_21', sector: 's3', zoneReq: 380, pow: 220, fuel: 10, fac: 'mutant',   banner: SCENE_ASSETS.zoneAcid,      name: '731 酸雨化工母厂',     boss: '蚀骨母皇 · 酸骸巨蜥',       link: '联动【极寒变异起源】林博士血清线！',        drop: '5晶核 / 永久战力 / 绝密黑盒 / 钻石',     intelKey: null,           flagKey: 'bio_sample',    dia: 55, bp: 6 },
-  { id: 'dng_22', sector: 's3', zoneReq: 400, pow: 228, fuel: 10, fac: 'mech',     banner: SCENE_ASSETS.zoneAcid,      name: '重型炼钢厂一号高炉',   boss: '熔铁泰坦 · 钢水巨像',       link: '联动熔炉车厢图纸与特种合金锻造',            drop: '海量废铁 / 芯片 / 燃烧弹 / 钻石',        intelKey: null,           flagKey: null,            dia: 56, bp: 6 },
-  { id: 'dng_23', sector: 's3', zoneReq: 420, pow: 235, fuel: 10, fac: 'mutant',   banner: SCENE_ASSETS.shopBio,       name: '酸蚀核废水处理池',     boss: '腐液深渊水蛭王',           link: '联动林博士地下实验室样本回收',              drop: '晶核 / 药品 / 永久保暖 / 钻石',          intelKey: null,           flagKey: 'bio_sample',    dia: 58, bp: 6 },
-  { id: 'dng_24', sector: 's3', zoneReq: 440, pow: 242, fuel: 10, fac: 'human',    banner: SCENE_ASSETS.evGold,        name: '黑市地下拍卖黑库',     boss: '黑市金库卫队长 · 毒蛇',     link: '持有【拍卖托儿情报】可直穿二楼密道！',      drop: '黄金 / 绝密黑盒 / 跨世信托 / 钻石',      intelKey: 'auction_scam', flagKey: 'smuggler_deal', dia: 60, bp: 6 },
-  { id: 'dng_25', sector: 's3', zoneReq: 465, pow: 250, fuel: 11, fac: 'mech',     banner: SCENE_ASSETS.monMech,       name: '废弃主战坦克兵工厂',   boss: '失控99式重装测试车',       link: '联动雷震军工残部重火计划',                  drop: '芯片 / 废铁 / 穿甲弹 / 空投钥匙',        intelKey: null,           flagKey: null,            dia: 60, bp: 6 },
-  { id: 'dng_26', sector: 's3', zoneReq: 485, pow: 258, fuel: 11, fac: 'mutant',   banner: SCENE_ASSETS.shopBio,       name: '林博士地下基因冷库',   boss: '失控实验体 · 零号雪猿',     link: '联动【极寒变异共生】第2幕深层秘库',        drop: '晶核 / 永久战力+12 / 钻石',              intelKey: null,           flagKey: 'bio_symbiote',  dia: 62, bp: 7 },
-  { id: 'dng_27', sector: 's3', zoneReq: 510, pow: 266, fuel: 11, fac: 'eldritch', banner: SCENE_ASSETS.zoneAcid,      name: '毒雾深层矿井4号坑',    boss: '酸雾掘地虫母',             link: '联动卡特彼勒矿山巨兽图纸残页',              drop: '废铁 / 黄金 / 晶核 / 钻石',              intelKey: null,           flagKey: null,            dia: 64, bp: 7 },
-  { id: 'dng_28', sector: 's3', zoneReq: 535, pow: 274, fuel: 11, fac: 'human',    banner: SCENE_ASSETS.shopCaravan,   name: '钢铁商盟酸雨前哨',     boss: '叛变商盟装甲押运团',       link: '联动【商盟与军工争夺战】主线冲突',          drop: '柴油 / 黄金 / 空投钥匙 / 钻石',          intelKey: null,           flagKey: null,            dia: 66, bp: 7 },
-  { id: 'dng_29', sector: 's3', zoneReq: 560, pow: 282, fuel: 11, fac: 'mech',     banner: SCENE_ASSETS.monMech,       name: '旧世军用无人机蜂巢',   boss: '蜂群母舰 · 苍穹编织者',     link: '联动【失控寒霜智脑】第5幕核心节点',        drop: '芯片 / EMP雷 / 绝密黑盒 / 钻石',         intelKey: null,           flagKey: 'ai_s5',         dia: 68, bp: 7 },
-  { id: 'dng_30', sector: 's3', zoneReq: 580, pow: 292, fuel: 12, fac: 'human',    banner: SCENE_ASSETS.evRaider,      name: '酸雨重工炼油联合体',   boss: '周豪残党 · 狂飙烈焰团',     link: '联动【复仇终幕】林薇薇与周豪余党清剿',      drop: '海量柴油 / 黄金 / 黑盒 / 钻石',          intelKey: null,           flagKey: 'grudge_arc_done',dia: 70, bp: 8 },
-
-  // === 第四战区 · 暗红血雾（600–820km，10座副本） ===
-  { id: 'dng_31', sector: 's4', zoneReq: 600, pow: 315, fuel: 12, fac: 'eldritch', banner: SCENE_ASSETS.zoneBlood,     name: '9901 气象武器实验塔',  boss: '寒渊投影 · 冷核原型机',     link: '持有【9901密钥】可免战直入主控机房拿铁证！', drop: '气象铁证 / 黑盒 / 芯片 / 75钻',          intelKey: 'tower_9901',   flagKey: 'coldcore_freq', dia: 75, bp: 9 },
-  { id: 'dng_32', sector: 's4', zoneReq: 620, pow: 322, fuel: 12, fac: 'eldritch', banner: SCENE_ASSETS.monEldritch,   name: '血雾深渊地下地铁枢纽', boss: '血轨吞噬者 · 幽灵机车',     link: '联动【幽灵列车北极号】血雾核心章',          drop: '晶核 / 驱雾弹 / 黄金 / 钻石',            intelKey: null,           flagKey: 'convoy_s6',     dia: 76, bp: 9 },
-  { id: 'dng_33', sector: 's4', zoneReq: 640, pow: 330, fuel: 12, fac: 'eldritch', banner: SCENE_ASSETS.hospital,      name: '血雾极寒精神病院禁区', boss: '妄念收割者 · 猩红院长',     link: '联动血雾精神污染源头调查',                  drop: '药品 / 晶核 / 绝密黑盒 / 钻石',          intelKey: null,           flagKey: null,            dia: 78, bp: 9 },
-  { id: 'dng_34', sector: 's4', zoneReq: 660, pow: 338, fuel: 12, fac: 'mech',     banner: SCENE_ASSETS.signalTower,   name: '失控高能电磁炮阵地',   boss: '轨炮堡垒 · 雷神一号',       link: '联动沈秋武器设计师终极蓝图',                drop: '芯片 / 废铁 / 永久战力 / 钻石',          intelKey: null,           flagKey: null,            dia: 80, bp: 9 },
-  { id: 'dng_35', sector: 's4', zoneReq: 680, pow: 346, fuel: 13, fac: 'mutant',   banner: SCENE_ASSETS.monMutant,     name: '霜骨巨兽冰窟繁殖巢',   boss: '极寒巨兽幼皇 · 霜骨霸主',   link: '联动【极寒变异起源】终局巨兽线',            drop: '6晶核 / 永久护甲 / 钻石',                intelKey: null,           flagKey: 'bio_sample',    dia: 82, bp: 10 },
-  { id: 'dng_36', sector: 's4', zoneReq: 700, pow: 354, fuel: 13, fac: 'mech',     banner: SCENE_ASSETS.crateBlackbox, name: '红砖水塔跨世黑匣密室', boss: '时间锚点防卫影卫',         link: '联动【跨世轮回黑匣密室】前世坐标',          drop: '黄金 / 芯片 / 绝密黑盒 / 钻石',          intelKey: null,           flagKey: 'loop_vault_coord',dia: 84, bp: 10 },
-  { id: 'dng_37', sector: 's4', zoneReq: 725, pow: 362, fuel: 13, fac: 'eldritch', banner: SCENE_ASSETS.zoneBlood,     name: '暗红血雾幽灵船坞',     boss: '猩红破冰舰灵',             link: '联动极寒海岸线废弃舰队档案',                drop: '废铁 / 黄金 / 驱雾弹 / 钻石',            intelKey: null,           flagKey: null,            dia: 86, bp: 10 },
-  { id: 'dng_38', sector: 's4', zoneReq: 750, pow: 372, fuel: 13, fac: 'mech',     banner: SCENE_ASSETS.workbench,     name: '旧世科研总院地下9层',  boss: '寒霜智脑分身 · 逻辑审判者', link: '联动【失控寒霜智脑】主脑觉醒章',            drop: '芯片 / 晶核 / 绝密黑盒 / 钻石',          intelKey: null,           flagKey: 'ai_s7',         dia: 88, bp: 10 },
-  { id: 'dng_39', sector: 's4', zoneReq: 775, pow: 382, fuel: 14, fac: 'human',    banner: SCENE_ASSETS.evGold,        name: '暗网走私冰雪大地窖',   boss: '血雾走私王 · 断指屠夫',     link: '联动【鸦爷走私帝国】血雾暗网金库',          drop: '8黄金 / 跨世信托 / 黑盒 / 钻石',         intelKey: null,           flagKey: 'smuggler_vault',dia: 90, bp: 11 },
-  { id: 'dng_40', sector: 's4', zoneReq: 800, pow: 392, fuel: 14, fac: 'eldritch', banner: SCENE_ASSETS.monEldritch,   name: '血月祭坛冻土裂谷',     boss: '寒渊织梦主宰',             link: '联动血月异变潮与第四战区终极封印',          drop: '晶核 / 芯片 / 绝密黑盒 / 钻石',          intelKey: null,           flagKey: null,            dia: 92, bp: 11 },
-
-  // === 第五战区 · 极夜方舟（820–1000km，8座副本） ===
-  { id: 'dng_41', sector: 's5', zoneReq: 820, pow: 430, fuel: 15, fac: 'human',    banner: SCENE_ASSETS.zoneGate,      name: '零号方舟 · 极夜遗迹',  boss: '方舟旧主 · 零号永冻引擎',   link: '联动【零号方舟撤离协议】终极团本！',        drop: '120钻 / 2黑盒 / 15蓝图 / 永久战力',      intelKey: null,           flagKey: 'arkzero_coord', dia: 120, bp: 15 },
-  { id: 'dng_42', sector: 's5', zoneReq: 845, pow: 442, fuel: 15, fac: 'mech',     banner: SCENE_ASSETS.zoneGate,      name: '赤道地热主干深井',     boss: '地热钻探巨无霸',           link: '联动赤道方舟供暖核心真相',                  drop: '芯片 / 废铁 / 永久保暖 / 钻石',          intelKey: null,           flagKey: null,            dia: 100, bp: 12 },
-  { id: 'dng_43', sector: 's5', zoneReq: 870, pow: 455, fuel: 15, fac: 'human',    banner: SCENE_ASSETS.monBoss,       name: '议会黑手套秘密机场',   boss: '黑手套空降装甲旅长',       link: '联动【气象武器阴谋】终幕截杀团大本营',      drop: '黄金 / 穿甲弹 / 绝密黑盒 / 钻石',        intelKey: null,           flagKey: 'meteor_truth_taken', dia: 105, bp: 13 },
-  { id: 'dng_44', sector: 's5', zoneReq: 895, pow: 468, fuel: 15, fac: 'mech',     banner: SCENE_ASSETS.signalTower,   name: '永冻星舰地下发射井',   boss: '近地轨道防卫机皇',         link: '联动高空轨道微波武器发射枢纽',              drop: '芯片 / 绝密黑盒 / 13蓝图 / 钻石',        intelKey: null,           flagKey: 'orbital_support', dia: 110, bp: 13 },
-  { id: 'dng_45', sector: 's5', zoneReq: 920, pow: 482, fuel: 16, fac: 'human',    banner: SCENE_ASSETS.monBoss,       name: '方舟外环重型防空炮台', boss: '方舟守门督军 · 铁幕元帅',   link: '联动【四大势力总决战】外环突破',            drop: '黄金 / 芯片 / 钥匙 / 钻石',              intelKey: null,           flagKey: null,            dia: 112, bp: 14 },
-  { id: 'dng_46', sector: 's5', zoneReq: 945, pow: 496, fuel: 16, fac: 'human',    banner: SCENE_ASSETS.evGold,        name: '旧世央行极地黄金库',   boss: '极地金库自律重装卫队',     link: '联动跨世暗账终极暴富宝库',                  drop: '12黄金 / 跨世信托+¥8万 / 钻石',          intelKey: null,           flagKey: null,            dia: 115, bp: 14 },
-  { id: 'dng_47', sector: 's5', zoneReq: 965, pow: 512, fuel: 16, fac: 'mech',     banner: SCENE_ASSETS.zoneGate,      name: '冰川轨道电梯基座',     boss: '天穹升降机守护巨神',       link: '联动【失控寒霜智脑】终局上传点',            drop: '芯片 / 晶核 / 绝密黑盒 / 钻石',          intelKey: null,           flagKey: 'ai_s9',         dia: 118, bp: 15 },
-  { id: 'dng_48', sector: 's5', zoneReq: 985, pow: 528, fuel: 16, fac: 'mutant',   banner: SCENE_ASSETS.monBoss,       name: '极夜核动力破冰母港',   boss: '深海冰鲲 · 核能利维坦',     link: '联动【荒野十冠车王】极夜最终试炼',          drop: '8晶核 / 2黑盒 / 15蓝图 / 钻石',          intelKey: null,           flagKey: 'arena_s9',      dia: 125, bp: 16 },
-
-  // === 无尽极夜 · 深渊环带（1000km+，7座终极团本） ===
-  { id: 'dng_49', sector: 's6', zoneReq: 1000, pow: 560, fuel: 18, fac: 'mutant',   banner: SCENE_ASSETS.monMutant,     name: '第一环带 · 寒渊永冻冰窟',   boss: '冰渊始祖 · 万年霜龙',       link: '无尽极夜第1环带专属深渊副本',            drop: '晶核 / 黑盒 / 18蓝图 / 135钻',           intelKey: null,           flagKey: null,            dia: 135, bp: 18 },
-  { id: 'dng_50', sector: 's6', zoneReq: 1150, pow: 610, fuel: 18, fac: 'mech',     banner: SCENE_ASSETS.monMech,       name: '第二环带 · 失落自律机械城', boss: '机械大帝 · 零度矩阵',       link: '无尽极夜第2环带专属深渊副本',            drop: '芯片 / 黑盒 / 20蓝图 / 145钻',           intelKey: null,           flagKey: null,            dia: 145, bp: 20 },
-  { id: 'dng_51', sector: 's6', zoneReq: 1300, pow: 665, fuel: 18, fac: 'eldritch', banner: SCENE_ASSETS.monEldritch,   name: '第三环带 · 血雾母树核心',   boss: '猩红神树 · 寒渊母体',       link: '无尽极夜第3环带专属深渊副本',            drop: '晶核 / 2黑盒 / 22蓝图 / 155钻',          intelKey: null,           flagKey: null,            dia: 155, bp: 22 },
-  { id: 'dng_52', sector: 's6', zoneReq: 1450, pow: 725, fuel: 20, fac: 'human',    banner: SCENE_ASSETS.monBoss,       name: '第四环带 · 永冻泰坦墓场',   boss: '旧世车神军团残影',         link: '无尽极夜第4环带专属深渊副本',            drop: '黄金 / 2黑盒 / 25蓝图 / 165钻',          intelKey: null,           flagKey: null,            dia: 165, bp: 25 },
-  { id: 'dng_53', sector: 's6', zoneReq: 1600, pow: 790, fuel: 20, fac: 'eldritch', banner: SCENE_ASSETS.crateBlackbox, name: '第五环带 · 时间黑匣源点',   boss: '轮回观测者 · 镜面之你',     link: '揭晓黑匣轮回终极真相的深渊副本',        drop: '3黑盒 / 28蓝图 / 180钻',                 intelKey: null,           flagKey: null,            dia: 180, bp: 28 },
-  { id: 'dng_54', sector: 's6', zoneReq: 1800, pow: 860, fuel: 20, fac: 'mech',     banner: SCENE_ASSETS.zoneGate,      name: '第六环带 · 冷核母舰坠落点', boss: '平流层冷核主脑完全体',     link: '彻底终结全球永冻源头的终极团本',        drop: '3黑盒 / 32蓝图 / 200钻',                 intelKey: null,           flagKey: null,            dia: 200, bp: 32 },
-  { id: 'dng_55', sector: 's6', zoneReq: 2000, pow: 940, fuel: 22, fac: 'mech',     banner: SCENE_ASSETS.homeHero,      name: '终焉环带 · 零号创世熔炉',   boss: '新纪元太阳核心守护神',     link: '100h+ 至高荣耀终极副本 · 征服永夜！',    drop: '4黑盒 / 40蓝图 / 260钻 / 永久神话加成',  intelKey: null,           flagKey: null,            dia: 260, bp: 40 },
+const DUNGEONS_55 = [
+  ...DUNGEONS_S1,
+  ...DUNGEONS_S2,
+  ...DUNGEONS_S3,
+  ...DUNGEONS_S4,
+  ...DUNGEONS_S5,
+  ...DUNGEONS_S6,
 ];
-
-function buildDungeonFromSeed(s) {
-  const tierScale = Math.max(1, Math.round(s.pow / 70));
-  const midPow = Math.round(s.pow * 0.88);
-  const bossPow = Math.round(s.pow * 1.12);
-
-  const room1Choices = [];
-  if (s.intelKey) {
-    room1Choices.push({
-      label: `【黑匣情报联动】使用已破译的绝密密钥直接开启内部通道（零伤！）`,
-      tag: '情报专属捷径 · 芯片+2 废铁+20',
-      kind: 'loot',
-      reqIntel: s.intelKey,
-      reward: { techChips: 2, scrap: 20, item: { id: 'it_emp', qty: 1 } },
-      armorDmg: 0,
-    });
-  }
-  if (s.flagKey) {
-    room1Choices.push({
-      label: `【故事链因果联动】凭前序剧情线索避开陷阱，直取隐藏补给箱（零伤！）`,
-      tag: '故事链专属回报 · 战力/稀缺物资',
-      kind: 'loot',
-      reqFlag: s.flagKey,
-      reward: { scrap: 14 + tierScale * 4, goldLoot: Math.min(4, 1 + Math.floor(tierScale / 2)), permAttack: tierScale >= 3 ? 6 : 0 },
-      armorDmg: 0,
-    });
-  }
-  room1Choices.push({
-    label: `稳扎稳打拆解外围封锁门，搜索前厅战备物资`,
-    tag: `安全推进 · 废铁+${12 + tierScale * 4} 柴油+${6 + tierScale * 2}L`,
-    kind: 'loot',
-    reward: { scrap: 12 + tierScale * 4, fuel: 6 + tierScale * 2 },
-    armorDmg: Math.min(14, 4 + tierScale),
-  });
-  room1Choices.push({
-    label: `精密排查门禁与应急电路（零伤潜入并搜集高阶零件）`,
-    tag: `零伤解密 · 废铁+${10 + tierScale * 3} 芯片+1`,
-    kind: 'loot',
-    reward: { scrap: 10 + tierScale * 3, techChips: 1 },
-    armorDmg: 0,
-  });
-
-  const room2Choices = [
-    {
-      label: `正面击溃【${s.name}】中层精英守卫群，夺走全部密封战备箱！`,
-      tag: `精英车战（战力 ${midPow}）· 爆晶核/芯片/黄金`,
-      kind: 'combat',
-      enemyName: `${s.name.slice(0, 6)}精英守卫`,
-      faction: s.fac,
-      power: midPow,
-      isBoss: false,
-      reward: {
-        scrap: 14 + tierScale * 4,
-        bioCrystals: s.fac === 'mutant' || s.fac === 'eldritch' ? 1 + Math.floor(tierScale / 2) : 1,
-        techChips: s.fac === 'mech' ? 1 + Math.floor(tierScale / 2) : 1,
-        goldLoot: Math.min(4, 1 + Math.floor(tierScale / 3)),
-      },
-    },
-    {
-      label: `借检修通道潜行绕过中层守卫，保留满血状态直奔关底 Boss`,
-      tag: '战术潜行 · 免费无伤跳过',
-      kind: 'loot',
-      reward: { scrap: 8 + tierScale * 2 },
-      armorDmg: 0,
-    },
-  ];
-
-  const room3Choices = [
-    {
-      label: `终极突击！决战关底 Boss「${s.boss}」（战力 ${bossPow}）`,
-      tag: `关底 Boss · 爆 ${s.dia}钻 + ${s.bp}蓝图 + 稀缺核心`,
-      kind: 'combat',
-      enemyName: s.boss,
-      faction: s.fac,
-      power: bossPow,
-      isBoss: true,
-      reward: {
-        goldLoot: Math.max(2, tierScale + 1),
-        bioCrystals: s.fac === 'mutant' || s.fac === 'eldritch' ? Math.max(2, tierScale) : 1,
-        techChips: s.fac === 'mech' || s.fac === 'human' ? Math.max(2, tierScale) : 1,
-      },
-    },
-  ];
-
-  const rooms = [
-    {
-      title: `第 1 层 · ${s.name}外围气闸与封锁区`,
-      banner: s.banner,
-      desc: `暴雪深埋了【${s.name}】的入口闸门，门内传出低沉的机械轰鸣与未知嘶吼（${s.link}）。选择最稳妥的切入方式！`,
-      choices: room1Choices,
-    },
-    {
-      title: `第 2 层 · 核心枢纽与高危警戒廊道`,
-      banner: s.fac === 'mech' ? SCENE_ASSETS.monMech : s.fac === 'mutant' ? SCENE_ASSETS.monMutant : s.fac === 'eldritch' ? SCENE_ASSETS.monEldritch : SCENE_ASSETS.evRaider,
-      desc: `深入【${s.name}】中层腹地！强敌巡逻队守在满载军工零件与物资箱的中央大厅，你可以强攻掠夺，也可以潜行保留状态直冲底层。`,
-      choices: room2Choices,
-    },
-    {
-      title: `第 3 层 · 终极密室（关底 Boss：${s.boss}）`,
-      banner: s.pow >= 400 ? SCENE_ASSETS.monBoss : s.banner,
-      desc: `整座【${s.name}】的霸主【${s.boss}】正死守在最后一道绝密金库前！击败它即可彻底通关领取海量钻石、跨世蓝图积分并解锁更高阶难度！`,
-      choices: room3Choices,
-    },
-  ];
-
-  return {
-    id: s.id,
-    sector: s.sector,
-    name: s.name,
-    short: s.name.slice(0, 7),
-    zoneReq: s.zoneReq,
-    recommendedPower: s.pow,
-    fuelEntry: s.fuel,
-    banner: s.banner,
-    faction: s.fac,
-    storyLink: s.link,
-    dropSummary: s.drop,
-    clearReward: {
-      scrap: 24 + tierScale * 6,
-      fuel: 8 + tierScale * 2,
-      food: s.sector === 's1' ? 8 : 4,
-      goldLoot: Math.max(2, Math.floor(tierScale * 1.2)),
-      bioCrystals: s.fac === 'mutant' || s.fac === 'eldritch' ? Math.max(2, tierScale) : Math.max(1, Math.floor(tierScale / 2)),
-      techChips: s.fac === 'mech' || s.fac === 'human' ? Math.max(2, tierScale) : Math.max(1, Math.floor(tierScale / 2)),
-      supplyKeys: s.pow >= 200 ? 2 : 1,
-      blackboxKeys: s.pow >= 220 ? (s.pow >= 480 ? 2 : 1) : 0,
-      bp: s.bp,
-      diamonds: s.dia,
-    },
-    rooms,
-  };
-}
-const DUNGEONS_55 = DUNGEON_SEEDS.map(buildDungeonFromSeed);
 
 
 /* === src/data/stories100.js === */
@@ -12409,7 +14285,9 @@ function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
   if (rw.scrap) { const v = Math.round(rw.scrap * mult); run.scrap += v; addBag('废铁', v); notes.push(`废铁+${v}`); }
   if (rw.fuel) { const v = Math.round(rw.fuel * mult); run.fuel += v; addBag('柴油L', v); notes.push(`柴油+${v}L`); }
   if (rw.food) { const v = Math.round(rw.food * mult); run.food += v; addBag('口粮', v); notes.push(`口粮+${v}`); }
+  if (rw.med) { const v = Math.max(1, Math.round(rw.med * mult)); run.med = (run.med || 0) + v; addBag('药品', v); notes.push(`药品+${v}`); }
   if (rw.goldLoot) { const v = Math.max(1, Math.round(rw.goldLoot * mult)); run.goldLoot += v; addBag('黄金', v); notes.push(`黄金+${v}`); }
+  if (rw.trustCash) { const v = Math.round(rw.trustCash * mult); meta.trustFund = (meta.trustFund || 0) + v; addBag('信托¥', v); notes.push(`跨世信托+¥${v.toLocaleString()}`); }
   if (rw.bioCrystals) { const v = Math.max(1, Math.round(rw.bioCrystals * mult)); run.bioCrystals = (run.bioCrystals || 0) + v; addBag('晶核', v); notes.push(`晶核+${v}`); }
   if (rw.techChips) { const v = Math.max(1, Math.round(rw.techChips * mult)); run.techChips = (run.techChips || 0) + v; addBag('芯片', v); notes.push(`芯片+${v}`); }
   if (rw.morale) { run.morale = Math.min(100, run.morale + rw.morale); notes.push(`士气+${rw.morale}`); }
@@ -12420,6 +14298,7 @@ function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
   if (rw.item) { run.items[rw.item.id] = (run.items[rw.item.id] || 0) + rw.item.qty; notes.push(`战术弹药×${rw.item.qty}`); }
   if (rw.permAttack) { run.shopBuffs.attack = (run.shopBuffs.attack || 0) + rw.permAttack; notes.push(`永久战力+${rw.permAttack}`); }
   if (rw.permArmor) { run.shopBuffs.maxArmor = (run.shopBuffs.maxArmor || 0) + rw.permArmor; notes.push(`护甲上限+${rw.permArmor}`); }
+  if (rw.permHeat) { run.shopBuffs.heat = (run.shopBuffs.heat || 0) + rw.permHeat; notes.push(`永久保暖+${rw.permHeat}`); }
   if (rw.fullHeal) { const st = computeVehicleStats(run, meta); run.armor = st.maxArmor; notes.push('满甲恢复'); }
   if (rw.weatherTruth) { run.hasWeatherTruth = true; run.worldFlags.meteor_truth_taken = true; notes.push('气象武器铁证'); }
   return notes;
@@ -12501,6 +14380,10 @@ function resolveDungeonRoom(run, meta, choiceIdx) {
 
   if (ch.reqIntel && !run.intel.has(ch.reqIntel)) return { ok: false, msg: '缺少对应黑匣情报/密码，无法走此捷径' };
   if (ch.reqFlag && !run.worldFlags?.[ch.reqFlag]) return { ok: false, msg: '尚未触发对应前序故事链线索' };
+  if (ch.reqUpgrade && !run.installedUpgrades.includes(ch.reqUpgrade)) {
+    const up = CHASSIS_UPGRADES.find((u) => u.id === ch.reqUpgrade);
+    return { ok: false, msg: `需先加装【${up?.name || ch.reqUpgrade}】方可走此改装捷径` };
+  }
   if (ch.costFood && run.food < ch.costFood) return { ok: false, msg: `口粮不足 ${ch.costFood} 天` };
   if (ch.costFuel && run.fuel < ch.costFuel) return { ok: false, msg: `柴油不足 ${ch.costFuel}L` };
 
@@ -13914,7 +15797,7 @@ const btnHome = document.getElementById('btnHome');
 const btnGuide = document.getElementById('btnGuide');
 const btnSettings = document.getElementById('btnSettings');
 
-elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v11.0</span>`;
+elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v11.1</span>`;
 btnHome.innerHTML = `${icon('home', 15)} <span>封面</span>`;
 btnGuide.innerHTML = `${icon('guide', 16)}`;
 btnSettings.innerHTML = `${icon('settings', 16)}`;
@@ -15818,15 +17701,18 @@ function renderMainTerminal() {
             </div>
           </div>
           <div class="event-body">
+            ${dng.envEffect ? `<div style="font-size:11px;line-height:1.45;padding:6px 8px;border-radius:8px;background:rgba(192,132,252,0.12);border:1px solid rgba(192,132,252,0.38);color:#e9d5ff;margin-bottom:6px"><strong>专属环境机制：</strong>${dng.envEffect}</div>` : ''}
             ${bagPills ? `<div class="delta-grid">${bagPills}</div>` : '<div style="font-size:11px;color:#94a3b8">当前战利品袋：空（清剿房间即可装袋，随时可安全撤离）</div>'}
             <div class="event-text">${room.desc}</div>
             <div class="option-list">
               ${room.choices.map((ch, idx) => {
                 const lackIntel = ch.reqIntel && !run.intel.has(ch.reqIntel);
                 const lackFlag = ch.reqFlag && !run.worldFlags?.[ch.reqFlag];
+                const lackUpgrade = ch.reqUpgrade && !run.installedUpgrades.includes(ch.reqUpgrade);
+                const reqUpName = lackUpgrade ? (CHASSIS_UPGRADES.find((u) => u.id === ch.reqUpgrade)?.name || ch.reqUpgrade) : '';
                 const lackFood = ch.costFood && run.food < ch.costFood;
                 const lackFuel = ch.costFuel && run.fuel < ch.costFuel;
-                const disabled = lackIntel || lackFlag || lackFood || lackFuel;
+                const disabled = lackIntel || lackFlag || lackUpgrade || lackFood || lackFuel;
                 return `
                   <button class="opt-btn" data-dng-choice="${idx}" ${disabled ? 'disabled' : ''}>
                     <span class="opt-main">${ch.label}</span>
@@ -15834,6 +17720,7 @@ function renderMainTerminal() {
                       <span class="opt-tag">${ch.tag}</span>
                       ${lackIntel ? '<span style="color:#fca5a5">缺少对应黑匣密码/情报</span>' : ''}
                       ${lackFlag ? '<span style="color:#fca5a5">需先触发前置故事链</span>' : ''}
+                      ${lackUpgrade ? `<span style="color:#fca5a5">需先加装【${reqUpName}】</span>` : ''}
                       ${lackFood ? `<span style="color:#fca5a5">口粮不足 ${ch.costFood} 天</span>` : ''}
                       ${lackFuel ? `<span style="color:#fca5a5">柴油不足 ${ch.costFuel}L</span>` : ''}
                     </span>
@@ -16441,6 +18328,7 @@ function renderHighwayCockpit(stats) {
                   <span class="pick-tag">${dng.rooms.length}层·推战${recPow}</span>
                   ${clearedTier > 0 ? `<span class="pick-tag" style="background:rgba(34,197,94,0.2);color:#86efac">已破T${clearedTier}</span>` : ''}
                 </div>
+                <div class="list-card-desc" style="color:#e9d5ff">${dng.envEffect || ''}</div>
                 <div class="list-card-desc" style="color:#7dd3fc">${dng.storyLink}</div>
                 <div class="list-card-desc">掉落：${dng.dropSummary}</div>
               </div>

@@ -4,9 +4,9 @@
 // 2. 玩家可在全球频道自由打字发言（支持 @鸦爷/@雷震/@陆沉/@林清/@老王/@林博士/@白教授），触发多位 NPC 实时接话与互相吐槽！
 // 3. 12 位深度 NPC（4大势力首领 + 3大世界关键人物 + 5大车组专家）支持持久聊天记录、自由打字深聊、情境感知与真实物资/情报反馈！
 
-import { SCENE_ASSETS, CREW_CATALOG } from '../data/catalog.js?v=110';
-import { FACTION_LEADERS } from '../data/worldContent.js?v=110';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=110';
+import { SCENE_ASSETS, CREW_CATALOG } from '../data/catalog.js?v=111';
+import { FACTION_LEADERS } from '../data/worldContent.js?v=111';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=111';
 
 export const EXTRA_WORLD_NPCS = [
   {

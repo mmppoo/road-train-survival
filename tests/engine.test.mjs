@@ -12,6 +12,7 @@ import {
   WASTELAND_FACTIONS,
   TECH_TREE,
   STORY_ARCS_META,
+  CHASSIS_UPGRADES,
 } from '../src/data/catalog.js';
 import { getNextStoryArcEvent } from '../src/data/storyArcs.js';
 import {
@@ -707,4 +708,78 @@ test('v11.0 55座深度副本完整性 + 110幕联通故事链防卡死 + 全球
   assert.ok(run.fuel >= 18, '低油向 NPC 求助应触发紧急 +8L 柴油援助');
   const convAfter = getNpcConversation(run, meta, 'npc_laowang');
   assert.ok(convAfter.chatLog.length >= 2, 'NPC 必须持久保留与玩家的自由聊天历史');
+});
+
+test('v11.1 55座极寒副本 100% 独立手写唯一性审计 + 改装件捷径门禁 + 零模板零卡死验证', () => {
+  assert.equal(DUNGEONS_55.length, 55, '必须正好 55 座副本');
+  const validUpgrades = new Set(CHASSIS_UPGRADES.map((u) => u.id));
+  const ids = new Set();
+  const names = new Set();
+  const envEffects = new Set();
+  const roomTitles = new Set();
+  const roomDescs = new Set();
+  const bossNames = new Set();
+  let totalRooms = 0;
+  let upgradeShortcutCount = 0;
+
+  for (const d of DUNGEONS_55) {
+    assert.ok(!ids.has(d.id), `重复副本 ID: ${d.id}`);
+    ids.add(d.id);
+    assert.ok(!names.has(d.name), `重复副本名: ${d.name}`);
+    names.add(d.name);
+    assert.ok(d.envEffect && d.envEffect.length >= 12, `副本 ${d.id} 缺少专属环境机制 envEffect`);
+    assert.ok(!envEffects.has(d.envEffect), `重复环境机制: ${d.id} -> ${d.envEffect}`);
+    envEffects.add(d.envEffect);
+    assert.ok(d.banner && !d.banner.includes('undefined'), `副本 ${d.id} banner 非法`);
+
+    let hasBoss = false;
+    for (const rm of d.rooms) {
+      totalRooms += 1;
+      assert.ok(rm.banner && !rm.banner.includes('undefined'), `副本 ${d.id} 房间 ${rm.title} banner 非法`);
+      assert.ok(!roomTitles.has(rm.title), `重复房间标题: ${d.id} -> ${rm.title}`);
+      roomTitles.add(rm.title);
+      assert.ok(!roomDescs.has(rm.desc), `重复房间文案: ${d.id} -> ${rm.title}`);
+      roomDescs.add(rm.desc);
+
+      // 每个房间必须至少有 1 个无前置条件、无消耗的保底选项，防止任何状态软锁！
+      const hasSafeChoice = rm.choices.some((c) => !c.reqIntel && !c.reqFlag && !c.reqUpgrade && !c.costFood && !c.costFuel);
+      assert.ok(hasSafeChoice, `副本 ${d.id} 房间「${rm.title}」缺少无条件保底选项`);
+
+      for (const ch of rm.choices) {
+        if (ch.reqUpgrade) {
+          assert.ok(validUpgrades.has(ch.reqUpgrade), `副本 ${d.id} 引用无效改装件 reqUpgrade: ${ch.reqUpgrade}`);
+          upgradeShortcutCount += 1;
+        }
+        if (ch.isBoss) {
+          hasBoss = true;
+          assert.ok(!bossNames.has(ch.enemyName), `重复关底 Boss 名: ${d.id} -> ${ch.enemyName}`);
+          bossNames.add(ch.enemyName);
+        }
+      }
+    }
+    assert.ok(hasBoss, `副本 ${d.id} 缺少关底 Boss`);
+  }
+
+  assert.equal(envEffects.size, 55, '55 座副本必须拥有 55 种完全不同的环境机制');
+  assert.equal(bossNames.size, 55, '55 座副本必须拥有 55 位完全不同的关底 Boss');
+  assert.equal(roomTitles.size, totalRooms, '全部房间标题必须 100% 唯一');
+  assert.equal(roomDescs.size, totalRooms, '全部房间文案必须 100% 唯一');
+  assert.ok(totalRooms >= 167, `应有至少 167 个独立房间（含 2 座 4 层史诗团本），实际 ${totalRooms}`);
+  assert.ok(upgradeShortcutCount >= 25, `应有充足改装件联动捷径，实际 ${upgradeShortcutCount}`);
+
+  // 实测 reqUpgrade 改装件捷径门禁：未装紫外强光拦截，装上后放行！
+  const meta = createInitialMeta();
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  run.km = 20;
+  run.fuel = 80;
+  assert.equal(enterDungeon(run, meta, 'dng_02', 1).ok, true); // 地铁3号线停尸站，第1层选项0需要 searchlight
+  const blocked = resolveDungeonRoom(run, meta, 0);
+  assert.equal(blocked.ok, false, '未安装紫外强光时必须拦截改装捷径');
+  assert.ok(blocked.msg.includes('紫外'), `拦截提示应包含具体改装件名，实际: ${blocked.msg}`);
+  run.installedUpgrades.push('searchlight');
+  const allowed = resolveDungeonRoom(run, meta, 0);
+  assert.equal(allowed.ok, true, '安装紫外强光后应允许走零伤改装捷径');
+  assert.equal(run.activeDungeon.roomIdx, 1);
 });
