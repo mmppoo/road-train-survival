@@ -3471,3 +3471,6 @@ body.driving-mode .viewport-wrap {
 body.foot-fighting .viewport-telemetry,
 body.foot-fighting .viewport-top-left,
 body.foot-fighting .viewport-badges { display: none !important; }
+/* 车型筛选：7 个分类一行放不下，改成可横向滑动 */
+.cat-filter-bar { display: flex !important; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 4px; }
+.cat-filter-bar > * { flex: 0 0 auto; min-width: 64px; }

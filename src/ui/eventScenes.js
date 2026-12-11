@@ -116,7 +116,18 @@ export function eventSceneFor(ev, run) {
   if (!ev) return null;
   const id = String(ev.id || '');
   let actors = null;
-  if (id.startsWith('boss_') || ev.kind === 'zoneBoss') {
+  if (id.startsWith('endless_boss_')) {
+    // 无尽极夜的环带霸主
+    actors = [ep('barricade', -0.6, -14.5), ...pack(ev.faction || 'mutant', { boss: true, z: -11 })];
+  } else if (id.startsWith('wreck_')) {
+    // 别的锚点死在这里留下的车和遗物
+    actors = [ep('wreck_tipped', -1.2, -12.8), ep('crates', 1.5, -11.5)];
+  } else if (id.startsWith('mirror_')) {
+    // 别的锚点的车队拦在前面：他们的车 + 下车的人
+    actors = [ep('wreck', -1.0, -13.5, 0.1), npc(0.7, -11.4, 'army', 'shotgun', 'idle'), npc(-2.4, -11.8, 'down', 'axe', 'idle')];
+  } else if (id === 'day8_climax') {
+    actors = [ep('barricade', -0.6, -15), npc(-1.4, -11.8, 'cotton', 'crowbar', 'victory'), npc(0.6, -12.2, 'army', 'baton', 'idle'), npc(-0.4, -13.6, 'down', 'crowbar', 'run')];
+  } else if (id.startsWith('boss_') || ev.kind === 'zoneBoss') {
     const fac = ev.faction || ev.choices?.find((c) => c.faction)?.faction || 'human';
     actors = [ep('barricade', -0.6, -14.5), ...pack(fac, { boss: true, z: -11 })];
   } else if (HW[id]) actors = HW[id](ev, run);

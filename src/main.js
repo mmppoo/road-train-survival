@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=129';
+} from './data/catalog.js?v=130';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=129';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=129';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=129';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=129';
+} from './data/worldContent.js?v=130';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=130';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=130';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=130';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -147,8 +147,8 @@ import {
   useAutoDriveCard,
   useAutoLootCard,
   autoLootLeg,
-} from './engine/gameEngine.js?v=129';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=129';
+} from './engine/gameEngine.js?v=130';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=130';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -164,14 +164,14 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=129';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=129';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=129';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=129';
-import { icon } from './ui/icons.js?v=129';
-import { createEncounterUI } from './ui/encounterUI.js?v=129';
-import { eventSceneFor } from './ui/eventScenes.js?v=129';
-import { SUPPLY_POOLS } from './data/heroItems.js?v=129';
+} from './platform/platformBridge.js?v=130';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=130';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=130';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=130';
+import { icon } from './ui/icons.js?v=130';
+import { createEncounterUI } from './ui/encounterUI.js?v=130';
+import { eventSceneFor } from './ui/eventScenes.js?v=130';
+import { SUPPLY_POOLS } from './data/heroItems.js?v=130';
 
 initPlatform();
 

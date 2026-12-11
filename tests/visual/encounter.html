@@ -18,11 +18,11 @@
 -->
 <div class="cell" id="cell"><canvas id="vehicleCanvas"></canvas></div>
 <script type="module">
-import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=129';
-import * as G from '../../src/engine/gameEngine.js?v=129';
-import * as H from '../../src/engine/heroEngine.js?v=129';
-import { eventSceneFor } from '../../src/ui/eventScenes.js?v=129';
-import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=129';
+import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=130';
+import * as G from '../../src/engine/gameEngine.js?v=130';
+import * as H from '../../src/engine/heroEngine.js?v=130';
+import { eventSceneFor } from '../../src/ui/eventScenes.js?v=130';
+import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=130';
 const p = new URLSearchParams(location.search);
 const cell = document.getElementById('cell');
 if (p.get('size')) { const [w, h] = p.get('size').split('x').map(Number); cell.style.width = w + 'px'; cell.style.height = h + 'px'; }
@@ -71,6 +71,7 @@ window.__cap = () => {
   return c.toDataURL('image/jpeg', 0.86);
 };
 window.__fight = () => fight;
+window.__sc = sc;
 window.__ready = true;
 </script>
 </body>

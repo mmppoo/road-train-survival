@@ -2,8 +2,8 @@
 // 支持：5大战区多层视差滚动公路、实时车速与里程标牌、15款载具轮廓+全部改装件可视化+拖挂车厢编队、
 // 前方地标逼近与刹车入站、行驶中可点击拾取路边油桶/废铁箱、以及实时车战炮火/冲撞/绝技动画！
 
-import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=129';
-import { TRAILER_CATALOG } from '../data/catalog.js?v=129';
+import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=130';
+import { TRAILER_CATALOG } from '../data/catalog.js?v=130';
 
 const W = 640;
 const H = 300;
@@ -50,7 +50,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   let scene3d = null;
   let suspended = false; // 车内视角打开时暂停 3D 公路渲染，避免同时跑两套 3D 画面
   let vehicleDirty = true;
-  import('./roadScene3d.js?v=129')
+  import('./roadScene3d.js?v=130')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
       trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
       onPickup: (item, scr) => {
@@ -567,8 +567,8 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     const cat = car.category || 'civil';
     const isTwoWheel = car.id === 'bicycle' || car.id === 'ebike';
     const isTrike = car.id === 'tricycle';
-    const isBig = ['bus', 'rv', 'truck', 'crawler', 'mining_rig'].includes(car.id);
-    const isSport = car.id === 'supercar' || car.id === 'zeekr';
+    const isBig = ['bus', 'rv', 'truck', 'crawler', 'mining_rig', 'px_bus', 'px_mecha'].includes(car.id);
+    const isSport = car.id === 'supercar' || car.id === 'zeekr' || car.id === 'px_neon' || car.id === 'px_hover';
     const bodyW = isTwoWheel ? 60 : isTrike ? 78 : isBig ? 132 : isSport ? 114 : 106;
     const bodyH = isTwoWheel ? 28 : isTrike ? 34 : isBig ? 52 : isSport ? 30 : 40;
 
@@ -725,7 +725,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
       // 车轮或履带
       const wr = isBig ? 14 : isSport ? 11 : 12;
-      const isTread = car.id === 'crawler' || car.id === 'mining_rig' || run.evolved;
+      const isTread = car.id === 'crawler' || car.id === 'mining_rig' || car.id === 'px_mecha' || run.evolved;
       drawWheel(leftX + bodyW * 0.22, ROAD_Y - 2, wr, isTread);
       if (isBig) drawWheel(leftX + bodyW * 0.48, ROAD_Y - 2, wr, isTread);
       drawWheel(leftX + bodyW * 0.80, ROAD_Y - 2, wr, isTread);

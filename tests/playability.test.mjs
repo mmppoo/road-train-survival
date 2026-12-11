@@ -65,7 +65,7 @@ test('刷新页面后普通公路事件和剧情幕都能恢复', () => {
   run.km = 120;
   run.pendingEvent = null;
   run.phase = 'highway';
-  return import('../src/data/mainStory.js?v=129').then(({ getNextMainStory }) => {
+  return import('../src/data/mainStory.js?v=130').then(({ getNextMainStory }) => {
     const arc = getNextMainStory(run, meta);
     assert.ok(arc, '120km 应有剧情幕可触发');
     run.pendingEvent = arc;
@@ -84,7 +84,7 @@ test('旧存档没有事件来源字段也能正常读', () => {
 });
 
 test('所有奖励里引用的道具都真实存在（防止发出不存在的道具）', async () => {
-  const { TACTICAL_ITEMS, DRIVE_CARDS } = await import('../src/data/catalog.js?v=129');
+  const { TACTICAL_ITEMS, DRIVE_CARDS } = await import('../src/data/catalog.js?v=130');
   const valid = new Set([...TACTICAL_ITEMS, ...DRIVE_CARDS].map((i) => i.id));
   const files = ['catalog', 'events', 'dungeons55', 'dungeons_s1', 'dungeons_s2', 'dungeons_s3', 'dungeons_s4', 'dungeons_s5', 'dungeons_s6', 'worldContent', 'storyArcs', 'stories100', 'mainStory'];
   const bad = [];
@@ -100,7 +100,7 @@ test('所有奖励里引用的道具都真实存在（防止发出不存在的�
     for (const [k, child] of Object.entries(v)) walk(child, `${path}.${k}`);
   };
   for (const f of files) {
-    const mod = await import(`../src/data/${f}.js?v=129`);
+    const mod = await import(`../src/data/${f}.js?v=130`);
     for (const [name, val] of Object.entries(mod)) walk(val, `${f}.${name}`);
   }
   assert.deepEqual(bad, []);
@@ -142,7 +142,7 @@ test('停车整备：车甲没满但废铁不够时，不再谎称「车甲很�
 });
 
 test('战区守关的多回合车战选项带标记，胜算按车战实打估算', async () => {
-  const { buildZoneBossEvent } = await import('../src/data/events.js?v=129');
+  const { buildZoneBossEvent } = await import('../src/data/events.js?v=130');
   const { estimateTacticalOutcome } = await import('../src/engine/gameEngine.js');
   const z = HIGHWAY_ZONES[0];
   const ev = buildZoneBossEvent(z);
@@ -158,7 +158,7 @@ test('战区守关的多回合车战选项带标记，胜算按车战实打估�
 
 test('事件里程把车推过最终守关后，冲过 1000km 也必须先打第五战区守关', async () => {
   const { chooseRouteNode } = await import('../src/engine/gameEngine.js');
-  const { HIGHWAY_ZONES: ZONES } = await import('../src/data/catalog.js?v=129');
+  const { HIGHWAY_ZONES: ZONES } = await import('../src/data/catalog.js?v=130');
   const { meta, run } = newTrikeRun();
   doPrepAction(run, meta, 'skip_to_day8');
   chooseEventOption(run, meta, 0);

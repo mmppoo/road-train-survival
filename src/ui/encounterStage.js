@@ -15,10 +15,10 @@ export function createEncounterStage(THREE, scene, camera) {
   const load = () => {
     if (!loading) {
       loading = Promise.all([
-        import('./creatureModels.js?v=129'),
-        import('./heroModel.js?v=129'),
-        import('./roadsideProps.js?v=129'),
-        import('./eventProps.js?v=129'),
+        import('./creatureModels.js?v=130'),
+        import('./heroModel.js?v=130'),
+        import('./roadsideProps.js?v=130'),
+        import('./eventProps.js?v=130'),
       ]).then(([c, h, p, e]) => { mods = { c, h, p, e }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
     }
     return loading;
@@ -53,7 +53,7 @@ export function createEncounterStage(THREE, scene, camera) {
         else if (a.t === 'eprop') api = mods.e.buildEventProp(THREE, a.kind);
       } catch (err) { console.warn('事件场景演员搭建失败：', a, err); }
       if (!api) continue;
-      api.group.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      shadowify(api.group);
       api.group.position.set(a.x, 0, a.z);
       // 怪物、道具正面朝 +Z；人物模型正面朝 -Z，要转过来面向车；路边摊开口朝 +X，由 ry 转向公路
       api.group.rotation.y = a.ry ?? (a.t === 'npc' ? Math.PI : 0);
@@ -70,6 +70,22 @@ export function createEncounterStage(THREE, scene, camera) {
   let localT = 0;
   const tmp = new THREE.Vector3();
 
+  // 投影只留给够大的零件：纽扣、铆钉、灯泡这类小件在手机上白白多画一遍阴影
+  // 模块自己标了不投影的（发光片、灯泡、半透明）保持不投影
+  const _sph = new THREE.Sphere();
+  function shadowify(group) {
+    group.updateMatrixWorld(true);
+    group.traverse((m) => {
+      if (!m.isMesh) return;
+      m.receiveShadow = true;
+      if (!m.castShadow) return;
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      _sph.copy(g.boundingSphere);
+      const r = _sph.radius * m.matrixWorld.getMaxScaleOnAxis() * (m.isInstancedMesh ? 4 : 1);
+      if (r < 0.1) m.castShadow = false;
+    });
+  }
   function clearObj(o) {
     if (!o) return;
     scene.remove(o.api.group);
@@ -86,7 +102,7 @@ export function createEncounterStage(THREE, scene, camera) {
     const key = `${gear.coat}|${gear.weapon}`;
     if (!hero) {
       const api = mods.h.buildHero(THREE, gear);
-      api.group.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      shadowify(api.group);
       scene.add(api.group);
       hero = { api, gearKey: key };
     } else if (hero.gearKey !== key) {
@@ -100,9 +116,12 @@ export function createEncounterStage(THREE, scene, camera) {
     if (creature && creature.kind === kind) return creature;
     clearObj(creature);
     const api = mods.c.buildCreature(THREE, kind);
-    api.group.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    shadowify(api.group);
+    // 量一下体型（此时还在原点、没转向）：出招前扑时按半身长留出空隙，免得大块头扑进人物身体里
+    const box = new THREE.Box3().setFromObject(api.group);
+    const half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
     scene.add(api.group);
-    creature = { api, kind };
+    creature = { api, kind, half: Number.isFinite(half) ? Math.min(1.6, half) : 0.8 };
     return creature;
   }
   function ensureProp(kind) {
@@ -110,7 +129,7 @@ export function createEncounterStage(THREE, scene, camera) {
     if (prop && prop.kind === kind) return prop;
     clearObj(prop);
     const api = mods.p.buildRoadsideProp(THREE, kind);
-    api.group.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    shadowify(api.group);
     scene.add(api.group);
     prop = { api, kind };
     return prop;
@@ -120,7 +139,7 @@ export function createEncounterStage(THREE, scene, camera) {
     if (merchant && merchant.kind === kind) return merchant;
     clearObj(merchant);
     const api = mods.c.buildCreature(THREE, kind);
-    api.group.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    shadowify(api.group);
     scene.add(api.group);
     merchant = { api, kind };
     return merchant;
@@ -190,7 +209,17 @@ export function createEncounterStage(THREE, scene, camera) {
       const mState = f ? f.monsterState : (localT < 1.6 ? 'walk' : 'idle');
       const mT = f ? f.monsterT : localT;
       if (!f) mz = FIGHT_MON.z - Math.max(0, 1.6 - localT) * 3; // 从远处走过来
-      if (mState === 'strike') mz += Math.sin(Math.min(1, mT / 0.3) * Math.PI) * 1.8;
+      if (mState === 'strike' && f) {
+        // 朝人物扑过去，最多 1.8 米，但离人物至少留「半身长 + 0.9 米」（模型自己还会再往前冲一点）
+        const ddx = FIGHT_HERO.x - mx, ddz = FIGHT_HERO.z - mz; // 扑向人物站位：人物闪开时能看出扑空
+        const dist = Math.hypot(ddx, ddz) || 1;
+        const room = Math.max(0, dist - (c.half + 0.9));
+        const lunge = Math.sin(Math.min(1, mT / 0.3) * Math.PI) * Math.min(1.8, room);
+        mx += (ddx / dist) * lunge;
+        mz += (ddz / dist) * lunge;
+      } else if (mState === 'strike') {
+        mz += Math.sin(Math.min(1, mT / 0.3) * Math.PI) * 1.8;
+      }
       if (mState === 'walk' && f) mz -= Math.max(0, 1.4 - mT) * 2.2;
       c.api.group.position.set(mx, 0, mz);
       c.api.group.rotation.y = Math.atan2(heroPos.x - mx, heroPos.z - mz); // 正面（+Z）朝人物

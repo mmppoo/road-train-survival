@@ -5,7 +5,7 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
-import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=129';
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=130';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -42,7 +42,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=129';
+} from '../data/catalog.js?v=130';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -54,8 +54,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=129';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=129';
+} from '../data/events.js?v=130';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=130';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -63,18 +63,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=129';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=129';
-import { getNextSagaChapter } from '../data/stories100.js?v=129';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=129';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=129';
+} from '../data/worldContent.js?v=130';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=130';
+import { getNextSagaChapter } from '../data/stories100.js?v=130';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=130';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=130';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=129';
+} from './worldSocialEngine.js?v=130';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -261,7 +261,7 @@ export function restorePendingEvent(run, meta) {
     else if (ref.kind === 'zoneBoss') { const z = HIGHWAY_ZONES.find((x) => x.id === ref.zone); if (z && !run.defeatedBosses.includes(z.id)) ev = buildZoneBossEvent(z); }
     else if (ref.kind === 'endless') ev = buildEndlessRingBoss(ref.ring);
     else if (ref.kind === 'wreck') { const w = WRECK_NOTES.find((x) => x.km === ref.km); if (w) ev = buildWreckEvent(w); }
-    else if (ref.kind === 'mirror') { const m = PLAYER_MIRRORS.find((x) => x.id === ref.id); if (m) ev = buildMirrorEncounterEvent(m); }
+    else if (ref.kind === 'mirror') { const m = PLAYER_MIRRORS.find((x) => x.id === ref.id || `mirror_${x.id}` === ref.id); if (m) ev = buildMirrorEncounterEvent(m); } // 存档里记的是事件编号 mirror_xxx
     else if (ref.kind === 'prep') ev = PREP_EVENTS.find((e) => e.id === ref.id) || null;
     else if (ref.kind === 'hw') ev = HIGHWAY_EVENTS.find((e) => e.id === ref.id) || null;
     else if (ref.kind === 'arc') {
@@ -296,6 +296,9 @@ export function deserializeRun(raw) {
     heroHp: Number.isFinite(raw.heroHp) ? raw.heroHp : null,
     warmBuff: raw.warmBuff && typeof raw.warmBuff === 'object' ? { warm: Number(raw.warmBuff.warm) || 0, untilDay: Number(raw.warmBuff.untilDay) || 0 } : null,
     heroTutorialDone: !!raw.heroTutorialDone,
+    legEnc: raw.legEnc && typeof raw.legEnc === 'object' && Array.isArray(raw.legEnc.list)
+      ? { key: String(raw.legEnc.key || ''), list: raw.legEnc.list.filter((x) => x && typeof x === 'object').slice(0, 2), done: Math.max(0, Number(raw.legEnc.done) || 0) }
+      : null,
     beddingView: Array.isArray(raw.beddingView) ? raw.beddingView.filter((x) => typeof x === 'string') : [],
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,

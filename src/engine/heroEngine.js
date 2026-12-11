@@ -4,9 +4,9 @@ import {
   HERO_BASE, HERO_PER_LEVEL, heroXpNeed, HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING,
   CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, SUPPLY_POOLS, ROAD_MONSTERS, MIMIC_CHANCE,
   ROADSIDE_SHOPS, ENCOUNTER_RATES, HERO_PERKS,
-} from '../data/heroItems.js?v=129';
-import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=129';
-import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=129';
+} from '../data/heroItems.js?v=130';
+import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=130';
+import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=130';
 
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
 const RARITY_ORDER = ['blue', 'purple', 'gold', 'red'];

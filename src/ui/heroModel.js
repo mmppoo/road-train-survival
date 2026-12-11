@@ -244,8 +244,8 @@ function buildCoat(THREE, kind) {
 
   if (kind === 'cotton') {
     // 旧棉袄：褪色蓝，绗缝横线，补丁，灯芯绒领子，针织帽，旧围巾
-    const coat = K.std('#2e4660', 0.95);
-    const seam = K.std('#1f3042', 0.95);
+    const coat = K.std('#223f63', 0.95);
+    const seam = K.std('#152740', 0.95);
     const patch = K.std('#3e3226', 0.95);
     const collar = K.std('#3b2f24', 0.95);
     const knit = K.std('#4a1f1b', 0.98);
@@ -259,12 +259,12 @@ function buildCoat(THREE, kind) {
     hem(coat, 0.28, 0.225);
     P.hips.push(K.mesh(K.cyl(0.222, 0.222, 0.014, 14), seam, 0, -0.06, 0, 0, 0, 0, 1, 1, 0.7));
     sleeves(coat, seam, 0.078, 0.067);
-    P.elL.push(K.mesh(K.box(0.05, 0.07, 0.02), patch, 0, -0.04, 0.062, 0, 0, 0)); // 左肘补丁
+    P.elL.push(K.mesh(K.box(0.06, 0.08, 0.02), patch, 0, -0.04, 0.076, 0, 0, 0)); // 左肘补丁
     beanie(knit, knitRim);
     scarfMask(scarf);
     // 旧帆布背包 + 顶上横绑的铺盖卷 + 肩带
-    const canvas = K.std('#3f3b2c', 0.95);
-    const canvasDk = K.std('#2e2b20', 0.95);
+    const canvas = K.std('#3a3a1c', 0.95);
+    const canvasDk = K.std('#2a2a12', 0.95);
     const leather = K.std('#24190f', 0.7);
     const roll = K.std('#34402f', 0.98);
     const bz = backZ(0.2, 0.075);
@@ -280,9 +280,9 @@ function buildCoat(THREE, kind) {
     }
   } else if (kind === 'army') {
     // 军大衣：军绿长款，毛领，双排扣，皮带，肩章，护耳棉帽
-    const coat = K.std('#2d3a1a', 0.93);
-    const coatDark = K.std('#202914', 0.93);
-    const fur = K.std('#4a3f33', 1.0, 0, { flatShading: true });
+    const coat = K.std('#283a0e', 0.93);
+    const coatDark = K.std('#1b2808', 0.93);
+    const fur = K.std('#3f3122', 1.0, 0, { flatShading: true });
     const brass = K.std('#9a8146', 0.35, 0.75);
     const belt = K.std('#2c2218', 0.6);
     torsoShell(coat, 0.245, 0.215, 0.62);
@@ -317,7 +317,7 @@ function buildCoat(THREE, kind) {
     P.head.push(K.mesh(K.box(0.17, 0.05, 0.04), fur, 0, 0.13, 0.11, 0.25, 0, 0));
   } else if (kind === 'down') {
     // 羽绒服：橙红鼓胀的横向分格，兜帽戴起
-    const shell = K.std('#9a2c0c', 0.5);
+    const shell = K.std('#942004', 0.5);
     const shellDark = K.std('#6a1e08', 0.6);
     const trim = K.std('#26292d', 0.8);
     torsoShell(shellDark, 0.245, 0.225, 0.64);
@@ -368,8 +368,8 @@ function buildCoat(THREE, kind) {
       P['el' + s].push(K.mesh(K.cyl(0.07, 0.07, 0.03, 10), refl, 0, -0.14, 0));
     }
     // 防寒裤：小腿反光条 + 大腿灰色护套
-    for (const k of ['knR', 'knL']) P[k].push(K.mesh(K.cyl(0.066, 0.066, 0.03, 10), refl, 0, -0.2, 0));
-    for (const k of ['thR', 'thL']) P[k].push(K.mesh(K.cyl(0.094, 0.078, 0.3, 10), white, 0, -0.17, 0));
+    for (const k of ['knR', 'knL']) P[k].push(K.mesh(K.cyl(0.076, 0.075, 0.035, 10), refl, 0, -0.2, 0));
+    for (const k of ['thR', 'thL']) P[k].push(K.mesh(K.cyl(0.108, 0.09, 0.3, 10), white, 0, -0.17, 0));
     // 兜帽 + 毛边 + 面罩 + 护目镜
     P.head.push(K.mesh(K.sph(0.145, 16, 11, -0.35, PI + 0.7, 0, PI * 0.72), white, 0, 0.13, 0.012, 0, 0, 0, 1, 1.06, 1.05));
     P.head.push(K.mesh(K.tor(0.12, 0.034, 6, 16), fur, 0, 0.125, -0.07, 0, 0, 0, 0.92, 1.12, 1));
@@ -498,8 +498,10 @@ function buildWeapon(THREE, kind) {
     g.add(chain);
     const tooth = K.box(0.022, 0.02, 0.026);
     const teeth = [];
+    const toothDk = K.std('#5a6066', 0.5, 0.8);
     for (let i = 0; i < 26; i++) {
-      const m = K.mesh(tooth, teethMat);
+      const m = K.mesh(tooth, i % 2 ? toothDk : teethMat);
+      if (i % 2) m.scale.set(1, 0.6, 0.8);
       m.castShadow = false;
       chain.add(m);
       teeth.push(m);
@@ -651,7 +653,7 @@ const GUARD = {
   two: { sy: -0.3, ny: 0.3, hy: 0.05, rax: 0.3, raz: 0.15, re: 1.1, lik: 1, aim: 1, ...D(-0.55, 0.75), wpl: 0.5 },
   saw: { sy: -0.25, ny: 0.25, rax: 0.45, raz: 0.18, re: 0.75, lik: 1, aim: 1, ...D(-0.05, -0.12), wpl: 0 },
   spear: { sy: -0.4, ny: 0.4, hy: 0.05, rax: 0.15, raz: 0.2, re: 1.15, lik: 1, aim: 1, ...D(0.12, -0.08), wpl: 0 },
-  gun: { sy: -0.3, ny: 0.3, rax: 0.6, raz: 0.32, re: 0.95, lik: 1, aim: 1, ...D(0.05, -0.45), wpl: 0 },
+  gun: { sy: -0.25, ny: 0.25, sx: -0.12, rax: 1.05, raz: 0.35, re: 0.5, lik: 1, aim: 1, ...D(0.0, 0.02), wpl: 0 },
 };
 
 const pose = (mode, o = {}) => ({ ...STAND, ...GUARD[mode], ...o });
@@ -690,7 +692,7 @@ function attackKeys(mode, n) {
       K_(0.17, mix(a, b, 0.45, D(0.02, 1.45)), 'in'),
       K_(0.21, b, 'out'),
       K_(0.27, mix(b, b, 0, { sx: -0.6 })),
-      K_(0.35, G({ hpy: -0.14, hpz: -0.06, sx: -0.3, lfz: -0.3, rfz: 0.15 }), 'io'),
+      K_(0.35, idle, 'io'),
     ];
   }
   if (mode === 'saw') {
@@ -706,7 +708,7 @@ function attackKeys(mode, n) {
     return [
       K_(0, { ...idle, spin: 0.5 }), K_(0.13, a, 'out'), K_(0.22, b, 'in'),
       K_(0.28, mix(b, b, 0)),
-      K_(0.35, G({ spin: 0.6, hpy: -0.14, hpz: -0.06, sx: -0.3, lfz: -0.3, rfz: 0.15 }), 'io'),
+      K_(0.35, { ...idle, spin: 0.5 }, 'io'),
     ];
   }
   if (mode === 'spear') {
@@ -727,7 +729,7 @@ function attackKeys(mode, n) {
       K_(0.12, G({ sy: -0.85, ny: 0.8, sx: 0.05, rax: -0.35, raz: 0.3, re: 1.35, hpz: 0.1, hpy: -0.14, rfz: 0.2, ...D(0.3, 0.05) }), 'out'),
       K_(0.2, G({ sy: 0.35, ny: -0.3, sx: -0.45, nx: 0.35, rax: 1.35, raz: 0.05, re: 0.05, hpz: -0.32, hpy: -0.3, lfz: -0.62, rfz: 0.38, ...D(0.0, -0.05) }), 'in'),
       K_(0.28, G({ sy: 0.35, ny: -0.3, sx: -0.43, nx: 0.35, rax: 1.32, raz: 0.05, re: 0.05, hpz: -0.32, hpy: -0.29, lfz: -0.62, rfz: 0.38, ...D(0.0, -0.05) })),
-      K_(0.35, G({ hpz: -0.15, hpy: -0.15, lfz: -0.35, rfz: 0.2 }), 'io'),
+      K_(0.35, idle, 'io'),
     ];
   }
   // gun：抵肩瞄准 → 开火后坐（枪口上跳）
@@ -746,7 +748,7 @@ function attackKeys(mode, n) {
     K_(0.06, { ...aim, hpy: -0.1, sx: -0.25, lfz: -0.25 }, 'out'),
     K_(0.07, { ...aim, hpy: -0.1, sx: -0.25, lfz: -0.25, flash: 1 }),
     K_(0.16, { ...kick(1.25), hpz: 0.18, hpy: -0.12, rfz: 0.32, lfz: -0.15, sy: -0.45, sx: 0.12, rax: 1.4 }, 'out'),
-    K_(0.35, { ...aim, hpz: 0.08, rfz: 0.25 }, 'io'),
+    K_(0.35, aim, 'io'),
   ];
 }
 
@@ -761,7 +763,7 @@ function skillKeys(mode) {
       K_(0.45, { ...aim, hpy: -0.18, sx: -0.32, lfz: -0.38, rfz: 0.2, glow: 1 }, 'io'),
       K_(0.5, { ...aim, hpy: -0.18, sx: -0.32, lfz: -0.38, rfz: 0.2, glow: 1, flash: 1 }),
       K_(0.62, { ...aim, glow: 0.7, rax: 1.9, re: 0.3, sx: 0.35, nx: 0.35, hpz: 0.24, hpy: -0.15, rfz: 0.42, lfz: -0.2, sy: -0.45, ...D(0, 0.85) }, 'out'),
-      K_(0.8, { ...aim, glow: 0, hpz: 0.1, rfz: 0.28 }, 'io'),
+      K_(0.8, { ...aim, glow: 0 }, 'io'),
     ];
   }
   if (mode === 'spear') {
@@ -770,7 +772,7 @@ function skillKeys(mode) {
       K_(0.45, G({ glow: 1, sy: -1.0, ny: 0.9, sx: 0.05, rax: -0.4, raz: 0.35, re: 1.35, hpz: 0.14, hpy: -0.24, rfz: 0.3, lfz: -0.12, ...D(0.35, 0.12) }), 'io'),
       K_(0.56, G({ glow: 1, sy: 0.38, ny: -0.32, sx: -0.5, nx: 0.4, rax: 1.38, re: 0.0, hpz: -0.42, hpy: -0.35, lfz: -0.72, rfz: 0.44, ...D(0, -0.05) }), 'in'),
       K_(0.68, G({ glow: 0.8, sy: 0.38, ny: -0.32, sx: -0.48, nx: 0.4, rax: 1.35, re: 0.0, hpz: -0.42, hpy: -0.34, lfz: -0.72, rfz: 0.44, ...D(0, -0.05) })),
-      K_(0.8, G({ glow: 0, hpz: -0.15, hpy: -0.14, lfz: -0.35, rfz: 0.2 }), 'io'),
+      K_(0.8, idle, 'io'),
     ];
   }
   const one = mode === 'one';
@@ -785,7 +787,7 @@ function skillKeys(mode) {
     K_(0.5, mix(raise, slam, 0.45, { ...D(0.02, 1.45), glow: 1 }), 'in'),
     K_(0.55, slam, 'out'),
     K_(0.68, mix(slam, slam, 0, { glow: 0.7 })),
-    K_(0.8, G({ glow: 0, hpy: -0.14, hpz: -0.06, sx: -0.3, lfz: -0.3, rfz: 0.15 }), 'io'),
+    K_(0.8, idle, 'io'),
   ];
 }
 
@@ -821,7 +823,7 @@ function dodgeKeys(mode, dir) {
     K_(0.12, G({ ...tuck, ...ball, ry: yaw, rz: dir * 1.5 }), 'io'),
     K_(0.24, G({ ...tuck, ...ball, ry: yaw, rz: dir * 3.7 }), 'io'),
     K_(0.32, G({ ...tuck, ...ball, ry: yaw * 0.8, rz: dir * 5.5, my: -0.3, rlx: 0.9, llx: 0.9, rk: 1.5, lk: 1.5 }), 'io'),
-    K_(0.4, G({ rz: dir * PI * 2, hpy: -0.1, rpy: 0.27 }), 'out'),
+    K_(0.4, G({ rz: dir * PI * 2, rpy: 0.27 }), 'out'),
   ];
 }
 
@@ -1109,7 +1111,7 @@ export function buildHero(THREE, { coat = 'cotton', weapon = 'crowbar' } = {}) {
     }
   }
 
-  const tmpPose = { ...ZERO };
+  const qFkSh = new THREE.Quaternion(), qFkEl = new THREE.Quaternion();
   function update(dt = 0, t = 0, state = 'idle', stateTime = 0) {
     const keys = keysFor(mode, state);
     if (keys) sampleKeys(keys, stateTime, P);
@@ -1120,26 +1122,32 @@ export function buildHero(THREE, { coat = 'cotton', weapon = 'crowbar' } = {}) {
       P.sx += 0.012 * b;
       if (state === 'victory') P.rax += 0.03 * Math.sin(t * 3);
     }
-    void tmpPose;
     applyPose();
     const W = curWeapon;
     // 武器指向：按躯干空间里的目标方向反算手腕旋转，挥砍轨迹从背后也读得清
     if (W && P.aim > 0.001) aimWeapon(W);
     // 双手武器：左手 IK 抓第二握点
-    if (P.lik > 0.5 && W && W.group.userData.grip2) {
-      if (W.fx.pump) W.fx.pump(P.pump);
+    if (W && W.fx.pump) W.fx.pump(P.pump);
+    if (P.lik > 0.001 && W && W.group.userData.grip2) {
+      // 按权重在 FK 左臂和 IK 左臂之间混合，松手/握回时不跳帧
+      qFkSh.copy(J.L.sh.quaternion); qFkEl.copy(J.L.el.quaternion);
       J.group.updateWorldMatrix(true, true);
       W.group.userData.grip2.getWorldPosition(v1);
       armIK(J.L, v1.clone());
-    } else if (W && W.fx.pump) W.fx.pump(P.pump);
+      if (P.lik < 0.999) {
+        J.L.sh.quaternion.copy(qFkSh.slerp(J.L.sh.quaternion, P.lik));
+        J.L.el.quaternion.copy(qFkEl.slerp(J.L.el.quaternion, P.lik));
+      }
+    }
     // 武器效果
     if (W) {
       let glow = P.glow;
       if (W.fx.spin) {
-        const speed = state === 'idle' || state === 'run' ? P.spin * 0.6 : Math.max(P.spin, keys && state.startsWith('attack') ? 1 : P.spin) * 6;
+        // 链速（米/秒）：60 帧下每帧约走 0.3 个齿距，肉眼能看出在转
+        const speed = state === 'idle' || state === 'run' ? 0 : Math.max(P.spin, state.startsWith('attack') ? 1 : 0) * 0.9;
         W.fx.spin(dt, speed);
         // 链锯攻击时机身震动
-        if (speed > 2) W.group.position.y = 0.004 * Math.sin(t * 90);
+        if (speed > 0.5) W.group.position.y = 0.004 * Math.sin(t * 90);
         else W.group.position.y = 0;
       }
       if (W.fx.flash) W.fx.flash(P.flash);

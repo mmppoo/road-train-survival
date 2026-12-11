@@ -8,12 +8,12 @@ import {
   autoResolveFootFight, ramRoadMonster, avoidRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, currencyName,
   heroStats, scaledMonster, ensureHeroMeta, equipHeroGear, layBedding, beddingSlots, useConsumable, regenHeroHp,
   rollSupplyPool, itemDef, comfortBonus, RARITY_NAME,
-} from '../engine/heroEngine.js?v=129';
+} from '../engine/heroEngine.js?v=130';
 import {
   HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
-} from '../data/heroItems.js?v=129';
-import { VEHICLE_CATALOG } from '../data/catalog.js?v=129';
-import { computeVehicleStats } from '../engine/gameEngine.js?v=129';
+} from '../data/heroItems.js?v=130';
+import { VEHICLE_CATALOG } from '../data/catalog.js?v=130';
+import { computeVehicleStats } from '../engine/gameEngine.js?v=130';
 
 const RARITY_COLOR = { blue: '#38bdf8', purple: '#c084fc', gold: '#f59e0b', red: '#f43f5e' };
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
@@ -107,8 +107,16 @@ export function createEncounterUI(ctx) {
   function schedule(j) {
     const r = run(); const m = meta();
     ensureHeroMeta(m);
-    regenHeroHp(r, m, 0.25);
-    j.encounters = rollLegEncounters(r, m);
+    // 同一段路（同一个出发里程和天数）只排一次遭遇并记进存档：刷新页面重开这段路，碰过的不再出现，也不会重新随机
+    const legKey = `${r.km}|${r.day}`;
+    if (r.legEnc && r.legEnc.key === legKey) {
+      j.encounters = r.legEnc.list.slice(r.legEnc.done);
+    } else {
+      regenHeroHp(r, m, 0.25);
+      const list = rollLegEncounters(r, m);
+      r.legEnc = { key: legKey, list, done: 0 };
+      j.encounters = list.slice();
+    }
     j.encounter = null;
     renderer.preloadEncounter?.();
   }
@@ -120,6 +128,7 @@ export function createEncounterUI(ctx) {
     if (j.traveledKm / Math.max(0.01, j.totalKm) < next.at) return false;
     j.encounters.shift();
     const r = run(); const m = meta();
+    if (r.legEnc) { r.legEnc.done += 1; ctx.persist(); }
     j.encounter = { ...next, stage: 'ask' };
     if (next.kind === 'monster') {
       const sm = scaledMonster(r, next.id);
@@ -160,6 +169,7 @@ export function createEncounterUI(ctx) {
   // ---------- 打架 ----------
   function startFight(monsterId, opts = {}) {
     const j = ctx.getJourney();
+    if (!j || !j.encounter) return; // 这段路已经结束或取消
     const r = run(); const m = meta();
     const f = createFootFight(r, m, monsterId, opts);
     j.encounter.stage = 'fight';
@@ -411,6 +421,7 @@ export function createEncounterUI(ctx) {
     elTerminal.querySelectorAll('[data-enc]').forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.enc;
+        if (e.busy) return; // 已经点了一个选项（比如开箱后宝箱怪正要扑出来），别的按钮不再响应
         SFX.click();
         if (k === 'go' || k === 'skip') { resume(); return; }
         if (k === 'fight') { startFight(e.id); return; }
@@ -430,7 +441,7 @@ export function createEncounterUI(ctx) {
           ctx.persist(); ctx.rerenderHud(); ctx.rerenderPanel();
           return;
         }
-        if (k === 'open' || k === 'probe') { openChest(k === 'probe'); return; }
+        if (k === 'open' || k === 'probe') { e.busy = true; elTerminal.querySelectorAll('[data-enc]').forEach((x) => { x.disabled = true; }); openChest(k === 'probe'); return; }
         if (k === 'browse') {
           e.browsing = true;
           renderer.setEncounter({ kind: 'shop', prop: e.visit.prop, merchant: e.visit.merchant, browsing: true });

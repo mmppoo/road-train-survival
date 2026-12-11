@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createInitialMeta, normalizeMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun,
-} from '../src/engine/gameEngine.js?v=129';
+} from '../src/engine/gameEngine.js?v=130';
 import {
   heroStats, gainHeroXp, createFootFight, stepFootFight, footFightInput, autoResolveFootFight, settleFootFight,
   ramRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, rollLegEncounters, rollSupplyPool, grantCarShards,
   useConsumable, layBedding, comfortBonus, scaledMonster,
-} from '../src/engine/heroEngine.js?v=129';
-import { ROAD_MONSTERS, ROADSIDE_SHOPS, SUPPLY_POOLS, CONSUMABLES, BEDDING, HERO_WEAPONS, HERO_COATS, heroXpNeed } from '../src/data/heroItems.js?v=129';
-import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=129';
+} from '../src/engine/heroEngine.js?v=130';
+import { ROAD_MONSTERS, ROADSIDE_SHOPS, SUPPLY_POOLS, CONSUMABLES, BEDDING, HERO_WEAPONS, HERO_COATS, heroXpNeed } from '../src/data/heroItems.js?v=130';
+import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=130';
 
 function seeded(seed = 7) {
   let x = seed;
@@ -219,7 +219,7 @@ test('物品表文字齐全、没有英文和真实品牌', () => {
 });
 
 test('铺进车里的床被会出现在车内视角里', async () => {
-  const { buildLayout } = await import('../src/ui/interiorLayouts.js?v=129');
+  const { buildLayout } = await import('../src/ui/interiorLayouts.js?v=130');
   const { meta, run } = fresh('rv');
   run.carId = 'rv';
   meta.bedding.b_stove = 1;
@@ -227,4 +227,33 @@ test('铺进车里的床被会出现在车内视角里', async () => {
   assert.ok(layBedding(meta, run, 'b_stove').ok);
   const lay = buildLayout(run);
   assert.ok(lay.props.some((p) => p.id === 'stove'), `车里没有煤油暖炉：${lay.props.map((p) => p.id)}`);
+});
+
+test('同一段路刷新重开：碰过的遭遇不再出现，剩下的也不会重新随机（防反复刷战利品）', async () => {
+  const { createEncounterUI } = await import('../src/ui/encounterUI.js?v=130');
+  const { meta, run } = fresh();
+  meta.hero.fights = 5; // 过了新手段
+  let journey = null;
+  const noop = () => {};
+  const renderer = { setEncounter: noop, setDriveState: noop, triggerBrake: noop, preloadEncounter: noop };
+  const ui = createEncounterUI({ renderer, elTerminal: null, icon: () => '', SFX: { warn: noop, click: noop }, haptic: noop,
+    getRun: () => run, getMeta: () => meta, getJourney: () => journey, persist: noop, toast: noop, rerenderPanel: noop, rerenderHud: noop });
+  // 找一个会碰到两件事的随机结果
+  let first = null;
+  for (let i = 0; i < 80 && !(first && first.length === 2); i++) {
+    run.legEnc = null;
+    journey = { traveledKm: 0, totalKm: 10 };
+    ui.schedule(journey);
+    first = journey.encounters.slice();
+  }
+  assert.equal(first.length, 2);
+  journey.traveledKm = 10; // 开到第一件事
+  ui.maybeTrigger(journey);
+  assert.equal(run.legEnc.done, 1);
+  // 刷新页面：存档读回来，重开同一段路
+  const back = deserializeRun(JSON.parse(JSON.stringify(serializeRun(run))));
+  Object.assign(run, back);
+  journey = { traveledKm: 0, totalKm: 10 };
+  ui.schedule(journey);
+  assert.deepEqual(journey.encounters, first.slice(1), '应该只剩没碰过的那一件，而且是原来那一件');
 });

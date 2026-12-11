@@ -144,8 +144,6 @@ function buildChest(THREE, K, group) {
   // 两端深钢色包边（满深 0.6）
   for (const s of [1, -1]) {
     group.add(K.mesh(K.box(CHEST_D, CHEST_BODY_H, cap), steel, 0, CHEST_BODY_H / 2, s * (hz - cap / 2)));
-    // 端面凹把手
-    group.add(K.mesh(K.box(0.22, 0.05, 0.01), K.std('#16181a', 0.6, 0.6), 0, 0.3, s * (hz - 0.007)));
   }
   // 正反面加强筋 + 底部横条
   for (const z of [-0.2, 0.2]) {
@@ -181,7 +179,7 @@ function buildChest(THREE, K, group) {
   // 铰链（后沿两只）
   for (const z of [-0.25, 0.25]) group.add(K.mesh(K.cyl(0.015, 0.015, 0.1, 8), steel, -hx + 0.016, CHEST_BODY_H, z, PI / 2, 0, 0));
   // 正面琥珀色锁扣：锁体在箱身，搭扣在箱盖，外表面齐平 x=+0.3
-  group.add(K.mesh(K.box(0.02, 0.07, 0.1), steel, hx - 0.01, CHEST_BODY_H - 0.04, 0));
+  group.add(K.mesh(K.box(0.016, 0.07, 0.1), steel, hx - 0.012, CHEST_BODY_H - 0.04, 0));   // 锁座前表面 0.296，略缩进避免与锁体重面
   const lock = K.mesh(K.box(0.012, 0.045, 0.06), lockMat, hx - 0.006, CHEST_BODY_H - 0.04, 0);
   lock.castShadow = false;
   group.add(lock);
@@ -790,8 +788,16 @@ function buildCook(THREE, K, g) {
   const lamp = addLamp(THREE, K, g, lx, ly, lz, { intensity: 6.5, distance: 7 });
   // 蒸汽：半透明白色软片，从锅里升起、变大、变淡
   const steam = [];
-  for (let i = 0; i < 7; i++) {
-    const s = K.sprite('#cfd3da', 0.55, 0.3, false);
+  const smoke = [];
+  for (let i = 0; i < 4; i++) {
+    const s = K.sprite('#4e5257', 0.5, 0.3, false);
+    s.renderOrder = 6;
+    g.add(s);
+    smoke.push(s);
+  }
+  for (let i = 0; i < 8; i++) {
+    // 偏灰的暖白：衬在雪地上是一团灰白雾气，衬在夜空上是亮的蒸汽
+    const s = K.sprite('#c2c6cb', 0.6, 0.3, false);
     s.renderOrder = 6;
     g.add(s);
     steam.push(s);
@@ -801,10 +807,19 @@ function buildCook(THREE, K, g) {
     tick: (t) => {
       steam.forEach((s, i) => {
         const ph = (t * 0.32 + i / steam.length) % 1;
-        s.position.set(sx + 0.08 * Math.sin(t * 0.9 + i * 2) + ph * 0.12, deckY + 0.85 + ph * 1.1, sz + 0.06 * Math.cos(t * 0.7 + i));
-        s.scale.setScalar(0.3 + ph * 0.9);
-        s.material.opacity = 0.7 * Math.sin(ph * PI) * (1 - ph * 0.3);
+        // 热气从锅里升起，被风带向摊前（+X），飘出雨棚前沿后在夜空下看得见
+        s.position.set(sx + 0.08 * Math.sin(t * 0.9 + i * 2) + ph * ph * 1.1, deckY + 0.85 + ph * 1.5, sz + 0.06 * Math.cos(t * 0.7 + i) + ph * 0.2);
+        s.scale.setScalar(0.4 + ph * 0.9);
+        s.material.opacity = 0.75 * Math.sin(ph * PI) * (1 - ph * 0.3);
         s.material.rotation = i + t * 0.2;
+      });
+      // 烟囱冒的煤烟
+      smoke.forEach((s, i) => {
+        const ph = (t * 0.22 + i / smoke.length) % 1;
+        s.position.set(sx - 0.2 + ph * 0.35, deckY + 2.2 + ph * 1.0, sz - 0.2 + 0.05 * Math.sin(t + i));
+        s.scale.setScalar(0.25 + ph * 0.8);
+        s.material.opacity = 0.55 * Math.sin(ph * PI);
+        s.material.rotation = i * 1.7 + t * 0.15;
       });
       const f = 0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 4.3);
       fireMat.emissiveIntensity = 3 * f;

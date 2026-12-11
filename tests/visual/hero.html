@@ -233,6 +233,9 @@ window.__render = (p = {}) => {
   return canvas;
 };
 window.__scene = scene;
+window.__camera = camera;
+// 不重建场景、只重画一帧（调试用）
+window.__renderOnly = () => { renderer.render(scene, camera); return canvas; };
 window.__info = { HERO_COATS, HERO_WEAPONS, HERO_STATE_DURATIONS, PROP_KINDS, REVISION: THREE.REVISION };
 
 window.__render(q);
