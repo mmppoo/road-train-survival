@@ -1,6 +1,6 @@
 // 第二战区 · 跨江冰桥（180–380km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
 
-import { SCENE_ASSETS } from './catalog.js?v=125';
+import { SCENE_ASSETS } from './catalog.js?v=126';
 
 export const DUNGEONS_S2 = [
   {

@@ -46,6 +46,9 @@ import {
   setDrivingStance,
   enterEndlessMode,
   rollGacha,
+  reviveRun,
+  isCarUnlocked,
+  isOriginUnlocked,
 } from '../src/engine/gameEngine.js';
 
 function assertHealthy(run, meta, tag) {
@@ -97,6 +100,7 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
   // 第二幕：末日公路 + 故事链 + 商路 + 狩猎 + 进化 + 无尽模式
   let hwGuard = 0;
   let enteredEndless = false;
+  for (;;) {
   while (run.phase === 'highway' && hwGuard < 800) {
     hwGuard++;
     if (run.activeCombat) {
@@ -198,7 +202,7 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
     if (run.armor < stats.maxArmor * 0.45 && (run.items.it_nanokit || 0) > 0) {
       useNanoRepairKit(run, meta);
       humanSec += 4;
-    } else if (run.repairedDay !== run.day && run.armor < stats.maxArmor * 0.5 && (run.scrap >= 10 || run.med >= 1)) {
+    } else if (run.repairedDay !== run.day && run.armor < stats.maxArmor * 0.5 && (run.scrap >= 10 || (run.med >= 1 && run.morale < 100))) {
       campRepair(run, meta);
       humanSec += 4;
     } else if (run.scavengedDay !== run.day && run.fuel >= 4 && (run.fuel < 26 || run.scrap < 26)) {
@@ -210,6 +214,7 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
       humanSec += 4;
     }
     assertHealthy(run, meta, `A${ascension}:hwLoop`);
+    if (process.env.STUCK && hwGuard > 780) console.error('卡住', hwGuard, run.km, run.day, run.armor, computeVehicleStats(run, meta).maxArmor, run.items.it_nanokit, run.repairedDay, run.scavengedDay, run.fuel, run.scrap, run.huntDay, run.huntsToday, run.activeCombat?.enemyName, run.pendingEvent?.id, String(run.lastResultText).slice(0, 90));
 
     // 若通关 1000km 且开启无尽模式试炼，继续冲进深渊直到 1800km 或战败！
     if (run.phase === 'ended' && run.ending?.canEnterEndless && tryEndless && !enteredEndless) {
@@ -222,6 +227,14 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
       run.armor = 0;
       driveForward(run, meta);
     }
+  }
+  // 战败后游戏会给一次「备用核电池原地复活」，真人都会用（NO_REVIVE=1 可关掉，测不复活的口径）
+  if (run.phase === 'ended' && !run.ending?.victory && !run.reviveUsed && !run.endlessMode && process.env.NO_REVIVE !== '1' && hwGuard < 800) {
+    reviveRun(run, meta);
+    humanSec += 15;
+    continue;
+  }
+  break;
   }
 
   return { run, humanSec, eventsResolved, storyArcsTriggered, huntsDone, shopBuys };
@@ -256,18 +269,25 @@ for (let r = 0; r < N_RUNS; r++) {
   const targetAsc = (r % 5 === 4 && careerMeta.maxAscensionUnlocked >= 3)
     ? Math.max(0, careerMeta.maxAscensionUnlocked - 2)
     : careerMeta.maxAscensionUnlocked;
-  const origin = r === 0 ? ORIGINS[0] : ORIGINS[r % ORIGINS.length];
+  // 只用已解锁的出身；冲最高一级灾变时挑起始现金最多的（真人冲关会挑最强组合），其余局轮换着玩
+  const openOrigins = ORIGINS.filter((o) => isOriginUnlocked(careerMeta, o.id));
+  // CASUAL=1：随便玩的玩家，出身和金手指都轮换着用，不专门挑最强组合
+  const pushing = targetAsc === careerMeta.maxAscensionUnlocked && process.env.CASUAL !== '1';
+  const origin = r === 0 ? ORIGINS[0] : pushing ? openOrigins.reduce((a, b) => (b.cash > a.cash ? b : a)) : openOrigins[r % openOrigins.length];
   const unlockedFingers = GOLDEN_FINGERS.filter((f) => (careerMeta.fingerLevels[f.id] || 0) > 0);
-  const finger = unlockedFingers[r % unlockedFingers.length];
+  // 冲最高灾变时带最强的金手指（有时间锚点表就带它），其余局轮换
+  const bestFinger = unlockedFingers.find((f) => f.id === 'chrono');
+  const finger = (pushing && bestFinger) ? bestFinger : unlockedFingers[r % unlockedFingers.length];
   const totalCash = origin.cash + careerMeta.vaultCash + (careerMeta.heirlooms.hl_trust || 0) * 45000;
-  const affordable = VEHICLE_CATALOG.filter((c) => totalCash >= c.price + 10000);
+  // 只能选已解锁提车资格的车（和游戏里开新一世的选车界面一致）
+  const affordable = VEHICLE_CATALOG.filter((c) => isCarUnlocked(careerMeta, c.id) && totalCash >= c.price + 10000);
   const needCollect = affordable.filter((c) => !(careerMeta.t3Cars || []).includes(c.id) || c.branches.some((b) => !careerMeta.unlockedBranches.includes(b.id)));
   const pickCar = (needCollect.length > 0 && targetAsc < 7) ? needCollect[r % needCollect.length].id : (affordable[affordable.length - 1]?.id || 'wuling');
   const res = playOneRun(careerMeta, { originId: origin.id, fingerId: finger.id, carId: pickCar, ascension: targetAsc, tryEndless: r % 12 === 11, branchPickMode: r });
   careerHumanSec += res.humanSec;
   maxEndlessKm = Math.max(maxEndlessKm, res.run.km);
   ascTries[targetAsc] = (ascTries[targetAsc] || 0) + 1;
-  if (process.env.TRACE && (r < 8 || r >= Number(process.env.TRACE))) console.error('第', r + 1, '局', pickCar, '灾变', targetAsc, res.run.ending?.victory ? '通关' : '死于' + res.run.km + 'km', '战力', computeVehicleStats(res.run, careerMeta).combatPower, '死因', res.run.lastDamageSource, res.run.ending?.id, '士气', res.run.morale, '车甲', res.run.armor, '外温', computeVehicleStats(res.run, careerMeta).outsideTemp, '车内', computeVehicleStats(res.run, careerMeta).insideTemp, '油', res.run.fuel, '粮', res.run.food);
+  if (process.env.TRACE && (r < 8 || r >= Number(process.env.TRACE))) console.error('第', r + 1, '局', pickCar, finger.id, origin.id, '灾变', targetAsc, res.run.ending?.victory ? '通关' : '死于' + res.run.km + 'km', '战力', computeVehicleStats(res.run, careerMeta).combatPower, '死因', res.run.lastDamageSource, res.run.ending?.id, '士气', res.run.morale, '车甲', res.run.armor, '外温', computeVehicleStats(res.run, careerMeta).outsideTemp, '车内', computeVehicleStats(res.run, careerMeta).insideTemp, '油', res.run.fuel, '粮', res.run.food);
   const won = !!res.run.ending?.victory;
   if (won && firstWinRun === null) firstWinRun = r + 1;
   if (won && ascFirstClear[targetAsc] === undefined) ascFirstClear[targetAsc] = r + 1;

@@ -45,6 +45,7 @@ import {
   setDrivingStance,
   enterEndlessMode,
   rollGacha,
+  isCarUnlocked,
 } from '../src/engine/gameEngine.js';
 
 function assertHealthy(run, meta, tag) {
@@ -197,7 +198,7 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
     if (run.armor < stats.maxArmor * 0.45 && (run.items.it_nanokit || 0) > 0) {
       useNanoRepairKit(run, meta);
       humanSec += 4;
-    } else if (run.repairedDay !== run.day && run.armor < stats.maxArmor * 0.5 && (run.scrap >= 10 || run.med >= 1)) {
+    } else if (run.repairedDay !== run.day && run.armor < stats.maxArmor * 0.5 && (run.scrap >= 10 || (run.med >= 1 && run.morale < 100))) {
       campRepair(run, meta);
       humanSec += 4;
     } else if (run.scavengedDay !== run.day && run.fuel >= 4 && (run.fuel < 26 || run.scrap < 26)) {
@@ -250,7 +251,7 @@ for (let r = 0; r < CAREER_RUNS; r++) {
 
   // 优先选尚未解锁全双分支或 T3 的车来冲击全收集（高灾变冲击则选最强重车）
   const totalCash = origin.cash + careerMeta.vaultCash + (careerMeta.heirlooms.hl_trust || 0) * 45000;
-  const affordable = VEHICLE_CATALOG.filter((c) => totalCash >= c.price + 10000);
+  const affordable = VEHICLE_CATALOG.filter((c) => isCarUnlocked(careerMeta, c.id) && totalCash >= c.price + 10000);
   const needCollect = affordable.filter((c) => !careerMeta.t3Cars.includes(c.id) || c.branches.some((b) => !careerMeta.unlockedBranches.includes(b.id)));
   const pickCar = (needCollect.length > 0 && targetAsc < 7)
     ? needCollect[r % needCollect.length].id

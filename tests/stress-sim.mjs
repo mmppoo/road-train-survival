@@ -33,6 +33,7 @@ import {
   setDrivingStance,
   upgradeHeirloom,
   rollGacha,
+  executeCombatTurn,
 } from '../src/engine/gameEngine.js';
 
 function assertHealthyRun(run, meta, ctx) {
@@ -101,6 +102,11 @@ for (let acct = 0; acct < 30; acct++) {
     let hwGuards = 0;
     while (run.phase === 'highway' && hwGuards < 220) {
       hwGuards++;
+      if (run.activeCombat) {
+        // 多回合车战：重击来了就顶住，其余开火
+        executeCombatTurn(run, meta, run.activeCombat.intent?.type === 'heavy' ? 'brace' : 'fire');
+        continue;
+      }
       if (run.pendingEvent) {
         // 如果背包有克制炸弹，先装填！
         const fac = run.pendingEvent.faction;
@@ -167,7 +173,7 @@ for (let acct = 0; acct < 30; acct++) {
       // 纳米修甲 / 常规修甲 / 搜刮 / 推进
       if (run.armor < stats.maxArmor * 0.45 && (run.items.it_nanokit || 0) > 0) {
         useNanoRepairKit(run, meta);
-      } else if (run.repairedDay !== run.day && run.armor < stats.maxArmor * 0.45 && (run.scrap >= 10 || run.med >= 1)) {
+      } else if (run.repairedDay !== run.day && run.armor < stats.maxArmor * 0.45 && (run.scrap >= 10 || (run.med >= 1 && run.morale < 100))) {
         campRepair(run, meta);
       } else if (run.scavengedDay !== run.day && run.fuel >= 4 && (run.fuel < 24 || run.scrap < 24)) {
         scavengeStop(run, meta);

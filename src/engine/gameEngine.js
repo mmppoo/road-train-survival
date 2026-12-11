@@ -40,7 +40,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=125';
+} from '../data/catalog.js?v=126';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -52,8 +52,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=125';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=125';
+} from '../data/events.js?v=126';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=126';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -61,18 +61,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=125';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=125';
-import { getNextSagaChapter } from '../data/stories100.js?v=125';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=125';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=125';
+} from '../data/worldContent.js?v=126';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=126';
+import { getNextSagaChapter } from '../data/stories100.js?v=126';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=126';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=126';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=125';
+} from './worldSocialEngine.js?v=126';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -179,6 +179,9 @@ export function normalizeMeta(saved) {
     maxAscensionUnlocked: Math.max(0, Number(saved.maxAscensionUnlocked) || 0),
     bestAscensionCleared: Number.isFinite(saved.bestAscensionCleared) ? saved.bestAscensionCleared : -1,
     pity: { ...base.pity, ...(saved.pity || {}) },
+    ascGrit: saved.ascGrit && typeof saved.ascGrit === 'object'
+      ? { asc: Math.max(0, Number(saved.ascGrit.asc) || 0), fails: Math.max(0, Math.min(GRIT_MAX, Number(saved.ascGrit.fails) || 0)) }
+      : null,
     fingerLevels: { ...base.fingerLevels, ...(saved.fingerLevels || {}) },
     fingerShards: { ...(saved.fingerShards || {}) },
     trailerBlueprints: { ...base.trailerBlueprints, ...(saved.trailerBlueprints || {}) },
@@ -276,6 +279,7 @@ export function deserializeRun(raw) {
     t3Unlocked: !!raw.t3Unlocked,
     ascension: Math.max(0, Number(raw.ascension) || 0),
     weekly: raw.weekly && typeof raw.weekly === 'object' ? { week: Number(raw.weekly.week) || 0, mutator: String(raw.weekly.mutator || '') } : null,
+    grit: Math.max(0, Math.min(GRIT_MAX, Number(raw.grit) || 0)),
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,
     worldFlags: { ...(raw.worldFlags || {}) },
@@ -341,8 +345,9 @@ export function getAscensionConfig(level = 0) {
   const top = ASCENSION_TIERS[ASCENSION_TIERS.length - 1];
   const k = lv - top.level;
   const r2 = (x) => Math.round(x * 100) / 100;
-  const enemyMult = r2(top.enemyMult * 1.03 ** k);
-  const dmgMult = r2(top.dmgMult * 1.03 ** k);
+  // 每往上一层敌人强 5%、战损多 4%（复利）；精通是线性加成，所以越往上越要靠长期积累
+  const enemyMult = r2(top.enemyMult * 1.05 ** k);
+  const dmgMult = r2(top.dmgMult * 1.04 ** k);
   const tempDelta = Math.max(-70, top.tempDelta - 2 * k);
   const rewardMult = r2(top.rewardMult + 0.5 * k);
   return {
@@ -371,19 +376,39 @@ export function techCost(node, cur) {
 
 // ---------- 车魂精通（科技全满后的无上限成长） ----------
 // 科技全满以后，每一局开了多少公里就攒多少精通经验（灾变越高攒得越快），满了自动升级；
-// 多出来的蓝图积分也按 1 点 = 5 经验折进去。每级战力、车甲上限 +3%，没有上限。
+// 多出来的蓝图积分也按 1 点 = 2 经验折进去。每级战力、车甲上限 +3%，没有上限。
 export const MASTERY_PER_LEVEL = 0.03;
+// 逆境加成：在自己能开的最高一级灾变连续失败，每败一次下一局战力、车甲上限 +4%，最多 6 层；过关清零。
+// 卡关时不至于几十局原地踏步，但也不会白送（失败本身仍有代价）。每周挑战不算。
+export const GRIT_PER_STACK = 0.04;
+export const GRIT_MAX = 6;
+export function gritStacksFor(meta, ascension, weekly = false) {
+  const g = meta?.ascGrit;
+  if (weekly || !g) return 0;
+  const lv = Math.max(0, Math.floor(Number(ascension) || 0));
+  if (lv !== (meta.maxAscensionUnlocked || 0) || g.asc !== lv) return 0;
+  return Math.max(0, Math.min(GRIT_MAX, g.fails || 0));
+}
+function noteGrit(meta, run, victory) {
+  if (run.weekly) return;
+  const lv = run.ascension || 0;
+  if (lv !== (meta.maxAscensionUnlocked || 0)) return; // 只算最前沿那一级（结算前判断）
+  if (victory) { meta.ascGrit = { asc: lv + 1, fails: 0 }; return; }
+  const prev = meta.ascGrit && meta.ascGrit.asc === lv ? (meta.ascGrit.fails || 0) : 0;
+  meta.ascGrit = { asc: lv, fails: Math.min(GRIT_MAX, prev + 1) };
+}
 export function isTechTreeMaxed(meta) {
   return TECH_TREE.every((t) => getTechLevel(meta, t.id) >= t.maxLv);
 }
 export function masteryXpNeed(lv) {
-  return 120 + 15 * lv;
+  // 越往上一级越慢（平方增长）：前几十级很快，上百级要很久，保证能一直玩但不会失控
+  return Math.round(120 + 15 * lv + 1.2 * lv * lv);
 }
 export function gainMasteryXp(meta, run, km = run?.km || 0) {
   if (!isTechTreeMaxed(meta)) return 0;
   const asc = runAscConfig(run);
   let xp = Math.round((km / 8) * Math.sqrt(asc.rewardMult || 1));
-  if ((meta.blueprintPts || 0) > 0) { xp += meta.blueprintPts * 5; meta.blueprintPts = 0; }
+  if ((meta.blueprintPts || 0) > 0) { xp += meta.blueprintPts * 2; meta.blueprintPts = 0; }
   meta.masteryXp = (meta.masteryXp || 0) + xp;
   let ups = 0;
   while (meta.masteryXp >= masteryXpNeed(meta.masteryLv || 0)) {
@@ -726,7 +751,8 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
   const initFood = (origin.initFood || 5) + (fingerId === 'space' && fLevel >= 2 ? 6 : 0);
   const extraHours = (fingerId === 'chrono' && fLevel >= 3 ? 24 : 0) - ascCfg.prepHoursPenalty;
   const startHours = Math.max(96, 168 + extraHours);
-  const freeRevives = fingerId === 'chrono' ? (fLevel >= 5 ? 3 : fLevel >= 2 ? 2 : 1) : 0;
+  // 时间锚点表：满级 2 次、其余 1 次免费回溯（原来满级 3 次，一局四条命让高灾变失去意义）
+  const freeRevives = fingerId === 'chrono' ? (fLevel >= 5 ? 2 : 1) : 0;
 
   const initArmor = actualCar.maxArmor
     + (meta.heirlooms?.hl_armor_mem || 0) * 20
@@ -746,6 +772,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
     runId: Date.now(),
     runNumber: meta.runs + 1,
     ascension: ascLv,
+    grit: gritStacksFor(meta, ascLv, !!weeklyInfo),
     weekly: weeklyInfo,
     endlessMode: false,
     endlessRing: 0,
@@ -1353,7 +1380,7 @@ export function computeVehicleStats(run, meta) {
     : Math.max(18, Math.min(188, Math.round(rawKmh * stanceMult * weatherMult * (isOverloaded ? 0.86 : 1))));
 
   // 车魂精通：科技全满后用蓝图点继续升，每级战力、车甲上限各 +3%，没有上限
-  const masteryMult = 1 + MASTERY_PER_LEVEL * (meta?.masteryLv || 0);
+  const masteryMult = (1 + MASTERY_PER_LEVEL * (meta?.masteryLv || 0)) * (1 + GRIT_PER_STACK * (run.grit || 0));
   return {
     maxArmor: Math.round(maxArmor * masteryMult),
     maxFuel,
@@ -1380,6 +1407,50 @@ export function computeVehicleStats(run, meta) {
     branchBonus,
     zone: getZoneForKm(run.km),
   };
+}
+
+// ---------- 实际开车：路上的障碍 ----------
+// 撞上扣多少车甲（按车甲上限的比例，灾变越高撞得越疼）；冰面不扣甲，只打滑
+export const ROAD_HAZARDS = {
+  wreck: { name: '弃车', dmg: 0.035 },
+  barrier: { name: '路障', dmg: 0.03 },
+  drift: { name: '雪堆', dmg: 0.01 },
+  ice: { name: '冰面', dmg: 0 },
+};
+export function applyRoadHazard(run, meta, kind) {
+  const h = ROAD_HAZARDS[kind];
+  if (!run || !h || !h.dmg) return 0;
+  const st = computeVehicleStats(run, meta);
+  const dmg = Math.max(1, Math.round(st.maxArmor * h.dmg * Math.sqrt(runAscConfig(run).dmgMult || 1)));
+  run.armor = Math.max(1, (run.armor || 0) - dmg); // 开车途中不会直接撞死，到站再算
+  run.lastDamageSource = 'road';
+  return dmg;
+}
+/** 一段路开完：零失误有奖励。返回给到站结算卡看的一句话。 */
+export function settleDrivingLeg(run, meta, { hits = 0, dodged = 0, near = 0 } = {}) {
+  if (!run) return '';
+  if (hits === 0 && dodged >= 3) {
+    const scrap = 2 + dodged + near;
+    run.scrap = (run.scrap || 0) + scrap;
+    run.morale = Math.min(100, (run.morale || 0) + 3);
+    return `零失误：躲过 ${dodged} 处障碍${near ? `（${near} 次擦身而过）` : ''}，顺手拆回废铁 +${scrap}，士气 +3。`;
+  }
+  if (hits > 0) return `这段路撞上 ${hits} 处障碍，躲过 ${dodged} 处。`;
+  return dodged ? `躲过 ${dodged} 处障碍。` : '';
+}
+/** 跳过开车（直接冲抵）= 自动驾驶：按概率撞上一部分障碍，路边物资也捡不到。frac 是还没开的比例。 */
+export function autoDriveLeg(run, meta, frac = 1, rnd = Math.random) {
+  const n = Math.round(6 * Math.max(0, Math.min(1, frac)));
+  const kinds = ['wreck', 'barrier', 'drift', 'ice'];
+  let hits = 0;
+  let dmg = 0;
+  for (let i = 0; i < n; i++) {
+    if (rnd() < 0.18) {
+      hits++;
+      dmg += applyRoadHazard(run, meta, kinds[Math.floor(rnd() * kinds.length)]);
+    }
+  }
+  return { n, hits, dmg, text: n ? `自动驾驶：路上 ${n} 处障碍，撞上 ${hits} 处${dmg ? `，车甲 -${dmg}` : ''}。自己开能躲开，还能捡路边物资。` : '' };
 }
 
 export function getZonePowerMult(km = 0) {
@@ -3314,17 +3385,24 @@ export function dismissPendingEvent(run) {
   return { ok: true, text };
 }
 
+// 濒死回溯 / 备用电池复活能拉回多少车甲：灾变每高一级少 3%，最低 30%。
+// 低难度照样救命；高灾变不能靠多条命硬闯，还得靠车和养成。
+export function revivePct(run, base) {
+  return Math.max(0.3, base - 0.03 * (run?.ascension || 0));
+}
+
 export function checkDefeat(run, meta) {
   if (run.phase === 'ended') return true;
   if (run.armor <= 0 || run.morale <= 0) {
     if (run.chronoRevivesLeft > 0) {
       const stats = computeVehicleStats(run, meta);
       run.chronoRevivesLeft -= 1;
-      run.armor = Math.round(stats.maxArmor * 0.75);
+      const pct = revivePct(run, 0.75);
+      run.armor = Math.round(stats.maxArmor * pct);
       run.morale = Math.max(70, run.morale);
       run.fuel = Math.max(25, run.fuel);
       if (run.fingerId === 'chrono' && run.fingerLevel >= 2) run.geneBonus += 30;
-      const msg = `【时间锚点表倒转！】濒死瞬间指针逆行三分钟，车甲恢复至 75%（剩余免费回溯 ${run.chronoRevivesLeft} 次）！`;
+      const msg = `【时间锚点表倒转！】濒死瞬间指针逆行三分钟，车甲恢复至 ${Math.round(pct * 100)}%（剩余免费回溯 ${run.chronoRevivesLeft} 次）${(run.ascension || 0) > 0 ? '。灾变越深，时间越不稳，能拉回的越少' : ''}！`;
       run.lastResultText = msg;
       pushLog(run, msg);
       return false;
@@ -3341,7 +3419,7 @@ export function reviveRun(run, meta) {
   run.reviveUsed = true;
   run.phase = 'highway';
   run.ending = null;
-  run.armor = Math.max(50, Math.round(stats.maxArmor * 0.65));
+  run.armor = Math.max(50, Math.round(stats.maxArmor * revivePct(run, 0.65)));
   run.morale = Math.max(65, run.morale);
   run.fuel = Math.max(28, run.fuel);
   run.food = Math.max(5, run.food);
@@ -3413,6 +3491,7 @@ function finishRun(run, meta, victory) {
 
   const asc = runAscConfig(run);
   let unlockedNextAsc = false;
+  if (!alreadySettledOnce) noteGrit(meta, run, victory);
   if (victory) {
     run.settledBaseVictory = true;
     if ((run.ascension || 0) > (meta.bestAscensionCleared ?? -1)) {

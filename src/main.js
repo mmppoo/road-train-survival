@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=125';
+} from './data/catalog.js?v=126';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=125';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=125';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=125';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=125';
+} from './data/worldContent.js?v=126';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=126';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=126';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=126';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -139,8 +139,13 @@ import {
   isTechTreeMaxed,
   masteryXpNeed,
   MASTERY_PER_LEVEL,
-} from './engine/gameEngine.js?v=125';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=125';
+  applyRoadHazard,
+  settleDrivingLeg,
+  autoDriveLeg,
+  gritStacksFor,
+  GRIT_PER_STACK,
+} from './engine/gameEngine.js?v=126';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=126';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -156,11 +161,11 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=125';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=125';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=125';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=125';
-import { icon } from './ui/icons.js?v=125';
+} from './platform/platformBridge.js?v=126';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=126';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=126';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=126';
+import { icon } from './ui/icons.js?v=126';
 
 initPlatform();
 
@@ -251,10 +256,35 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
     showToast(`行驶中顺手捞起【${item.label}】：${item.popText}！`);
     renderHud();
   },
+  // 路上的弃车、路障、雪堆、冰面：撞上掉车甲，躲开记一笔，到站结算
+  onRoadHazard: (ev) => {
+    if (!run || !activeJourney) return null;
+    if (ev.hit) {
+      activeJourney.hits += 1;
+      const dmg = applyRoadHazard(run, meta, ev.kind);
+      haptic(dmg ? 'heavy' : 'light');
+      if (dmg) SFX.hit?.();
+      renderHud();
+      updateDriveScoreDom();
+      return { text: dmg ? `撞上${ev.label} 车甲 -${dmg}` : `${ev.label}打滑` };
+    }
+    activeJourney.dodged += 1;
+    if (ev.near) activeJourney.near += 1;
+    updateDriveScoreDom();
+    return { text: ev.near ? '擦身而过' : '' };
+  },
 });
 
-// 实时 3D 驾驶时，一段路在巡航速度下大约开多少秒
-const DRIVE_LEG_SECONDS = 14;
+// 实时 3D 驾驶时，一段路在巡航速度下大约开多少秒（要留出躲障碍、捡物资的时间）
+const DRIVE_LEG_SECONDS = 28;
+
+function updateDriveScoreDom() {
+  const el = document.getElementById('tripScoreTxt');
+  if (el && activeJourney) el.textContent = driveScoreText(activeJourney);
+}
+function driveScoreText(j) {
+  return `躲过 ${j.dodged} · 撞上 ${j.hits}${j.near ? ` · 擦身 ${j.near}` : ''}`;
+}
 
 // 狩猎胜率缓存：车况、物资、改装不变时不重复模拟
 const huntChanceCache = new Map();
@@ -324,6 +354,19 @@ function completeDrivingJourney(instant = false) {
   const { nodeIdx, node, startKm } = activeJourney;
   if (activeJourney.rafId) cancelAnimationFrame(activeJourney.rafId);
   activeJourney.rafId = 0;
+  renderer.setThrottle?.(0);
+  // 开车成绩：自己开完的按躲/撞结算；中途「直接冲抵」的，剩下的路交给自动驾驶（会撞上一部分障碍）
+  const j0 = activeJourney;
+  const leftFrac = 1 - j0.traveledKm / Math.max(1, j0.totalKm);
+  let driveText = '';
+  if (renderer.is3dActive()) {
+    if (instant && leftFrac > 0.05) {
+      driveText = autoDriveLeg(run, meta, leftFrac).text;
+      if (j0.hits || j0.dodged) driveText = `前段自己开：${driveScoreText(j0)}。${driveText}`;
+    } else {
+      driveText = settleDrivingLeg(run, meta, { hits: j0.hits, dodged: j0.dodged, near: j0.near });
+    }
+  }
 
   const finalize = () => {
     const pickedNode = node;
@@ -332,7 +375,7 @@ function completeDrivingJourney(instant = false) {
     renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
     const prevKm = run.km;
     const prevFuel = run.fuel;
-    const prevArmor = run.armor;
+    const prevArmor = j0.armorAtStart ?? run.armor;
     const prevScrap = run.scrap;
     const prevFood = run.food;
     const prevMorale = run.morale;
@@ -353,9 +396,11 @@ function completeDrivingJourney(instant = false) {
         title: `已抵达 · ${pickedNode?.title || '前方路段'}`,
         choiceLabel: `从 ${startKm}km 驾车行驶至 ${run.km}km`,
         banner: pickedNode?.banner || computeVehicleStats(run, meta).zone.banner,
-        text: run.lastResultText,
+        text: [driveText, run.lastResultText].filter(Boolean).join('\n'),
         deltas,
       };
+    } else if (driveText) {
+      run.lastResultText = [driveText, run.lastResultText].filter(Boolean).join('\n');
     }
 
     elTerminal.scrollTop = 0;
@@ -399,6 +444,10 @@ function startDrivingJourney(nodeIdx) {
     traveledKm: 0,
     boosting: false,
     pickupsGot: 0,
+    hits: 0,
+    dodged: 0,
+    near: 0,
+    armorAtStart: run.armor,
     rafId: 0,
     brakeTimer: null,
     lastTs: performance.now(),
@@ -1410,6 +1459,7 @@ function renderStartView() {
           <span class="glass-pill gold">${icon('vault', 12)} 暗账 ¥${(meta.vaultCash || 0).toLocaleString()}</span>
           <span class="glass-pill">${icon('flame', 12)} 灾变已开到 ${meta.maxAscensionUnlocked || 0} 级</span>
           ${meta.activeTitle ? `<span class="glass-pill">${icon('trophy', 12)} ${meta.activeTitle}</span>` : ''}
+          ${gritStacksFor(meta, meta.maxAscensionUnlocked || 0) ? `<span class="glass-pill">${icon('shield', 12)} 逆境加成 +${Math.round(gritStacksFor(meta, meta.maxAscensionUnlocked || 0) * GRIT_PER_STACK * 100)}%</span>` : ''}
         </div>
 
         <div class="home-center">
@@ -2100,11 +2150,12 @@ function renderDrivingPanel() {
           <span id="tripSpeedTxt">实时车速 ${Math.max(18, renderer.getSpeedKmh())} km/h · 已推进 ${j.traveledKm.toFixed(1)}/${j.totalKm}km</span>
           <span style="color:#7dd3fc">${stats.zone.short}</span>
         </div>
+        ${renderer.is3dActive() ? `<div class="trip-sub-row"><span id="tripScoreTxt">${driveScoreText(j)}</span><span>直接冲抵 = 剩下的路自动驾驶，会撞上一部分障碍</span></div>` : ''}
       </div>
 
       <div class="drive-tip-bar">
         ${icon('bolt', 12)} ${renderer.is3dActive()
-          ? '按住上方画面左右拖动转向（电脑可用方向键）。开过路上的【柴油桶 / 废铁箱 / 军粮箱】即可拾取，冲出路面会减速。'
+          ? '亲自驾驶：按住上方画面左右拖动换道（电脑用 ← → 或 A D），↑ / W 全油门，↓ / S 刹车。躲开弃车、路障、雪堆，冰面会打滑；开过【柴油桶 / 废铁箱 / 军粮箱】即可拾取。一段路零失误有额外废铁。'
           : '实时行驶中：留意上方公路飘过的【柴油桶 / 废铁箱 / 军粮箱】，直接点击路面即可顺手捞取！'}
       </div>
 
@@ -2118,6 +2169,12 @@ function renderDrivingPanel() {
           `).join('')}
         </div>
       </div>
+
+      ${renderer.is3dActive() ? `
+      <div class="drive-pedal-row">
+        <button class="pedal-btn" data-pedal="-1">${icon('shield', 14)} 按住刹车</button>
+        <button class="pedal-btn" data-pedal="1">${icon('bolt', 14)} 按住全油门</button>
+      </div>` : ''}
 
       <div class="drive-action-row">
         <button class="btn-boost ${j.boosting ? 'active' : ''}" id="btnTurboBoost">
@@ -2148,6 +2205,15 @@ function renderDrivingPanel() {
       else { SFX.click(); }
     };
   }
+  elTerminal.querySelectorAll('[data-pedal]').forEach((b) => {
+    const v = Number(b.dataset.pedal);
+    const down = (e) => { e.preventDefault(); renderer.setThrottle?.(v); b.classList.add('active'); };
+    const up = () => { renderer.setThrottle?.(0); b.classList.remove('active'); };
+    b.addEventListener('pointerdown', down);
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointerleave', up);
+    b.addEventListener('pointercancel', up);
+  });
   const btnArrive = document.getElementById('btnArriveInstant');
   if (btnArrive) {
     btnArrive.onclick = () => {
@@ -4315,6 +4381,7 @@ function renderEndingModal() {
       <div class="radio-feed" style="text-align:left;margin-bottom:12px">
         • 本世战绩：灾变 ${run.ascension || 0} 级 ｜ 第 ${run.day} 天 ｜ ${run.km}km ｜ 猎杀怪物 ${run.monsterKills || 0} 只<br/>
         ${e.unlockedNextAsc ? `• <strong style="color:#fda4af">新难度解锁：已开启【灾变 ${e.newMaxAsc} 级】！</strong><br/>` : ''}
+        ${!e.victory && gritStacksFor(meta, run.ascension || 0) ? `• 逆境加成：下一局再挑战灾变 ${run.ascension || 0} 级，战力和车甲上限 +${Math.round(gritStacksFor(meta, run.ascension || 0) * GRIT_PER_STACK * 100)}%（过关后清零）<br/>` : ''}
         ${e.trustSettled > 0 ? `• <strong style="color:#7dd3fc">本世托管信托回传：+¥${e.trustSettled.toLocaleString()}</strong><br/>` : ''}
         • <strong style="color:#fde68a">转世战绩继承金：+¥${(e.rewardInheritanceCash || 0).toLocaleString()}</strong>（下世暗账总额 ¥${(meta.vaultCash || 0).toLocaleString()}）<br/>
         • <strong style="color:#7dd3fc">钻石奖励：+${e.rewardDiamonds || 0} 钻</strong> ｜ 轮回点 +${e.rewardReincarnationPts || 0} ｜ 蓝图点 +${e.rewardBlueprintPts || 0} ｜ 空投 +${e.rewardSupplyKeys}${e.rewardBlackboxKeys > 0 ? ` ｜ 黑盒 +${e.rewardBlackboxKeys}` : ''}${e.doubled ? '（已翻倍）' : ''}

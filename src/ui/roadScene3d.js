@@ -118,6 +118,24 @@ const PICKUP_POOL = [
   { kind: 'food', label: '军粮箱', popText: '+1天口粮', color: '#4ade80', qty: 1 },
 ];
 
+// 路上的障碍：w 横向宽、len 纵向长（米）；slow 撞上后车速剩多少；slide 冰面打滑
+// 扣多少车甲由引擎 applyRoadHazard 统一算，这里只管画面和手感
+export const HAZARD_DEFS = {
+  wreck:   { label: '弃车', w: 1.9, len: 4.2, slow: 0.45, color: '#ff5a4a' },
+  barrier: { label: '路障', w: 2.3, len: 0.9, slow: 0.4, color: '#ffb020' },
+  drift:   { label: '雪堆', w: 2.5, len: 2.4, slow: 0.55, color: '#cfe6ff' },
+  ice:     { label: '冰面', w: 2.7, len: 6.0, slow: 1, slide: true, color: '#7dd3fc' },
+};
+// 各战区出现哪些障碍（死城多弃车，冰桥多冰面和路障，后面几个战区什么都有）
+const ZONE_HAZARDS = [
+  ['wreck', 'wreck', 'barrier', 'drift'],
+  ['ice', 'barrier', 'wreck', 'ice'],
+  ['wreck', 'drift', 'ice', 'barrier'],
+  ['drift', 'ice', 'wreck', 'drift'],
+  ['wreck', 'barrier', 'ice', 'drift'],
+];
+const LANES = [-2.3, 0, 2.3];
+
 // 道路走向：曲率（1/米）与坡度，随行驶距离缓慢变化
 function curvatureAt(s) {
   return 0.0011 * Math.sin(s / 260) + 0.00055 * Math.sin(s / 97 + 2.1) + 0.00025 * Math.sin(s / 41 + 0.7);
@@ -341,6 +359,21 @@ export async function createRoadScene3D(container, hooks = {}) {
     rg.addColorStop(0.5, 'rgba(255,255,255,0.12)');
     rg.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  });
+
+  // 障碍警示标：发光三角 + 感叹号（只是符号，不是文字），按障碍种类染色
+  const warnTex = canvasTexture(128, 128, (g) => {
+    const rg = g.createRadialGradient(64, 70, 0, 64, 70, 64);
+    rg.addColorStop(0, 'rgba(255,255,255,0.55)');
+    rg.addColorStop(0.6, 'rgba(255,255,255,0.12)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    g.beginPath(); g.moveTo(64, 18); g.lineTo(112, 104); g.lineTo(16, 104); g.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = 'rgba(255,255,255,1)'; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.22)'; g.fill();
+    g.fillStyle = 'rgba(255,255,255,1)';
+    g.fillRect(58, 46, 12, 32);
+    g.beginPath(); g.arc(64, 90, 6.5, 0, Math.PI * 2); g.fill();
   });
 
   function skylineTexture(kind) {
@@ -875,6 +908,86 @@ export async function createRoadScene3D(container, hooks = {}) {
   function clearPickups() {
     for (const p of pickups) removePickup(p);
     pickups.length = 0;
+  }
+
+  // ---------- 路上的障碍（要自己打方向躲开） ----------
+  const hazardMat = (color, extra = {}) => bendify(new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.25, ...extra }));
+  const hazardMeshes = {
+    wreck: () => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.75, 4.0), hazardMat('#3b3f46', { metalness: 0.55, roughness: 0.55 }));
+      body.position.y = 0.55; body.rotation.y = rand(-0.25, 0.25); body.rotation.z = rand(-0.08, 0.08);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.0), hazardMat('#2c3036', { metalness: 0.5 }));
+      cab.position.set(0, 1.15, -0.2); cab.rotation.copy(body.rotation);
+      const snowCap = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 2.0), hazardMat('#e8f0f8', { roughness: 0.95, metalness: 0 }));
+      snowCap.position.set(0, 1.5, -0.2); snowCap.rotation.copy(body.rotation);
+      g.add(body, cab, snowCap);
+      return g;
+    },
+    barrier: () => {
+      const g = new THREE.Group();
+      for (const dx of [-0.75, 0.75]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.5), hazardMat('#4a4f57', { metalness: 0.6 }));
+        leg.position.set(dx, 0.45, 0);
+        g.add(leg);
+      }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.32, 0.14), hazardMat('#d88a1c', { emissive: '#3a1c00' }));
+      bar.position.y = 0.82;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.21, 0.1, 0.15), hazardMat('#f2f2f2'));
+      stripe.position.y = 0.82;
+      g.add(bar, stripe);
+      return g;
+    },
+    drift: () => {
+      const g = new THREE.Group();
+      const m = hazardMat('#e9f1f8', { roughness: 1, metalness: 0 });
+      for (let i = 0; i < 4; i++) {
+        const lump = new THREE.Mesh(new THREE.SphereGeometry(rand(0.55, 0.85), 10, 8), m);
+        lump.scale.y = 0.45;
+        lump.position.set(rand(-0.8, 0.8), 0.1, rand(-0.8, 0.8));
+        g.add(lump);
+      }
+      return g;
+    },
+    ice: () => {
+      const g = new THREE.Group();
+      const sheet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 5.8), hazardMat('#bfe6ff', { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.8, emissive: '#0d2a3a' }));
+      sheet.position.y = 0.02;
+      g.add(sheet);
+      return g;
+    },
+  };
+  const hazards = [];
+  let hazardCooldown = 3;
+  let slowTimer = 0;
+  let slowMult = 1;
+  let slideTimer = 0;
+  let throttle = 0; // -1 刹车，0 巡航，1 全油门
+  function spawnHazard(carS, zoneIdx) {
+    const pool = ZONE_HAZARDS[Math.min(zoneIdx, ZONE_HAZARDS.length - 1)];
+    // 后面的战区偶尔两条车道同时堵住，只留一条路
+    const double = zoneIdx >= 2 && Math.random() < 0.3;
+    const lanes = [...LANES].sort(() => Math.random() - 0.5).slice(0, double ? 2 : 1);
+    for (const laneX of lanes) {
+      const kind = pool[Math.floor(Math.random() * pool.length)];
+      const def = HAZARD_DEFS[kind];
+      const mesh = hazardMeshes[kind]();
+      mesh.traverse((o) => { if (o.isMesh) { o.castShadow = kind !== 'ice'; o.receiveShadow = true; o.customDepthMaterial = bentDepthMat; } });
+      scene.add(mesh);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: warnTex, color: def.color, depthWrite: false, depthTest: false, fog: false, transparent: true, opacity: 0.35 }));
+      glow.scale.set(2.6, 2.6, 1);
+      scene.add(glow);
+      hazards.push({ kind, def, mesh, glow, s: carS + 170, x: laneX + rand(-0.25, 0.25), done: false });
+    }
+  }
+  function removeHazard(h) {
+    scene.remove(h.mesh, h.glow);
+    h.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    h.glow.material.dispose();
+  }
+  function clearHazards() {
+    for (const h of hazards) removeHazard(h);
+    hazards.length = 0;
   }
 
   // ---------- 主角座驾 ----------
@@ -1426,6 +1539,7 @@ export async function createRoadScene3D(container, hooks = {}) {
   let lastSignKm = -1;
   let pickupCooldown = 2.5;
   let paceFactor = 1;
+  let driving_prev = false;
   const themeCur = {};
   const themeTarget = {};
   const colorKeys = ['skyTop', 'skyHorizon', 'fog', 'hemiSky', 'hemiGround', 'moon', 'ground', 'lampColor'];
@@ -1462,16 +1576,23 @@ export async function createRoadScene3D(container, hooks = {}) {
   ro.observe(container);
 
   // 键盘转向（电脑端）
-  const keyState = { left: false, right: false };
+  const keyState = { left: false, right: false, up: false, down: false };
   let drivingNow = false;
   function onKey(e, down) {
-    if (!down) { if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyState.left = false; if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyState.right = false; }
+    if (!down) {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyState.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyState.right = false;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keyState.up = false;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keyState.down = false;
+    }
     if (!active || !drivingNow) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     const k = e.key;
     if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keyState.left = down; e.preventDefault?.(); }
     if (k === 'ArrowRight' || k === 'd' || k === 'D') { keyState.right = down; e.preventDefault?.(); }
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { keyState.up = down; e.preventDefault?.(); }
+    if (k === 'ArrowDown' || k === 's' || k === 'S') { keyState.down = down; e.preventDefault?.(); }
   }
   window.addEventListener('keydown', (e) => onKey(e, true));
   window.addEventListener('keyup', (e) => onKey(e, false));
@@ -1515,8 +1636,15 @@ export async function createRoadScene3D(container, hooks = {}) {
 
     // 车速
     const kmh = drive.speedKmh || 0;
-    const visualTarget = kmh <= 0.5 ? 0 : (4 + kmh / 3.6 * 1.55) * (offroad > 0.5 ? 0.75 : 1);
-    speedMs = smooth(speedMs, visualTarget, brakeFlash > 0 ? 5 : 2.2, dt);
+    // 油门：键盘 ↑↓ 或屏幕按钮；都不按就是巡航
+    const thr = keyState.down ? -1 : keyState.up ? 1 : throttle;
+    const throttleMult = thr < 0 ? 0.42 : thr > 0 ? 1.22 : 1;
+    slowTimer = Math.max(0, slowTimer - dt);
+    slideTimer = Math.max(0, slideTimer - dt);
+    const hitMult = slowTimer > 0 ? slowMult : 1;
+    const visualTarget = kmh <= 0.5 ? 0 : (4 + kmh / 3.6 * 1.55) * (offroad > 0.5 ? 0.75 : 1) * throttleMult * hitMult;
+    speedMs = smooth(speedMs, visualTarget, brakeFlash > 0 || thr < 0 ? 5 : 2.2, dt);
+    if (thr < 0 && driving_prev) brakeFlash = Math.max(brakeFlash, 0.15);
     if (speedMs < 0.05 && visualTarget === 0) speedMs = 0;
     const ds = speedMs * dt;
     carS += ds;
@@ -1544,8 +1672,9 @@ export async function createRoadScene3D(container, hooks = {}) {
       steerFromKeys = steerTarget / SHOULDER_LIMIT;
     }
     const target = driving ? steerTarget : (speedMs < 0.5 ? ROAD_HALF - 1.2 : carX);
-    const stiffness = vehicle.two ? 9 : 6.5;
+    const stiffness = (vehicle.two ? 9 : 6.5) * (slideTimer > 0 ? 0.18 : 1);
     carVX += (target - carX) * stiffness * dt;
+    if (slideTimer > 0) carVX += Math.sin(time * 7.3) * 6 * dt;
     carVX -= carVX * (vehicle.two ? 4.2 : 3.6) * dt;
     const fling = Math.max(-2.6, Math.min(2.6, -k * speedMs * speedMs * 1.1));
     carVX += fling * dt * (driving ? 1 : 0);
@@ -1557,7 +1686,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     if (Math.abs(carX) > sideLimit) { carX = Math.sign(carX) * sideLimit; if (Math.abs(carVX) > 1.5) shake = Math.max(shake, 0.4); carVX *= -0.25; }
     steerTarget = Math.max(-sideLimit, Math.min(sideLimit, steerTarget));
     offroad = smooth(offroad, Math.abs(carX) + halfW > ROAD_HALF - 0.35 ? 1 : 0, 6, dt);
-    paceFactor = offroad > 0.5 ? 0.78 : 1;
+    paceFactor = (offroad > 0.5 ? 0.78 : 1) * throttleMult * hitMult;
+    driving_prev = driving;
     if (offroad > 0.5 && speedMs > 3) shake = Math.max(shake, 0.18);
 
     // 座驾姿态
@@ -1783,6 +1913,53 @@ export async function createRoadScene3D(container, hooks = {}) {
       }
     }
 
+    // 障碍：行驶中刷在前方车道上，撞上扣车甲减速，冰面打滑，擦身躲过算一次闪避
+    if (driving && (drive.legRemainKm || 0) > 0.6 && drive.hazards !== false) {
+      hazardCooldown -= dt * Math.max(0.5, speedMs / 30);
+      if (hazardCooldown <= 0) {
+        spawnHazard(carS, zoneIdx);
+        hazardCooldown = rand(2.1, 3.3) * (zoneIdx >= 3 ? 0.85 : 1);
+      }
+    }
+    const carHalfW = vehicle.two ? 0.35 : Math.min(vehicle.W / 2, 1.2);
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i];
+      const z = -(h.s - carS);
+      h.mesh.position.set(h.x, 0, z);
+      // 警示灯挂在障碍上方：车身挡住正前方时，从车顶上面也能看到哪条车道有东西
+      bentPoint(h.x, 3.2, z, tmpA);
+      h.glow.position.copy(tmpA);
+      // 越近越亮、闪得越快，提醒该打方向了
+      const nearK = Math.max(0, Math.min(1, (-z - 7) / 30));
+      h.glow.material.opacity = (z < -7 && z > -165) ? Math.min(1, 0.75 + Math.sin(time * (7 + 6 * (1 - nearK))) * 0.25) : 0;
+      bentPoint(h.x, 0.5, z, tmpA);
+      const gapX = Math.abs(h.x - carX) - (carHalfW + h.def.w / 2);
+      const overlapZ = Math.abs(z) < (vehicle.L / 2 + h.def.len / 2);
+      if (!h.done && driving && overlapZ && gapX < -0.15) {
+        h.done = true;
+        const scr = project(tmpA.x, tmpA.y + 0.8, tmpA.z);
+        if (h.def.slide) {
+          slideTimer = 1.4;
+          carVX += (Math.random() < 0.5 ? -1 : 1) * rand(2.5, 4);
+          shake = Math.max(shake, 0.25);
+        } else {
+          slowTimer = 1.1;
+          slowMult = h.def.slow;
+          shake = Math.max(shake, h.kind === 'drift' ? 0.45 : 0.95);
+          carVX += Math.sign(carX - h.x || 1) * 3.5;
+          for (let n = 0; n < 26; n++) emitSpray(h.x, 0.7, z, rand(-4, 4), rand(1.5, 5), rand(-1, 5), rand(0.4, 1.0));
+        }
+        if (hooks.onHazard) hooks.onHazard({ kind: h.kind, label: h.def.label, hit: true }, scr);
+      } else if (!h.done && z > vehicle.L / 2 + h.def.len / 2) {
+        h.done = true;
+        if (driving && hooks.onHazard) hooks.onHazard({ kind: h.kind, label: h.def.label, hit: false, near: gapX < 0.6 }, null);
+      }
+      if (z > 16 || !driving) {
+        removeHazard(h);
+        hazards.splice(i, 1);
+      }
+    }
+
     // 雪
     const wind = 1.5 + speedMs * 0.05;
     for (let i = 0; i < SNOW_N; i++) {
@@ -1910,12 +2087,15 @@ export async function createRoadScene3D(container, hooks = {}) {
     ram() { ramKick = 1; shake = Math.max(shake, 0.8); },
     hit() { shake = Math.max(shake, 0.6); },
     clearPickups,
+    clearHazards,
+    // 屏幕上的油门、刹车按钮：-1 刹车，0 巡航，1 全油门
+    setThrottle(v) { throttle = Math.max(-1, Math.min(1, v || 0)); },
     // 读到存档就预加载精模，避免开场先闪一下简模
     preload(runOrId) { const id = typeof runOrId === 'string' ? runOrId : vehicleModelId(runOrId); const p = id ? fetchVehicleModel(id) : null; if (p) p.catch(() => {}); },
-    resetForLeg() { pickupCooldown = rand(1.2, 2.2); steerTarget = 1.7; }, // 发车后先回到右侧车道
+    resetForLeg() { pickupCooldown = rand(1.2, 2.2); hazardCooldown = rand(2.2, 3); slowTimer = 0; slideTimer = 0; throttle = 0; steerTarget = 1.7; }, // 发车后先回到右侧车道
     getPaceFactor: () => paceFactor,
     isOffroad: () => offroad > 0.5,
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
-    debug: () => ({ scene, camera, renderer, vehicle }),
+    debug: () => ({ scene, camera, renderer, vehicle, hazards }),
   };
 }

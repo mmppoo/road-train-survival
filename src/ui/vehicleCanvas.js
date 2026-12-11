@@ -2,8 +2,8 @@
 // 支持：5大战区多层视差滚动公路、实时车速与里程标牌、15款载具轮廓+全部改装件可视化+拖挂车厢编队、
 // 前方地标逼近与刹车入站、行驶中可点击拾取路边油桶/废铁箱、以及实时车战炮火/冲撞/绝技动画！
 
-import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=125';
-import { TRAILER_CATALOG } from '../data/catalog.js?v=125';
+import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=126';
+import { TRAILER_CATALOG } from '../data/catalog.js?v=126';
 
 const W = 640;
 const H = 300;
@@ -50,12 +50,18 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   let scene3d = null;
   let suspended = false; // 车内视角打开时暂停 3D 公路渲染，避免同时跑两套 3D 画面
   let vehicleDirty = true;
-  import('./roadScene3d.js?v=125')
+  import('./roadScene3d.js?v=126')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
       trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
       onPickup: (item, scr) => {
         addFloatText(item.popText, item.color, scr.x * W, Math.max(30, scr.y * H - 16));
         if (callbacks.onRoadPickup) callbacks.onRoadPickup(item);
+      },
+      // 撞上或躲过路上的障碍：扣多少车甲由主程序找引擎算，再回来飘字
+      onHazard: (ev, scr) => {
+        const res = callbacks.onRoadHazard ? callbacks.onRoadHazard(ev) : null;
+        if (ev.hit && scr) addFloatText(res?.text || `撞上${ev.label}`, '#f87171', scr.x * W, Math.max(30, scr.y * H - 10));
+        else if (!ev.hit && ev.near) addFloatText('擦身而过', '#7dd3fc', W * 0.5, H * 0.42);
       },
     }))
     .then((sc) => { scene3d = sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun); } })
@@ -119,7 +125,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
   function clearRoadPickups() {
     pickups.length = 0;
-    if (scene3d) { scene3d.clearPickups(); scene3d.resetForLeg(); }
+    if (scene3d) { scene3d.clearPickups(); scene3d.clearHazards(); scene3d.resetForLeg(); }
   }
 
   function triggerWeldSparks() {
@@ -1184,5 +1190,6 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     getPaceFactor: () => (scene3d && scene3d.isActive() ? scene3d.getPaceFactor() : 1),
     is3dActive: () => !!(scene3d && scene3d.isActive()),
     setSuspended: (v) => { suspended = !!v; },
+    setThrottle: (v) => { if (scene3d) scene3d.setThrottle(v); },
   };
 }
