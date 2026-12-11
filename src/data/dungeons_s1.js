@@ -1,7 +1,7 @@
 // 第一战区 · 冰封死城（0–180km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
 // 每座副本均具备专属环境机制、独特解谜/改装件捷径、独立精英与关底 Boss！
 
-import { SCENE_ASSETS } from './catalog.js?v=124';
+import { SCENE_ASSETS } from './catalog.js?v=125';
 
 export const DUNGEONS_S1 = [
   {

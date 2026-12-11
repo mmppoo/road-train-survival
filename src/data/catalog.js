@@ -84,6 +84,10 @@ export const HIGHWAY_ZONES = [
   },
 ];
 
+// 各战区敌人战力倍数（守关、刷怪、剧情战斗、随机事件战斗、无尽环带都按所在战区乘这个数）
+// 新号认真打第一局大约三成能通关，多数死在第四、五战区；之后靠转世积累一局比一局走得远
+export const ZONE_POWER_MULT = [1, 1.2, 2.7, 3.5, 4.6];
+
 export const DRIVING_STANCES = [
   { id: 'stealth', name: '熄灯潜行', icon: 'stealth', fuelMult: 0.8, speedDelta: -4, desc: '油耗 -20%，易避开强敌；若遇弱匪把你当肥羊挑衅，反手开火「扮猪吃虎」额外缴获 50% 战利品。' },
   { id: 'cruise',  name: '匀速巡航', icon: 'cruise',  fuelMult: 1.0, speedDelta: 0,  desc: '标准耗油与推进速度，各项奇遇与商路均衡触发，适合稳扎稳打。' },
@@ -787,6 +791,7 @@ export const ENDINGS_CATALOG = [
   { id: 'end_ark_saint',    title: '寒夜灯塔 · 幸存者庇护圣人',       tier: 'S',  victory: true },
   { id: 'end_ark_tyrant',   title: '铁血军阀 · 公路收税霸主',         tier: 'S',  victory: true },
   { id: 'end_ark_solo',     title: '孤胆破冰 · 独行游侠',             tier: 'A',  victory: true },
+  { id: 'end_story_true',   title: '终止回溯 · 冷核（真结局）',       tier: 'S++', victory: true },
   { id: 'end_story_open',   title: '开门 · 冷核',                     tier: 'S+', victory: true },
   { id: 'end_story_spring', title: '春天会来 · 冷核',                 tier: 'S+', victory: true },
   { id: 'end_story_seize',  title: '新的议会 · 冷核',                 tier: 'S',  victory: true },
@@ -839,12 +844,12 @@ export const ASCENSION_TIERS = [
   { level: 2,  name: '灾变 2 级 · 冰原围猎',     enemyMult: 1.38, dmgMult: 1.20, fuelMult: 1.10, tempDelta: -9,  prepHoursPenalty: 8,  priceMult: 1.10, rewardMult: 1.50, bpBonus: 8,  desc: '筹备 -8h，敌方战力 +38%，战损 +20%，结算奖励 ×1.50。' },
   { level: 3,  name: '灾变 3 级 · 物资枯竭',     enemyMult: 1.62, dmgMult: 1.32, fuelMult: 1.15, tempDelta: -13, prepHoursPenalty: 12, priceMult: 1.15, rewardMult: 1.80, bpBonus: 11, desc: '敌战力 ×1.62，油耗 +15%，商路需依托势力折扣与弱点克制！' },
   { level: 4,  name: '灾变 4 级 · 暴雪封城',     enemyMult: 1.90, dmgMult: 1.45, fuelMult: 1.20, tempDelta: -17, prepHoursPenalty: 16, priceMult: 1.20, rewardMult: 2.15, bpBonus: 15, desc: '敌战力 ×1.90，外界 -17℃，强烈需要 T2 分支进化与车厢羁绊。' },
-  { level: 5,  name: '灾变 5 级 · 酸雪蚀骨',     enemyMult: 2.22, dmgMult: 1.60, fuelMult: 1.25, tempDelta: -21, prepHoursPenalty: 20, priceMult: 1.25, rewardMult: 2.55, bpBonus: 20, desc: '中阶大门槛！敌战力 ×2.22，油耗 +25%，奖励 ×2.55！' },
-  { level: 6,  name: '灾变 6 级 · 血雾压境',     enemyMult: 2.58, dmgMult: 1.75, fuelMult: 1.30, tempDelta: -25, prepHoursPenalty: 24, priceMult: 1.30, rewardMult: 3.00, bpBonus: 26, desc: '敌战力 ×2.58，筹备少整一天 (-24h)，必须冲刺 T3 终极核心！' },
-  { level: 7,  name: '灾变 7 级 · 磁暴长夜',     enemyMult: 2.98, dmgMult: 1.92, fuelMult: 1.35, tempDelta: -29, prepHoursPenalty: 28, priceMult: 1.35, rewardMult: 3.50, bpBonus: 32, desc: '敌战力 ×2.98，外界 -29℃，跨世科技树与战术炸弹成为通关命脉。' },
-  { level: 8,  name: '灾变 8 级 · 冻土炼狱',     enemyMult: 3.68, dmgMult: 2.28, fuelMult: 1.42, tempDelta: -34, prepHoursPenalty: 32, priceMult: 1.40, rewardMult: 4.10, bpBonus: 40, desc: '敌战力 ×3.68，油耗 +42%，唯有豪车/巨兽 + 满编羁绊方可突破！' },
-  { level: 9,  name: '灾变 9 级 · 冰河绝境',     enemyMult: 4.02, dmgMult: 2.38, fuelMult: 1.50, tempDelta: -39, prepHoursPenalty: 36, priceMult: 1.46, rewardMult: 4.80, bpBonus: 50, desc: '敌战力 ×4.02，外界 -39℃，对 12 项科技与全套构筑的终极试炼！' },
-  { level: 10, name: '灾变 10 级 · 永冻灭世',    enemyMult: 4.32, dmgMult: 2.45, fuelMult: 1.58, tempDelta: -45, prepHoursPenalty: 40, priceMult: 1.52, rewardMult: 5.80, bpBonus: 70, desc: '最高荣誉炼狱！敌战力 ×4.32、战损 ×2.45、外界 -45℃、奖励 ×5.80！' },
+  { level: 5,  name: '灾变 5 级 · 酸雪蚀骨',     enemyMult: 2.10, dmgMult: 1.60, fuelMult: 1.25, tempDelta: -21, prepHoursPenalty: 20, priceMult: 1.25, rewardMult: 2.55, bpBonus: 20, desc: '中阶大门槛！敌战力 ×2.22，油耗 +25%，奖励 ×2.55！' },
+  { level: 6,  name: '灾变 6 级 · 血雾压境',     enemyMult: 2.35, dmgMult: 1.75, fuelMult: 1.30, tempDelta: -25, prepHoursPenalty: 24, priceMult: 1.30, rewardMult: 3.00, bpBonus: 26, desc: '敌战力 ×2.35，筹备少整一天 (-24h)，必须冲刺 T3 终极核心！' },
+  { level: 7,  name: '灾变 7 级 · 磁暴长夜',     enemyMult: 2.60, dmgMult: 1.92, fuelMult: 1.35, tempDelta: -29, prepHoursPenalty: 28, priceMult: 1.35, rewardMult: 3.50, bpBonus: 32, desc: '敌战力 ×2.60，外界 -29℃，跨世科技树与战术炸弹成为通关命脉。' },
+  { level: 8,  name: '灾变 8 级 · 冻土炼狱',     enemyMult: 2.85, dmgMult: 2.28, fuelMult: 1.42, tempDelta: -34, prepHoursPenalty: 32, priceMult: 1.40, rewardMult: 4.10, bpBonus: 40, desc: '敌战力 ×2.85，油耗 +42%，唯有豪车/巨兽 + 满编羁绊方可突破！' },
+  { level: 9,  name: '灾变 9 级 · 冰河绝境',     enemyMult: 3.10, dmgMult: 2.38, fuelMult: 1.50, tempDelta: -39, prepHoursPenalty: 36, priceMult: 1.46, rewardMult: 4.80, bpBonus: 50, desc: '敌战力 ×3.10，外界 -39℃，对 12 项科技与全套构筑的终极试炼！' },
+  { level: 10, name: '灾变 10 级 · 永冻灭世',    enemyMult: 3.35, dmgMult: 2.45, fuelMult: 1.58, tempDelta: -45, prepHoursPenalty: 40, priceMult: 1.52, rewardMult: 5.80, bpBonus: 70, desc: '最高荣誉炼狱！敌战力 ×3.35、战损 ×2.45、外界 -45℃、奖励 ×5.80！' },
 ];
 
 // ==========================================

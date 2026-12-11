@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { HIGHWAY_ZONES, ENDINGS_CATALOG, GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=124';
-import { getNextMainStory, skipMissedStory, migrateStory, resolveStoryEnding } from '../src/data/mainStory.js?v=124';
+import { HIGHWAY_ZONES, ENDINGS_CATALOG, GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=125';
+import { getNextMainStory, skipMissedStory, migrateStory, resolveStoryEnding } from '../src/data/mainStory.js?v=125';
 import {
   createInitialMeta, createNewRun, chooseEventOption, serializeRun, deserializeRun, restorePendingEvent,
 } from '../src/engine/gameEngine.js';
@@ -28,8 +28,9 @@ function choose(run, meta, want) {
 }
 
 // 只走剧情：跳过前七天，沿途每 30km 看一眼该不该出剧情
-function playStory({ carId = 'tricycle', runs = 0, want = {}, before = () => {} } = {}) {
+function playStory({ carId = 'tricycle', runs = 0, want = {}, before = () => {}, metaPatch = null } = {}) {
   const { meta, run } = newRun(carId, runs);
+  if (metaPatch) Object.assign(meta, metaPatch);
   const seen = [];
   assert.equal(run.pendingEvent?.id, 'main_prologue', '开局应先弹序章');
   seen.push({ id: 'main_prologue', km: 0, pick: choose(run, meta, want) });
@@ -167,4 +168,26 @@ test('前七天被别的事件占了位置、直接跳到第 8 天的局，上�
   const ev = getNextMainStory(run, meta);
   assert.equal(ev?.id, 'main_prologue');
   assert.ok(ev.title.includes('回忆'));
+});
+
+test('真结局「终止回溯」要好几世才能解锁：先打出过开门和春天会来，且第 5 世以后', () => {
+  const want = { main_ch7: ['先拷日志，再关停'], main_ch9: ['终止回溯'] };
+  // 第一世：没有这个选项
+  const first = playStory({ want });
+  assert.notEqual(first.run.worldFlags.m_ending, 'true');
+  // 第 6 世、见过两个结局：能走到
+  const { meta, run, seen } = (() => {
+    const r = playStory({ runs: 5, want, before: () => {} });
+    return r;
+  })();
+  assert.notEqual(run.worldFlags.m_ending, 'true', '没见过开门和春天会来时不该解锁');
+  const vet = (() => {
+    const m0 = { runs: 5, unlockedEndings: ['end_story_open', 'end_story_spring'] };
+    return playStory({ runs: 5, want, metaPatch: m0 });
+  })();
+  assert.equal(vet.run.worldFlags.m_ending, 'true');
+  const e = resolveStoryEnding(vet.run, vet.meta);
+  assert.equal(e.id, 'end_story_true');
+  assert.ok(ENDINGS_CATALOG.some((x) => x.id === 'end_story_true'));
+  void meta; void seen;
 });

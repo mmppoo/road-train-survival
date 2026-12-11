@@ -271,6 +271,7 @@ for (let r = 0; r < CAREER_RUNS; r++) {
   totalShopTrades += res.shopBuys;
   maxEndlessKm = Math.max(maxEndlessKm, res.run.km);
 
+  ascStats[targetAsc] = ascStats[targetAsc] || { runs: 0, wins: 0 };
   ascStats[targetAsc].runs += 1;
   if (res.run.ending?.victory) ascStats[targetAsc].wins += 1;
 

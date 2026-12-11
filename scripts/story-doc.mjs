@@ -1,8 +1,8 @@
 // 从游戏数据导出主线「冷核」剧本，写到 docs/剧本_冷核.md，保证文档和游戏里一字不差。
 // 用法：node scripts/story-doc.mjs
 import fs from 'node:fs';
-import { GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=124';
-import { getNextMainStory, skipMissedStory, resolveStoryEnding } from '../src/data/mainStory.js?v=124';
+import { GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=125';
+import { getNextMainStory, skipMissedStory, resolveStoryEnding } from '../src/data/mainStory.js?v=125';
 import { createInitialMeta, createNewRun, chooseEventOption } from '../src/engine/gameEngine.js';
 
 const out = [];
@@ -45,8 +45,9 @@ function dumpScene(run, meta) {
 }
 
 // 沿主线走一遍，每一幕都导出来，按给定的选择往下走
-function walk({ carId = 'tricycle', runs = 0, crew = [], want = {}, onlySide = false, before = () => {} }) {
+function walk({ carId = 'tricycle', runs = 0, crew = [], want = {}, onlySide = false, before = () => {}, seenEndings = [] }) {
   const { meta, run } = newRun(carId, runs, crew);
+  meta.unlockedEndings = [...seenEndings];
   if (!onlySide) dumpScene(run, meta);
   chooseEventOption(run, meta, 0);
   run.phase = 'highway'; run.day = 8; run.fuel = 200; run.scrap = 200; run.med = 10; run.goldLoot = 10; run.armor = 999;
@@ -91,7 +92,7 @@ w('| 第五章 三千二百个名字 | 第三战区前段 | 船票交易 / 广�
 w('| 第六章 9901 | 第三战区后段 | 沈秋坦白（或她的遗言） | 第七章能否关停 |');
 w('| 第七章 塔 | 第四战区前段 | 关停 / 取证 / 交给军方 / 绕开 | 第九章可选结局 |');
 w('| 第八章 峡谷（或 灰大衣） | 第五战区前段 | 硬打 / 智取 / 活捉温叙 / 交出黑匣子 | 第九章可选结局 |');
-w('| 第九章 门 | 第五战区后段 | 选结局 | 六个结局 |');
+w('| 第九章 门 | 第五战区后段 | 选结局 | 七个结局（真结局要好几世才能解锁） |');
 w('| 支线三幕 | 第三、四、五战区 | 按车上的人：老周 / 苏婉 / 一家三口 / 阿青 | 尾声 |');
 w();
 w('## 主线（一条完整走法：收留一家人、拷日志、广播名单、拿密钥取证、开门）');
@@ -125,6 +126,7 @@ walk({ onlySide: true, want: { main_ch1: ['拍下'], main_ch4: ['不停'], side_
 w('## 结局');
 w();
 const routes = [
+  ['终止回溯（真结局）', { runs: 5, seenEndings: ['end_story_open', 'end_story_spring'], crew: ['zhou'], want: { main_ch1: ['上车'], main_ch7: ['先拷日志'], main_ch9: ['终止回溯'] } }],
   ['开门', { want: { main_ch1: ['上车'], main_ch5: ['念到所有频段'], main_ch9: ['公共广播'] } }],
   ['春天会来', { crew: ['zhou'], want: { main_ch7: ['关停'], main_ch9: ['掉头'] } }],
   ['门里的人', { want: { main_ch1: ['上车'], main_ch5: ['船票'], main_ch8: ['放在桌上'], main_ch9: ['报你的名字'] } }],

@@ -30,6 +30,7 @@ import {
   ACHIEVEMENTS,
   GACHA_POOLS,
   ASCENSION_TIERS,
+  ZONE_POWER_MULT,
   WASTELAND_FACTIONS,
   TECH_TREE,
   STORY_ARCS_META,
@@ -39,7 +40,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=124';
+} from '../data/catalog.js?v=125';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +52,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=124';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=124';
+} from '../data/events.js?v=125';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=125';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -60,17 +61,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=124';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=124';
-import { getNextSagaChapter } from '../data/stories100.js?v=124';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=124';
+} from '../data/worldContent.js?v=125';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=125';
+import { getNextSagaChapter } from '../data/stories100.js?v=125';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=125';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=125';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=124';
+} from './worldSocialEngine.js?v=125';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -174,7 +176,7 @@ export function normalizeMeta(saved) {
     totalShopTrades: Number(saved.totalShopTrades) || 0,
     blueprintPts: Number.isFinite(saved.blueprintPts) ? saved.blueprintPts : base.blueprintPts,
     techLevels: { ...(saved.techLevels || {}) },
-    maxAscensionUnlocked: Math.max(0, Math.min(10, Number(saved.maxAscensionUnlocked) || 0)),
+    maxAscensionUnlocked: Math.max(0, Number(saved.maxAscensionUnlocked) || 0),
     bestAscensionCleared: Number.isFinite(saved.bestAscensionCleared) ? saved.bestAscensionCleared : -1,
     pity: { ...base.pity, ...(saved.pity || {}) },
     fingerLevels: { ...base.fingerLevels, ...(saved.fingerLevels || {}) },
@@ -272,7 +274,8 @@ export function deserializeRun(raw) {
     techChips: Number(raw.techChips) || 0,
     evolvedBranch: raw.evolvedBranch || null,
     t3Unlocked: !!raw.t3Unlocked,
-    ascension: Math.max(0, Math.min(10, Number(raw.ascension) || 0)),
+    ascension: Math.max(0, Number(raw.ascension) || 0),
+    weekly: raw.weekly && typeof raw.weekly === 'object' ? { week: Number(raw.weekly.week) || 0, mutator: String(raw.weekly.mutator || '') } : null,
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,
     worldFlags: { ...(raw.worldFlags || {}) },
@@ -314,13 +317,81 @@ export function deserializeRun(raw) {
   };
 }
 
+/** 这一局实际用的难度：灾变等级 + 每周挑战的异变（每周挑战局才有）。 */
+export function runAscConfig(run) {
+  const base = getAscensionConfig(run?.ascension || 0);
+  const m = run?.weekly ? WEEKLY_MUTATORS.find((x) => x.id === run.weekly.mutator) : null;
+  if (!m) return base;
+  return {
+    ...base,
+    enemyMult: base.enemyMult * (m.enemyMult || 1),
+    dmgMult: base.dmgMult * (m.dmgMult || 1),
+    fuelMult: base.fuelMult * (m.fuelMult || 1),
+    priceMult: base.priceMult * (m.priceMult || 1),
+    rewardMult: base.rewardMult * (m.rewardMult || 1),
+    tempDelta: base.tempDelta + (m.tempDelta || 0),
+    prepHoursPenalty: base.prepHoursPenalty + (m.prepHoursPenalty || 0),
+  };
+}
+
+// 灾变等级没有上限：0~10 级查表，11 级起按公式一级比一级难，奖励也跟着涨
 export function getAscensionConfig(level = 0) {
-  const idx = Math.max(0, Math.min(ASCENSION_TIERS.length - 1, Math.floor(Number(level) || 0)));
-  return ASCENSION_TIERS[idx];
+  const lv = Math.max(0, Math.floor(Number(level) || 0));
+  if (lv < ASCENSION_TIERS.length) return ASCENSION_TIERS[lv];
+  const top = ASCENSION_TIERS[ASCENSION_TIERS.length - 1];
+  const k = lv - top.level;
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const enemyMult = r2(top.enemyMult * 1.03 ** k);
+  const dmgMult = r2(top.dmgMult * 1.03 ** k);
+  const tempDelta = Math.max(-70, top.tempDelta - 2 * k);
+  const rewardMult = r2(top.rewardMult + 0.5 * k);
+  return {
+    level: lv,
+    name: `灾变 ${lv} 级 · 永冻第 ${k} 层`,
+    enemyMult,
+    dmgMult,
+    fuelMult: Math.min(2.2, r2(top.fuelMult + 0.03 * k)),
+    tempDelta,
+    prepHoursPenalty: Math.min(60, top.prepHoursPenalty + 2 * k),
+    priceMult: Math.min(2.2, r2(top.priceMult + 0.04 * k)),
+    rewardMult,
+    bpBonus: top.bpBonus + 8 * k,
+    desc: `没有上限的永冻层：敌战力 ×${enemyMult}、战损 ×${dmgMult}、外界 ${tempDelta}℃、奖励 ×${rewardMult}。`,
+  };
 }
 
 export function getTechLevel(meta, techId) {
   return Number(meta?.techLevels?.[techId] || 0);
+}
+
+// 科技一级比一级贵（平方增长），练满要几十上百局，不再十几局就到头
+export function techCost(node, cur) {
+  return node.baseCost * (cur + 1) * (cur + 1) + cur * 3;
+}
+
+// ---------- 车魂精通（科技全满后的无上限成长） ----------
+// 科技全满以后，每一局开了多少公里就攒多少精通经验（灾变越高攒得越快），满了自动升级；
+// 多出来的蓝图积分也按 1 点 = 5 经验折进去。每级战力、车甲上限 +3%，没有上限。
+export const MASTERY_PER_LEVEL = 0.03;
+export function isTechTreeMaxed(meta) {
+  return TECH_TREE.every((t) => getTechLevel(meta, t.id) >= t.maxLv);
+}
+export function masteryXpNeed(lv) {
+  return 120 + 15 * lv;
+}
+export function gainMasteryXp(meta, run, km = run?.km || 0) {
+  if (!isTechTreeMaxed(meta)) return 0;
+  const asc = runAscConfig(run);
+  let xp = Math.round((km / 8) * Math.sqrt(asc.rewardMult || 1));
+  if ((meta.blueprintPts || 0) > 0) { xp += meta.blueprintPts * 5; meta.blueprintPts = 0; }
+  meta.masteryXp = (meta.masteryXp || 0) + xp;
+  let ups = 0;
+  while (meta.masteryXp >= masteryXpNeed(meta.masteryLv || 0)) {
+    meta.masteryXp -= masteryXpNeed(meta.masteryLv || 0);
+    meta.masteryLv = (meta.masteryLv || 0) + 1;
+    ups++;
+  }
+  return ups;
 }
 
 export function upgradeTechNode(meta, techId) {
@@ -328,7 +399,7 @@ export function upgradeTechNode(meta, techId) {
   if (!node) return { ok: false, msg: '未找到该科技节点' };
   const cur = getTechLevel(meta, techId);
   if (cur >= node.maxLv) return { ok: false, msg: '该科技已研发至满级' };
-  const cost = node.baseCost + cur * 3;
+  const cost = techCost(node, cur);
   if ((meta.blueprintPts || 0) < cost) {
     return { ok: false, msg: `蓝图积分不足（需 ${cost}，当前 ${meta.blueprintPts || 0}）` };
   }
@@ -412,12 +483,16 @@ export function getCarPrice(carId, originId, meta, hoursLeft = 168) {
   return Math.max(500, Math.round(car.price * (1 - disc) * surge));
 }
 
+export function heirloomCost(hl, cur) {
+  return hl.baseCost * (cur + 1) * (cur + 1) + cur * 2;
+}
+
 export function upgradeHeirloom(meta, hlId) {
   const hl = HEIRLOOM_UPGRADES.find((h) => h.id === hlId);
   if (!hl) return { ok: false, msg: '未找到该遗产天赋' };
   const cur = meta.heirlooms[hlId] || 0;
   if (cur >= hl.maxLv) return { ok: false, msg: '已升至满级' };
-  const cost = hl.baseCost + cur * 2;
+  const cost = heirloomCost(hl, cur);
   if ((meta.reincarnationPts || 0) < cost) {
     return { ok: false, msg: `轮回点不足（需 ${cost} 点，当前 ${meta.reincarnationPts || 0} 点）` };
   }
@@ -621,12 +696,13 @@ export function getStartingTotalCash(meta, originId) {
   };
 }
 
-export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 }) {
+export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, weekly = false, now = Date.now() }) {
   const origin = ORIGINS.find((o) => o.id === originId) || ORIGINS[0];
   const car = getStarterCar(carId);
   const fLevel = Math.max(1, meta.fingerLevels[fingerId] || 1);
   const ascLv = Math.max(0, Math.min(meta.maxAscensionUnlocked || 0, Math.floor(Number(ascension) || 0)));
-  const ascCfg = getAscensionConfig(ascLv);
+  const weeklyInfo = weekly ? { week: weekIndex(now), mutator: weeklyMutator(weekIndex(now)).id } : null;
+  const ascCfg = runAscConfig({ ascension: ascLv, weekly: weeklyInfo });
 
   const cashInfo = getStartingTotalCash(meta, origin.id);
   const vipCashBonus = fingerId === 'vip_blackcard' ? 35000 : 0;
@@ -670,6 +746,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
     runId: Date.now(),
     runNumber: meta.runs + 1,
     ascension: ascLv,
+    weekly: weeklyInfo,
     endlessMode: false,
     endlessRing: 0,
     originId: origin.id,
@@ -951,7 +1028,7 @@ export function getOutsideTemp(run) {
   for (const d of DISASTER_TIMELINE) {
     if (run.day >= d.day) temp = Math.min(temp, d.outsideTemp);
   }
-  const asc = getAscensionConfig(run.ascension || 0);
+  const asc = runAscConfig(run);
   const endlessCold = run.endlessMode ? (run.endlessRing || 0) * -5 : 0;
   const wDef = getWeatherDef(run.weatherId);
   return temp + asc.tempDelta + endlessCold + (wDef.tempDelta || 0);
@@ -1234,7 +1311,7 @@ export function computeVehicleStats(run, meta) {
 
   const wDef = run.phase === 'highway' ? getWeatherDef(run.weatherId) : null;
   if (wDef) speedBonus += (wDef.speedDelta || 0);
-  const ascFuel = getAscensionConfig(run.ascension || 0).fuelMult || 1;
+  const ascFuel = runAscConfig(run).fuelMult || 1;
   const siphonMult = run.fingerId === 'fuel_siphon' ? 0.65 : 1;
   fuelBurn = Math.max(2, Math.round(fuelBurn * (1 - (origin.fuelSavePct || 0)) * stance.fuelMult * ascFuel * (wDef?.fuelMult || 1) * siphonMult));
 
@@ -1275,14 +1352,16 @@ export function computeVehicleStats(run, meta) {
     ? 14
     : Math.max(18, Math.min(188, Math.round(rawKmh * stanceMult * weatherMult * (isOverloaded ? 0.86 : 1))));
 
+  // 车魂精通：科技全满后用蓝图点继续升，每级战力、车甲上限各 +3%，没有上限
+  const masteryMult = 1 + MASTERY_PER_LEVEL * (meta?.masteryLv || 0);
   return {
-    maxArmor,
+    maxArmor: Math.round(maxArmor * masteryMult),
     maxFuel,
     fuelBurn,
     outsideTemp,
     insideTemp,
     cruiseSpeedKmh,
-    combatPower: Math.max(12, Math.round(attack)),
+    combatPower: Math.max(12, Math.round(attack * masteryMult)),
     speedBonus,
     maxTrailers,
     maxCargo,
@@ -1303,10 +1382,15 @@ export function computeVehicleStats(run, meta) {
   };
 }
 
+export function getZonePowerMult(km = 0) {
+  const z = HIGHWAY_ZONES.findIndex((x) => km < x.kmEnd);
+  return ZONE_POWER_MULT[z < 0 ? ZONE_POWER_MULT.length - 1 : z] || 1;
+}
+
 export function getScaledEnemyPower(run, rawPower) {
-  const asc = getAscensionConfig(run?.ascension || 0);
+  const asc = runAscConfig(run);
   const endlessMult = run?.endlessMode ? (1 + (run.endlessRing || 0) * 0.24) : 1;
-  return Math.max(10, Math.round(rawPower * asc.enemyMult * endlessMult));
+  return Math.max(10, Math.round(rawPower * asc.enemyMult * endlessMult * getZonePowerMult(run?.km || 0)));
 }
 
 export function getFactionCounterInfo(run, meta, faction, opts = {}) {
@@ -1380,7 +1464,7 @@ export function resolveCombat(run, meta, rawEnemyPower, enemyName, opts = {}) {
     run.armedItemId = null;
   }
 
-  const ascCfg = getAscensionConfig(run.ascension || 0);
+  const ascCfg = runAscConfig(run);
   const ratio = myPower / Math.max(1, enemyPower);
   const minChance = ratio < 0.5 ? 0.02 : 0.06;
   const winChance = Math.max(minChance, Math.min(0.97, 0.5 + (ratio - 1) * 0.92));
@@ -1537,7 +1621,7 @@ function rollEnemyIntent(enemyAtk, faction, turn, isBoss, currentShield = 0) {
 
 export function startTacticalCombat(run, meta, cfg) {
   const scaledPow = getScaledEnemyPower(run, cfg.power);
-  const ascCfg = getAscensionConfig(run.ascension || 0);
+  const ascCfg = runAscConfig(run);
   const enemyMaxHp = Math.max(45, Math.round(scaledPow * (cfg.isBoss ? 2.85 : 1.95)));
   const enemyAtk = Math.max(10, Math.round(scaledPow * (cfg.isBoss ? 0.35 : 0.27) * (ascCfg.dmgMult || 1)));
   const initShield = cfg.faction === 'mech' ? Math.round(enemyMaxHp * 0.16) : 0;
@@ -2173,7 +2257,7 @@ export function buyPrepMarketItem(run, meta, marketId, itemId) {
 
   const disc = getShopDiscount(run, meta);
   const news = getPrepNews(run.hoursLeft);
-  const asc = getAscensionConfig(run.ascension || 0);
+  const asc = runAscConfig(run);
   const cost = Math.max(500, Math.round(item.cost * (1 - disc) * news.priceMult * asc.priceMult));
   if (run.cash < cost) return { ok: false, msg: `现金不足 ¥${cost.toLocaleString()}（当前物价 ${news.priceMult}x），可去金融街变现` };
 
@@ -3327,14 +3411,14 @@ function finishRun(run, meta, victory) {
     meta.bestSpeedrunDays = run.day;
   }
 
-  const asc = getAscensionConfig(run.ascension || 0);
+  const asc = runAscConfig(run);
   let unlockedNextAsc = false;
   if (victory) {
     run.settledBaseVictory = true;
     if ((run.ascension || 0) > (meta.bestAscensionCleared ?? -1)) {
       meta.bestAscensionCleared = run.ascension || 0;
     }
-    if ((run.ascension || 0) >= (meta.maxAscensionUnlocked || 0) && (meta.maxAscensionUnlocked || 0) < 10) {
+    if ((run.ascension || 0) >= (meta.maxAscensionUnlocked || 0)) {
       meta.maxAscensionUnlocked = (meta.maxAscensionUnlocked || 0) + 1;
       unlockedNextAsc = true;
     }
@@ -3378,6 +3462,9 @@ function finishRun(run, meta, victory) {
   meta.diamonds = (meta.diamonds || 0) + rewardDiamonds;
   meta.reincarnationPts = (meta.reincarnationPts || 0) + rewardReincarnationPts;
   meta.blueprintPts = (meta.blueprintPts || 0) + rewardBlueprintPts;
+  const masteryUps = gainMasteryXp(meta, run, extraKm);
+  recordRunForBoards(meta, run, { victory, km: extraKm });
+  const newTitles = grantMilestoneTitles(meta);
   meta.supplyKeys += rewardSupplyKeys;
   meta.blackboxKeys += rewardBlackboxKeys;
 
@@ -3394,6 +3481,9 @@ function finishRun(run, meta, victory) {
     rewardBlueprintPts,
     rewardSupplyKeys,
     rewardBlackboxKeys,
+    masteryUps,
+    masteryLv: meta.masteryLv || 0,
+    newTitles,
     doubled: false,
   };
 

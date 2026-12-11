@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=124';
+} from './data/catalog.js?v=125';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=124';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=124';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=124';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=124';
+} from './data/worldContent.js?v=125';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=125';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=125';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=125';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -55,6 +55,8 @@ import {
   unlockCarWithDiamonds,
   unlockOrUpgradeFingerWithDiamonds,
   getAscensionConfig,
+  techCost,
+  heirloomCost,
   getTechLevel,
   upgradeTechNode,
   getDailyHuntLimit,
@@ -134,7 +136,11 @@ import {
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=124';
+  isTechTreeMaxed,
+  masteryXpNeed,
+  MASTERY_PER_LEVEL,
+} from './engine/gameEngine.js?v=125';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=125';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -150,11 +156,11 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=124';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=124';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=124';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=124';
-import { icon } from './ui/icons.js?v=124';
+} from './platform/platformBridge.js?v=125';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=125';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=125';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=125';
+import { icon } from './ui/icons.js?v=125';
 
 initPlatform();
 
@@ -164,6 +170,8 @@ const ACTIVE_RUN_KEY = 'active_run_v50';
 // 兼容老存档平滑迁移
 let meta = normalizeMeta(loadJson(META_KEY, null) || loadJson('meta_v40', null) || loadJson('meta_v30', null) || loadJson('meta_v20', null));
 let savedActiveRun = deserializeRun(loadJson(ACTIVE_RUN_KEY, null) || loadJson('active_run_v40', null));
+// 进游戏时结算上一周的挑战名次（只发一次），结果在开局页提示
+let pendingWeeklySettle = settleWeekly(meta);
 let run = null;
 let userSettings = getSettings();
 
@@ -193,6 +201,8 @@ let selectedOrigin = 'worker';
 let selectedFinger = 'space';
 let selectedCar = 'ebike';
 let selectedAscension = 0;
+let selectedWeekly = false; // 开局时是否参加本周挑战
+let rankBoardId = 'asc';    // 榜单页当前看哪张榜
 let homeFxRaf = 0;
 
 const elBrand = document.getElementById('brandPill');
@@ -733,7 +743,7 @@ function openHeirloomModal() {
         <div class="option-list" style="margin-bottom:12px">
           ${HEIRLOOM_UPGRADES.map((hl) => {
             const cur = meta.heirlooms[hl.id] || 0;
-            const cost = hl.baseCost + cur * 2;
+            const cost = heirloomCost(hl, cur);
             const maxed = cur >= hl.maxLv;
             return `
               <div class="list-card">
@@ -784,7 +794,7 @@ function openTechTreeModal() {
           <div class="option-list" style="margin-bottom:8px">
             ${TECH_TREE.filter((t) => t.branch === br).map((node) => {
               const cur = getTechLevel(meta, node.id);
-              const cost = node.baseCost + cur * 3;
+              const cost = techCost(node, cur);
               const maxed = cur >= node.maxLv;
               return `
                 <div class="list-card">
@@ -1367,6 +1377,11 @@ function render() {
 // v8.0 动态极光暴雪实景封面 + 3步逐级解锁/钻石直购开局向导
 // ==========================================
 function renderStartView() {
+  if (pendingWeeklySettle) {
+    const w = pendingWeeklySettle;
+    pendingWeeklySettle = null;
+    setTimeout(() => showToast(`上周挑战结算：第 ${w.rank} 名（共 ${w.total} 人），获得称号「${w.title}」${w.keys ? `、空投钥匙 ×${w.keys}` : ''}`), 400);
+  }
   if (!isOriginUnlocked(meta, selectedOrigin)) selectedOrigin = 'worker';
   if (!isFingerUnlocked(meta, selectedFinger)) selectedFinger = 'space';
   const cashInfo = getStartingTotalCash(meta, selectedOrigin);
@@ -1393,7 +1408,8 @@ function renderStartView() {
         <div class="home-currency-bar">
           <span class="glass-pill">${icon('route', 12)} 第 ${meta.runs + 1} 世 · 最远 ${meta.bestKm}km</span>
           <span class="glass-pill gold">${icon('vault', 12)} 暗账 ¥${(meta.vaultCash || 0).toLocaleString()}</span>
-          <span class="glass-pill">${icon('flame', 12)} 灾变 ${meta.maxAscensionUnlocked || 0}/10</span>
+          <span class="glass-pill">${icon('flame', 12)} 灾变已开到 ${meta.maxAscensionUnlocked || 0} 级</span>
+          ${meta.activeTitle ? `<span class="glass-pill">${icon('trophy', 12)} ${meta.activeTitle}</span>` : ''}
         </div>
 
         <div class="home-center">
@@ -1521,6 +1537,14 @@ function renderStartView() {
           </div>
         </div>
       </div>
+      ${(() => {
+        const wm = weeklyMutator(weekIndex(Date.now()));
+        return `
+          <button class="weekly-toggle ${selectedWeekly ? 'on' : ''}" id="btnWeeklyToggle">
+            <span class="weekly-check">${selectedWeekly ? '✓' : ''}</span>
+            <span class="weekly-text"><strong>参加本周挑战 · 异变「${wm.name}」</strong><br/>${wm.desc}。成绩计入「本周挑战」榜，下周一按名次发称号和空投钥匙。</span>
+          </button>`;
+      })()}
 
       <div class="section-label">
         <span>选择前世出身（已解锁 ${meta.unlockedOrigins?.length || 1}/8）</span>
@@ -1663,6 +1687,8 @@ function renderStartView() {
   const btnAscP = document.getElementById('btnAscPlus');
   if (btnAscM) btnAscM.onclick = () => { if (selectedAscension > 0) { SFX.click(); selectedAscension -= 1; renderStartView(); } };
   if (btnAscP) btnAscP.onclick = () => { if (selectedAscension < (meta.maxAscensionUnlocked || 0)) { SFX.click(); selectedAscension += 1; renderStartView(); } };
+  const btnWeekly = document.getElementById('btnWeeklyToggle');
+  if (btnWeekly) btnWeekly.onclick = () => { SFX.click(); selectedWeekly = !selectedWeekly; renderStartView(); };
 
   elStart.querySelectorAll('[data-car-cat]').forEach((b) => {
     b.onclick = () => { SFX.click(); carFilterCat = b.dataset.carCat; renderStartView(); };
@@ -1734,7 +1760,7 @@ function renderStartView() {
         removeKey(ACTIVE_RUN_KEY);
         savedActiveRun = null;
       }
-      run = createNewRun(meta, { originId: selectedOrigin, fingerId: selectedFinger, carId: selectedCar, ascension: selectedAscension });
+      run = createNewRun(meta, { originId: selectedOrigin, fingerId: selectedFinger, carId: selectedCar, ascension: selectedAscension, weekly: selectedWeekly });
       startScreenMode = 'cover';
       activeTab = 'terminal';
       prepLocationId = null;
@@ -3713,8 +3739,35 @@ function renderSocialAndRank() {
       }).join('')}
     `;
   } else if (socialSubTab === 'rank') {
+    const g = getBoard(rankBoardId, meta);
+    const b = g.board;
+    const rowHtml = (r) => `
+      <div class="rank-row ${r.isMe ? 'me' : ''}">
+        <span class="rank-no">${r.rank}</span>
+        <span class="rank-name">${r.isMe ? `你${meta.activeTitle ? ` · ${meta.activeTitle}` : ''}` : r.name}</span>
+        <span class="rank-car">${r.car || ''}</span>
+        <span class="rank-score">${b.fmt(r.score)}</span>
+      </div>`;
+    const weeklyNote = b.id === 'weekly' ? `本周异变「${weeklyMutator(weekIndex(Date.now())).name}」，开局时勾选「参加本周挑战」才计分；下周一按名次发称号和空投钥匙。` : '';
     content = `
-      <div class="section-label"><span>废土里程战令（按历史最远 ${meta.bestKm}km 免费领奖）</span></div>
+      <div class="section-label"><span>锚点排行榜 · 短波频道里所有带着黑匣子回来的人</span></div>
+      <div class="rank-tabs">
+        ${BOARDS.map((x) => `<button class="rank-tab ${x.id === rankBoardId ? 'active' : ''}" data-rank-board="${x.id}">${x.name}</button>`).join('')}
+      </div>
+      <div class="list-card rank-me">
+        <div class="list-card-info">
+          <div class="list-card-title">${g.me ? `你在「${b.name}」排第 ${g.me.rank} 名` : `你还没上「${b.name}」`} <span class="pick-tag">共 ${g.total.toLocaleString()} 人</span></div>
+          <div class="list-card-desc">${b.desc}。${g.me ? `你的成绩：${b.fmt(g.me.score)}。` : ''}${weeklyNote}</div>
+        </div>
+      </div>
+      <div class="rank-list">
+        ${g.rows.map(rowHtml).join('')}
+        ${g.near.length ? `<div class="rank-gap">⋯</div>${g.near.map(rowHtml).join('')}` : ''}
+      </div>
+      ${(meta.titles || []).length ? `<div class="section-label" style="margin-top:6px"><span>已获得的称号（点选佩戴）</span></div>
+      <div class="rank-tabs">${meta.titles.map((t) => `<button class="rank-tab ${t === meta.activeTitle ? 'active' : ''}" data-wear-title="${t}">${t}</button>`).join('')}</div>` : ''}
+
+      <div class="section-label" style="margin-top:6px"><span>废土里程战令（按历史最远 ${meta.bestKm}km 免费领奖）</span></div>
       ${MILEAGE_PASS.map((tier) => {
         const claimed = meta.claimedPassKm.includes(tier.km);
         const ready = meta.bestKm >= tier.km && !claimed;
@@ -3783,6 +3836,12 @@ function renderSocialAndRank() {
   if (btnSocChat) btnSocChat.onclick = () => { SFX.click(); openGlobalChatModal(); };
   elTerminal.querySelectorAll('[data-s-tab]').forEach((b) => {
     b.onclick = () => { SFX.click(); socialSubTab = b.dataset.sTab; elTerminal.scrollTop = 0; renderTerminalTab(); };
+  });
+  elTerminal.querySelectorAll('[data-rank-board]').forEach((b) => {
+    b.onclick = () => { SFX.click(); rankBoardId = b.dataset.rankBoard; renderTerminalTab(); };
+  });
+  elTerminal.querySelectorAll('[data-wear-title]').forEach((b) => {
+    b.onclick = () => { SFX.click(); meta.activeTitle = b.dataset.wearTitle; persistState(); renderTerminalTab(); };
   });
   elTerminal.querySelectorAll('[data-pick-npc]').forEach((b) => {
     b.onclick = () => { SFX.click(); activeNpcId = b.dataset.pickNpc; renderTerminalTab(); };
@@ -3996,7 +4055,7 @@ function renderBlackboxPanel() {
       <div class="section-label"><span>永久轮回遗产天赋（6项）</span><span>跨世永久生效</span></div>
       ${HEIRLOOM_UPGRADES.map((hl) => {
         const cur = meta.heirlooms[hl.id] || 0;
-        const cost = hl.baseCost + cur * 2;
+        const cost = heirloomCost(hl, cur);
         const maxed = cur >= hl.maxLv;
         return `
           <div class="list-card">
@@ -4017,14 +4076,28 @@ function renderBlackboxPanel() {
       <div class="list-card" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.08)">
         <div class="list-card-info">
           <div class="list-card-title" style="color:#7dd3fc">跨世蓝图积分：${meta.blueprintPts || 0} ｜ 最高已通灾变：${(meta.bestAscensionCleared ?? -1) >= 0 ? `灾变 ${meta.bestAscensionCleared} 级` : '尚未首通'}</div>
-          <div class="list-card-desc">12 项永久跨世科技树，专为征服灾变 1→10 级与无尽极夜深渊设计！</div>
+          <div class="list-card-desc">12 项永久跨世科技，越往上一级越贵。全部练满后开启「车魂精通」，之后每一局开的里程都会变成精通经验，没有上限。</div>
         </div>
       </div>
+      ${(() => {
+        const maxed = isTechTreeMaxed(meta);
+        const lv = meta.masteryLv || 0;
+        const need = masteryXpNeed(lv);
+        const xp = meta.masteryXp || 0;
+        return `
+          <div class="list-card mastery-card ${maxed ? '' : 'locked'}">
+            <div class="list-card-info">
+              <div class="list-card-title">车魂精通 ${lv} 级 <span class="pick-tag">战力与车甲上限 +${Math.round(MASTERY_PER_LEVEL * lv * 1000) / 10}%</span></div>
+              <div class="list-card-desc">${maxed ? `下一级还差 ${need - xp} 经验（每开 8 公里约 1 点，灾变越高攒得越快；多出来的蓝图积分也会折成经验）` : '十二项科技全部练满后开启'}</div>
+              ${maxed ? `<div class="mastery-bar"><div style="width:${Math.min(100, Math.round((xp / need) * 100))}%"></div></div>` : ''}
+            </div>
+          </div>`;
+      })()}
       ${['chassis', 'trade', 'tactics'].map((br) => `
         <div class="section-label" style="margin-top:3px"><span>${branchNames[br]}</span><span>跨世永久生效</span></div>
         ${TECH_TREE.filter((t) => t.branch === br).map((node) => {
           const cur = getTechLevel(meta, node.id);
-          const cost = node.baseCost + cur * 3;
+          const cost = techCost(node, cur);
           const maxed = cur >= node.maxLv;
           return `
             <div class="list-card">
@@ -4234,6 +4307,11 @@ function renderEndingModal() {
       <p class="event-text" style="text-align:left">${e.desc}</p>
       ${Array.isArray(e.epilogue) && e.epilogue.length ? `<div class="ending-epilogue">${e.epilogue.map((t) => `<p>${t}</p>`).join('')}</div>` : ''}
       ${e.legacyTitle ? `<div class="radio-feed" style="text-align:left;margin-bottom:8px">• 同时获得称号：<strong style="color:#fde68a">${e.legacyTitle}</strong></div>` : ''}
+      ${(e.masteryUps || (e.newTitles || []).length) ? `<div class="radio-feed" style="text-align:left;margin-bottom:8px">
+        ${e.masteryUps ? `• 车魂精通升到 <strong style="color:#7dd3fc">${e.masteryLv} 级</strong>（+${e.masteryUps}）<br/>` : ''}
+        ${(e.newTitles || []).map((t) => `• 新称号：<strong style="color:#fde68a">${t}</strong>`).join('<br/>')}
+      </div>` : ''}
+      <div class="radio-feed" style="text-align:left;margin-bottom:8px">• 锚点排行：${myRanks(meta).filter((x) => x.rank).map((x) => `${x.name}第 ${x.rank} 名`).join('，') || '还没上榜'}</div>
       <div class="radio-feed" style="text-align:left;margin-bottom:12px">
         • 本世战绩：灾变 ${run.ascension || 0} 级 ｜ 第 ${run.day} 天 ｜ ${run.km}km ｜ 猎杀怪物 ${run.monsterKills || 0} 只<br/>
         ${e.unlockedNextAsc ? `• <strong style="color:#fda4af">新难度解锁：已开启【灾变 ${e.newMaxAsc} 级】！</strong><br/>` : ''}

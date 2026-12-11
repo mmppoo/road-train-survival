@@ -3304,3 +3304,27 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .ending-epilogue { text-align: left; margin: 0 0 12px; padding: 8px 10px; border-left: 2px solid var(--amber); background: rgba(245, 158, 11, 0.06); }
 .ending-epilogue p { margin: 0 0 5px; font-size: 12px; line-height: 1.6; color: #cbd5e1; }
 .ending-epilogue p:last-child { margin-bottom: 0; }
+
+/* 锚点排行榜 */
+.rank-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.rank-tab { padding: 5px 9px; border-radius: 6px; border: 1px solid var(--border-steel); background: rgba(255, 255, 255, 0.03); color: var(--text-dim); font-size: 11.5px; }
+.rank-tab.active { border-color: var(--amber); color: #fde68a; background: rgba(245, 158, 11, 0.12); }
+.rank-me { border-color: rgba(245, 158, 11, 0.55); }
+.rank-list { display: flex; flex-direction: column; border: 1px solid var(--border-steel); border-radius: 8px; overflow: hidden; }
+.rank-row { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 8px; align-items: center; padding: 6px 9px; font-size: 12px; color: #cbd5e1; border-bottom: 1px solid rgba(148, 163, 184, 0.08); }
+.rank-row:nth-child(-n+3) .rank-no { color: #fde68a; }
+.rank-row.me { background: rgba(245, 158, 11, 0.14); color: #fff; font-weight: 700; }
+.rank-no { font-family: var(--font-mono); color: var(--text-dim); }
+.rank-car { color: var(--text-dim); font-size: 11px; }
+.rank-score { font-family: var(--font-mono); color: #e2e8f0; }
+.rank-gap { text-align: center; color: var(--text-dim); padding: 2px 0; font-size: 12px; }
+/* 开局：本周挑战开关 */
+.weekly-toggle { display: flex; gap: 9px; align-items: flex-start; width: 100%; text-align: left; margin: 8px 0; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border-steel); background: rgba(255, 255, 255, 0.03); color: #cbd5e1; font-size: 11.5px; line-height: 1.5; }
+.weekly-toggle.on { border-color: #c084fc; background: rgba(192, 132, 252, 0.12); }
+.weekly-toggle strong { color: #e9d5ff; font-size: 12.5px; }
+.weekly-check { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1px solid #c084fc; display: flex; align-items: center; justify-content: center; color: #e9d5ff; font-size: 12px; margin-top: 1px; }
+/* 车魂精通 */
+.mastery-card { border-color: rgba(56, 189, 248, 0.45); }
+.mastery-card.locked { opacity: 0.6; }
+.mastery-bar { height: 6px; border-radius: 3px; background: rgba(148, 163, 184, 0.18); margin-top: 6px; overflow: hidden; }
+.mastery-bar > div { height: 100%; background: linear-gradient(90deg, #38bdf8, #a78bfa); }

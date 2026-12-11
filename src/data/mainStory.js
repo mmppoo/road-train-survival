@@ -14,8 +14,8 @@
 //   run.arcProgress.arc_side  0 没开始；1~3 支线第几幕完
 //   run.worldFlags.m_*        主线抉择标记（见 docs/剧本_冷核.md）
 
-import { SCENE_ASSETS, HIGHWAY_ZONES, ENDINGS_CATALOG } from './catalog.js?v=124';
-import { SAGA_CHAPTER_SEEDS } from './stories100.js?v=124';
+import { SCENE_ASSETS, HIGHWAY_ZONES, ENDINGS_CATALOG } from './catalog.js?v=125';
+import { SAGA_CHAPTER_SEEDS } from './stories100.js?v=125';
 
 // ---------- 小工具 ----------
 const TWO = new Set(['bicycle', 'ebike']);
@@ -675,6 +675,27 @@ function buildCh7(run, meta) {
     ? `最下面几行，是你自己的笔迹。一共 ${n - 1} 行，最后一行的日期，是你上一次死去的那一天。`
     : '笔迹很陌生，落款是：锚点七号。再往下，还有很多别人的字，新的盖着旧的。';
   const choices = [];
+  const seen = (id) => (meta?.unlockedEndings || []).includes(id);
+  if (key && seen('end_story_open') && seen('end_story_spring')) {
+    choices.push({
+      label: '先拷日志，再关停——你已经试过两次，知道删除程序从哪一行开始',
+      tag: '前几世的经验 · 两样都要',
+      effect: (s) => {
+        setStage(s, 8);
+        flags(s).m_shutdown = true;
+        flags(s).m_evidence = true;
+        flags(s).m_loopknow = true;
+        flags(s).meteor_truth_taken = true;
+        s.hasWeatherTruth = true;
+        s.shopBuffs.warmth = (s.shopBuffs.warmth || 0) + 14;
+        s.shopBuffs.maxArmor = (s.shopBuffs.maxArmor || 0) + 40;
+        s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 65;
+        s.blackboxKeys = (s.blackboxKeys || 0) + 1;
+        channel(s, [['锚点·渝州老赵（五周目）', '五周目', '有人在塔里既拷了日志又关了机。我试了五辈子没做到。你是谁？']]);
+        return '你在删除程序启动前的四秒里拔掉了日志盘，再输入 9901。天线停了，日志还在你手里。墙上那句「关停失败。回溯。」底下，你用记号笔加了一行：关停成功。';
+      },
+    });
+  }
   if (key) {
     choices.push({
       label: '输入 9901，关停冷核',
@@ -950,6 +971,13 @@ function buildCh9(run, meta) {
       label: '用你的车撞开侧门',
       tag: '结局 · 新的议会',
       effect: (s) => { setStage(s, 10); flags(s).m_ending = 'seize'; return '你挂上低速挡，对准了侧门。'; },
+    });
+  }
+  if (f.m_loopknow && n >= 5) {
+    choices.push({
+      label: '把两只黑匣子接上闸门的主控，终止回溯',
+      tag: '真结局 · 第三十一次之后',
+      effect: (s) => { setStage(s, 10); flags(s).m_ending = 'true'; return '你把两只黑匣子并排插进主控台。屏幕上跳出一行字：锚点回溯协议，是否终止？'; },
     });
   }
   if (n > 1) {
@@ -1284,7 +1312,7 @@ export function noteOldArc(run, arcId) {
 // ==========================================
 // 结局
 // ==========================================
-const STORY_ENDING_IDS = ['open', 'spring', 'seize', 'last', 'inside', 'queue'];
+const STORY_ENDING_IDS = ['true', 'open', 'spring', 'seize', 'last', 'inside', 'queue'];
 
 // 尾声按结局分三种情况：in 大家都进了门（或在门口一起等）；back 跟你掉头往回走；apart 你进了门，车上的人留在门外
 function crewEpilogue(run, mode) {
@@ -1350,6 +1378,16 @@ export function resolveStoryEnding(run, meta) {
   }[f.m_vow];
   const vowEnd = vow ? `${vow}${kept ? '你做到了。' : '你没有做到。'}` : '';
   const bodies = {
+    true: {
+      grade: 'S++',
+      text: join(
+        `第 ${run.day} 天。你按下了「是」。`,
+        '冷核停了，日志在方舟的每一块屏幕上滚动，闸门在第三遍放完时被门里的人推开。',
+        '然后，频道里所有锚点的黑匣子，在同一秒熄了灯。',
+        `这是你的第 ${n} 次，也是最后一次。不会再有人在凌晨四点的出租屋里醒来，记得自己死在冰桥上。`,
+        '第二年三月，北郊货运站的站台上化出了一滩水。你蹲下来看了很久，水是真的。',
+      ),
+    },
     open: {
       grade: 'S+',
       text: join(
