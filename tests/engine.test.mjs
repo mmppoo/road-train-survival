@@ -305,6 +305,7 @@ test('v3.0 单局序列化读档、公路防无限搜刮、羁绊与 S+ 真结�
   run.armor = 500;
   run.hasWeatherTruth = true;
   run.km = TARGET_SANCTUARY_KM - 5;
+  run.defeatedBosses = HIGHWAY_ZONES.map((z) => z.id); // 五个守关都打过才算抵达终点
   run.pendingEvent = null;
   const fin = driveForward(run, meta);
   assert.equal(fin.ended, true);
@@ -375,6 +376,7 @@ test('v4.0 6条连贯故事链前后因果记忆 + 势力声望折扣 + 跨世�
   run.food = 100;
   run.armor = 500;
   run.km = TARGET_SANCTUARY_KM - 5;
+  run.defeatedBosses = HIGHWAY_ZONES.map((z) => z.id); // 五个守关都打过才算抵达终点
   run.pendingEvent = null;
   const fin = driveForward(run, meta);
   assert.equal(fin.ended, true);

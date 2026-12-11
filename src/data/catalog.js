@@ -61,25 +61,25 @@ export const HIGHWAY_ZONES = [
   {
     id: 'z2_bridge', index: 2, name: '第二战区 · 跨江冰桥走廊', short: '跨江冰桥',
     kmStart: 180, kmEnd: 380, baseTemp: -58, banner: SCENE_ASSETS.zoneBridge,
-    bossKm: 370, bossName: '冰桥霸主「重卡战神·赵莽」', bossFaction: 'human', bossPower: 254,
+    bossKm: 370, bossName: '冰桥霸主「重卡战神·赵莽」', bossFaction: 'human', bossPower: 188,
     desc: '横跨冰封大江的三十公里高速桥，掠夺者联军焊死了桥头堡，冰面下游荡着白骨雪熊与失控炮蛛。',
   },
   {
     id: 'z3_acid', index: 3, name: '第三战区 · 酸雨重工废墟', short: '酸雨重工',
     kmStart: 380, kmEnd: 600, baseTemp: -52, banner: SCENE_ASSETS.zoneAcid,
-    bossKm: 590, bossName: '炼钢厂铁幕「熔炉机甲团」', bossFaction: 'mech', bossPower: 435,
+    bossKm: 590, bossName: '炼钢厂铁幕「熔炉机甲团」', bossFaction: 'mech', bossPower: 235,
     desc: '化工厂爆炸引发的腐蚀酸雪走廊，重工机甲全面失控，地底钻出酸沼冰蠕虫，但遍地都是军工芯片。',
   },
   {
     id: 'z4_blood', index: 4, name: '第四战区 · 暗红血雾禁区', short: '血雾禁区',
     kmStart: 600, kmEnd: 820, baseTemp: -64, banner: SCENE_ASSETS.zoneBlood,
-    bossKm: 810, bossName: '血雾母巢「霜骨巨兽车骸」', bossFaction: 'eldritch', bossPower: 578,
+    bossKm: 810, bossName: '血雾母巢「霜骨巨兽车骸」', bossFaction: 'eldritch', bossPower: 429,
     desc: '暗红异变雾气笼罩的极寒荒原，旧时代气象实验基地与寒渊寄生体就埋在冻土之下。',
   },
   {
     id: 'z5_gate', index: 5, name: '第五战区 · 极夜赤道巨门', short: '赤道巨门',
     kmStart: 820, kmEnd: 1000, baseTemp: -70, banner: SCENE_ASSETS.zoneGate,
-    bossKm: 980, bossName: '北境掠夺者联军总旗舰「霜狼号」', bossFaction: 'human', bossPower: 690,
+    bossKm: 980, bossName: '北境掠夺者联军总旗舰「霜狼号」', bossFaction: 'human', bossPower: 472,
     desc: '通往南方赤道一号热能方舟的最后一百八十公里，所有幸存巨头与极夜巨兽在此决出新纪元主宰。',
   },
 ];
@@ -446,21 +446,21 @@ export const MONSTER_CATALOG = [
   { id: 'm_snowplow_bot',  zone: 1, faction: 'mech',     name: '暴走市政铲雪机甲', power: 64,  elite: true,  banner: SCENE_ASSETS.monMech,     trait: '重甲耐打，拆解必出军工芯片！', loot: { techChips: 2, scrap: 26, supplyKeys: 1 } },
   { id: 'm_frozen_horde',  zone: 1, faction: 'eldritch', name: '高架冻僵尸潮',     power: 56,  elite: false, banner: SCENE_ASSETS.monEldritch, trait: '低温尖啸冲击士气，掉落晶核与黄金', loot: { bioCrystals: 2, goldLoot: 2, scrap: 14 } },
   // Zone 2 (180 - 380km)
-  { id: 'm_bridge_guntruck', zone: 2, faction: 'human',  name: '冰桥重卡机枪炮艇', power: 172,  elite: false, banner: SCENE_ASSETS.evRaider,    trait: '重火力压制，缴获大量油料与黄金', loot: { scrap: 24, fuel: 20, goldLoot: 3 } },
-  { id: 'm_ice_bear',      zone: 2, faction: 'mutant',   name: '白骨霜甲雪熊王',   power: 201, elite: true,  banner: SCENE_ASSETS.monMutant,   trait: '三米高极寒巨兽！掉落丰厚变异晶核', loot: { bioCrystals: 4, food: 8, scrap: 20 } },
-  { id: 'm_sentry_spider', zone: 2, faction: 'mech',     name: '旧世六足防卫炮蛛', power: 196, elite: false, banner: SCENE_ASSETS.monMech,     trait: '电磁盾护体，怕EMP与电磁炮', loot: { techChips: 3, scrap: 28 } },
-  { id: 'm_phantom_convoy',zone: 2, faction: 'eldritch', name: '寒雾幽灵车队',     power: 214, elite: true,  banner: SCENE_ASSETS.monEldritch, trait: '零下寒气侵蚀车厢，首杀爆空投钥匙', loot: { bioCrystals: 3, techChips: 1, goldLoot: 3, supplyKeys: 1 } },
+  { id: 'm_bridge_guntruck', zone: 2, faction: 'human',  name: '冰桥重卡机枪炮艇', power: 127,  elite: false, banner: SCENE_ASSETS.evRaider,    trait: '重火力压制，缴获大量油料与黄金', loot: { scrap: 24, fuel: 20, goldLoot: 3 } },
+  { id: 'm_ice_bear',      zone: 2, faction: 'mutant',   name: '白骨霜甲雪熊王',   power: 150, elite: true,  banner: SCENE_ASSETS.monMutant,   trait: '三米高极寒巨兽！掉落丰厚变异晶核', loot: { bioCrystals: 4, food: 8, scrap: 20 } },
+  { id: 'm_sentry_spider', zone: 2, faction: 'mech',     name: '旧世六足防卫炮蛛', power: 146, elite: false, banner: SCENE_ASSETS.monMech,     trait: '电磁盾护体，怕EMP与电磁炮', loot: { techChips: 3, scrap: 28 } },
+  { id: 'm_phantom_convoy',zone: 2, faction: 'eldritch', name: '寒雾幽灵车队',     power: 159, elite: true,  banner: SCENE_ASSETS.monEldritch, trait: '零下寒气侵蚀车厢，首杀爆空投钥匙', loot: { bioCrystals: 3, techChips: 1, goldLoot: 3, supplyKeys: 1 } },
   // Zone 3 (380 - 600km)
-  { id: 'm_acid_mercs',    zone: 3, faction: 'human',    name: '炼钢厂黑市佣兵团', power: 300, elite: false, banner: SCENE_ASSETS.evRaider,    trait: '全副武装老兵，掉落黄金与废铁', loot: { scrap: 34, fuel: 22, goldLoot: 4 } },
-  { id: 'm_acid_worm',     zone: 3, faction: 'mutant',   name: '酸沼钻地冰蠕虫',   power: 329, elite: true,  banner: SCENE_ASSETS.monMutant,   trait: '喷吐腐蚀酸液，掉落高纯变异晶核', loot: { bioCrystals: 5, scrap: 26, food: 6 } },
-  { id: 'm_foundry_mech',  zone: 3, faction: 'mech',     name: '重工熔炉战斗机甲', power: 355, elite: true,  banner: SCENE_ASSETS.monMech,     trait: '旧世顶级重工兵器，爆大量军工芯片！', loot: { techChips: 4, scrap: 40, supplyKeys: 1 } },
+  { id: 'm_acid_mercs',    zone: 3, faction: 'human',    name: '炼钢厂黑市佣兵团', power: 162, elite: false, banner: SCENE_ASSETS.evRaider,    trait: '全副武装老兵，掉落黄金与废铁', loot: { scrap: 34, fuel: 22, goldLoot: 4 } },
+  { id: 'm_acid_worm',     zone: 3, faction: 'mutant',   name: '酸沼钻地冰蠕虫',   power: 178, elite: true,  banner: SCENE_ASSETS.monMutant,   trait: '喷吐腐蚀酸液，掉落高纯变异晶核', loot: { bioCrystals: 5, scrap: 26, food: 6 } },
+  { id: 'm_foundry_mech',  zone: 3, faction: 'mech',     name: '重工熔炉战斗机甲', power: 192, elite: true,  banner: SCENE_ASSETS.monMech,     trait: '旧世顶级重工兵器，爆大量军工芯片！', loot: { techChips: 4, scrap: 40, supplyKeys: 1 } },
   // Zone 4 (600 - 820km)
-  { id: 'm_blood_crawler', zone: 4, faction: 'mutant',   name: '血雾利爪爬行者群', power: 429, elite: false, banner: SCENE_ASSETS.monMutant,   trait: '暗红雾中高速猎杀，高爆晶核', loot: { bioCrystals: 6, food: 8, scrap: 30 } },
-  { id: 'm_orbital_drone', zone: 4, faction: 'mech',     name: '失控轨道激光蜂群', power: 464, elite: true,  banner: SCENE_ASSETS.monMech,     trait: '天基失控防卫单位，必掉顶级芯片', loot: { techChips: 5, scrap: 42, supplyKeys: 1 } },
-  { id: 'm_abyss_parasite',zone: 4, faction: 'eldritch', name: '寒渊冰晶寄生母体', power: 499, elite: true,  banner: SCENE_ASSETS.monEldritch, trait: '气象实验变异核心！掉落绝密黑盒碎片', loot: { bioCrystals: 6, techChips: 3, goldLoot: 5, blackboxKeys: 1 } },
+  { id: 'm_blood_crawler', zone: 4, faction: 'mutant',   name: '血雾利爪爬行者群', power: 318, elite: false, banner: SCENE_ASSETS.monMutant,   trait: '暗红雾中高速猎杀，高爆晶核', loot: { bioCrystals: 6, food: 8, scrap: 30 } },
+  { id: 'm_orbital_drone', zone: 4, faction: 'mech',     name: '失控轨道激光蜂群', power: 344, elite: true,  banner: SCENE_ASSETS.monMech,     trait: '天基失控防卫单位，必掉顶级芯片', loot: { techChips: 5, scrap: 42, supplyKeys: 1 } },
+  { id: 'm_abyss_parasite',zone: 4, faction: 'eldritch', name: '寒渊冰晶寄生母体', power: 370, elite: true,  banner: SCENE_ASSETS.monEldritch, trait: '气象实验变异核心！掉落绝密黑盒碎片', loot: { bioCrystals: 6, techChips: 3, goldLoot: 5, blackboxKeys: 1 } },
   // Zone 5 (820 - 1000km)
-  { id: 'm_warlord_guard', zone: 5, faction: 'human',    name: '北境重装亲卫车团', power: 542, elite: true,  banner: SCENE_ASSETS.monBoss,     trait: '霜狼号麾下王牌武装，海量黄金与油料', loot: { scrap: 55, fuel: 35, goldLoot: 7, supplyKeys: 1 } },
-  { id: 'm_frost_titan',   zone: 5, faction: 'mutant',   name: '极夜永冻霜骨巨兽', power: 597, elite: true,  banner: SCENE_ASSETS.monMutant,   trait: '极夜冻土的远古霸主，史诗级晶核掉落', loot: { bioCrystals: 8, techChips: 3, goldLoot: 6, blackboxKeys: 1 } },
+  { id: 'm_warlord_guard', zone: 5, faction: 'human',    name: '北境重装亲卫车团', power: 371, elite: true,  banner: SCENE_ASSETS.monBoss,     trait: '霜狼号麾下王牌武装，海量黄金与油料', loot: { scrap: 55, fuel: 35, goldLoot: 7, supplyKeys: 1 } },
+  { id: 'm_frost_titan',   zone: 5, faction: 'mutant',   name: '极夜永冻霜骨巨兽', power: 408, elite: true,  banner: SCENE_ASSETS.monMutant,   trait: '极夜冻土的远古霸主，史诗级晶核掉落', loot: { bioCrystals: 8, techChips: 3, goldLoot: 6, blackboxKeys: 1 } },
 ];
 
 // ==========================================

@@ -92,15 +92,18 @@ function playRun(style) {
       const car = VEHICLE_CATALOG.find((c) => c.id === CAR);
       if (evolveVehicle(run, meta, car.branches[0].id).ok) { rec.evolveDay = run.day; rec.evolveKm = run.km; }
     }
-    if (getT3Status(run, meta).canUnlock && upgradeVehicleT3(run, meta).ok) rec.t3Day = run.day;
+    if (style !== 'casual' && getT3Status(run, meta).canUnlock && upgradeVehicleT3(run, meta).ok) rec.t3Day = run.day;
+    // 普通玩家：只装够进化所需的两件武装，进化后不再刷改装
+    const casualDone = style === 'casual' && (run.evolvedBranch || CHASSIS_UPGRADES.filter((u) => u.phase === 'highway' && run.installedUpgrades.includes(u.id)).length >= 2);
     const mods = CHASSIS_UPGRADES.filter((u) => u.phase === 'highway' && !run.installedUpgrades.includes(u.id)).sort((a, b) => a.scrapCost - b.scrapCost);
-    if (mods.length && run.scrap >= mods[0].scrapCost + 10) {
+    if (!casualDone && mods.length && run.scrap >= mods[0].scrapCost + 10) {
       if (installChassisUpgrade(run, meta, mods[0].id).ok) rec.mods.push(`${mods[0].id}@D${run.day}`);
     }
     if (run.fuel < 20 && run.scrap >= 30) buyHighwayShopOffer(run, meta, 'shop_supply', 'sup_fuel_scrap');
     const huntLimit = getDailyHuntLimit(meta);
     const huntsLeft = run.huntDay === run.day ? Math.max(0, huntLimit - (run.huntsToday || 0)) : huntLimit;
-    if (huntsLeft > 0 && run.fuel >= 25 && run.armor > st.maxArmor * 0.6 && guard % 3 === 0) {
+    if (style === 'casual' && run.food < 3 && run.scrap >= 18) buyHighwayShopOffer(run, meta, 'shop_supply', 'sup_food_scrap');
+    if (style !== 'casual' && huntsLeft > 0 && run.fuel >= 25 && run.armor > st.maxArmor * 0.6 && guard % 3 === 0) {
       const mons = getZoneMonsters(run.km);
       const m = mons[guard % mons.length];
       if (m) { const r = startMonsterHunt(run, meta, m.id); rec.lastAct = `狩猎:${r?.ok}:${r?.msg || ''}`; if (r.ok) { rec.hunts++; continue; } }
@@ -163,9 +166,11 @@ function summarize(list) {
   };
 }
 
-for (const style of ['careful', 'skip']) {
+const STYLES = (process.env.STYLES || 'careful,casual,skip').split(',');
+const STYLE_NAME = { careful: '认真新手（装柴暖、囤够口粮柴油、勤刷怪、见改装就装）', casual: '普通玩家（会进化、只装两件武装、低血修车、缺粮买粮，不刷怪）', skip: '跳过派（前七天直接跳到第 8 天）' };
+for (const style of STYLES) {
   const list = [];
   for (let i = 0; i < N; i++) list.push(playRun(style));
-  console.log(`\n===== ${style === 'careful' ? '认真新手（装柴暖、囤够口粮柴油）' : '跳过派（前七天直接跳到第 8 天）'} =====`);
+  console.log(`\n===== ${STYLE_NAME[style]} =====`);
   console.log(JSON.stringify(summarize(list), null, 2));
 }

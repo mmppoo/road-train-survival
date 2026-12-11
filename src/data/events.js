@@ -562,6 +562,7 @@ export function buildZoneBossEvent(zone) {
         tag: '多回合Boss决战 · 最高爆率',
         combatNeed: zone.bossPower,
         faction: facId,
+        tactical: true, // 实际进入多回合车战，胜算要按车战实打估算
         effect: (s, helpers) => {
           if (helpers.startTacticalCombat) {
             helpers.startTacticalCombat(s, {
@@ -600,6 +601,8 @@ export function buildZoneBossEvent(zone) {
         tag: '战术奇袭',
         combatNeed: Math.round(zone.bossPower * 0.75),
         faction: facId,
+        tactical: true,
+        fuelCost: 20,
         check: (s) => s.fuel >= 20,
         failText: '柴油不足 20L',
         effect: (s, helpers) => {

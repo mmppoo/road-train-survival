@@ -137,3 +137,36 @@ test('停车整备：车甲没满但废铁不够时，不再谎称「车甲很�
   assert.match(r.msg, /废铁/);
   assert.doesNotMatch(r.msg, /健康/);
 });
+
+test('战区守关的多回合车战选项带标记，胜算按车战实打估算', async () => {
+  const { buildZoneBossEvent } = await import('../src/data/events.js?v=119');
+  const { estimateTacticalOutcome } = await import('../src/engine/gameEngine.js');
+  const z = HIGHWAY_ZONES[0];
+  const ev = buildZoneBossEvent(z);
+  const tacticalChoices = ev.choices.filter((c) => c.tactical);
+  assert.ok(tacticalChoices.length >= 2, '全火齐开和夜袭两个选项都应标记为多回合车战');
+  const { meta, run } = newTrikeRun();
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  const out = estimateTacticalOutcome(run, meta, { enemyName: ev.title, faction: ev.faction, isBoss: true, power: tacticalChoices[1].combatNeed }, 8, { fuelCost: 20 });
+  assert.ok(out.chance >= 0 && out.chance <= 100);
+  assert.ok(out.armorLoss >= 0);
+});
+
+test('事件里程把车推过最终守关后，冲过 1000km 也必须先打第五战区守关', async () => {
+  const { chooseRouteNode } = await import('../src/engine/gameEngine.js');
+  const { HIGHWAY_ZONES: ZONES } = await import('../src/data/catalog.js?v=119');
+  const { meta, run } = newTrikeRun();
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  run.defeatedBosses = ZONES.filter((z) => z.index < 5).map((z) => z.id);
+  run.km = 982; run.fuel = 300; run.food = 30; run.armor = 999;
+  let guard = 0;
+  while (run.phase === 'highway' && !run.pendingEvent?.id?.startsWith('boss_') && guard++ < 6) {
+    run.pendingEvent = null; run.activeCombat = null;
+    chooseRouteNode(run, meta, 0);
+  }
+  assert.equal(run.phase, 'highway', '不能未打最终 Boss 就通关');
+  assert.equal(run.pendingEvent?.id, `boss_${ZONES.find((z) => z.index === 5).id}`);
+  assert.equal(run.km, ZONES.find((z) => z.index === 5).bossKm);
+});

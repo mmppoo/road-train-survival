@@ -246,6 +246,16 @@ const DRIVE_LEG_SECONDS = 14;
 
 // 狩猎胜率缓存：车况、物资、改装不变时不重复模拟
 const huntChanceCache = new Map();
+// 事件里会进入多回合车战的选项（如战区守关）：同样用实打估算，和狩猎口径一致
+function getTacticalChoicePreview(ev, c) {
+  const key = ['ev', ev.id, c.combatNeed, c.fuelCost || 0, run.day, run.km, run.armor, run.fuel, run.installedUpgrades.length, run.evolved, run.t3Unlocked, (run.relics || []).length, run.armedItemId || '', run.stance].join('|');
+  if (huntChanceCache.has(key)) return huntChanceCache.get(key);
+  const out = estimateTacticalOutcome(run, meta, { enemyName: ev.title, faction: c.faction || ev.faction, isBoss: true, power: c.combatNeed }, 24, { fuelCost: c.fuelCost || 0 });
+  if (huntChanceCache.size > 200) huntChanceCache.clear();
+  huntChanceCache.set(key, out);
+  return out;
+}
+
 function getHuntWinChance(m) {
   const key = [m.id, run.day, run.km, run.armor, run.fuel, run.installedUpgrades.length, run.evolved, run.t3Unlocked, (run.relics || []).length, run.armedItemId || '', run.stance].join('|');
   if (huntChanceCache.has(key)) return huntChanceCache.get(key);
@@ -2299,8 +2309,13 @@ function renderMainTerminal() {
                 const cOpts = { isBoss: ev.isBoss, monsterId: ev.monsterId };
                 const cInfo = getFactionCounterInfo(run, meta, cFac, cOpts);
                 const scaledNeed = getScaledEnemyPower(run, c.combatNeed);
-                const pct = getWinChancePreview(run, meta, c.combatNeed, cFac, cOpts);
-                chanceHtml = `<span class="opt-chance ${pct < 55 ? 'risk' : ''}">胜算 ${pct}%（实战 ${cInfo.effectivePower} vs 敌 ${scaledNeed}）</span>`;
+                if (c.tactical) {
+                  const { chance: pct, armorLoss } = getTacticalChoicePreview(ev, c);
+                  chanceHtml = `<span class="opt-chance ${pct < 55 ? 'risk' : ''}">胜算 ${pct}%（实战 ${cInfo.effectivePower} vs 敌 ${scaledNeed}）</span><span class="opt-chance ${armorLoss >= run.armor * 0.5 ? 'risk' : ''}">托管约掉甲 ${armorLoss}</span>`;
+                } else {
+                  const pct = getWinChancePreview(run, meta, c.combatNeed, cFac, cOpts);
+                  chanceHtml = `<span class="opt-chance ${pct < 55 ? 'risk' : ''}">胜算 ${pct}%（实战 ${cInfo.effectivePower} vs 敌 ${scaledNeed}）</span>`;
+                }
                 if (cInfo.bonusPct > 0) {
                   counterHtml = `<span class="counter-pill">${icon('bolt', 10)} 弱点克制 +${cInfo.bonusPct}%</span>`;
                 }

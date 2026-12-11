@@ -1435,7 +1435,7 @@ export function getWinChancePreview(run, meta, enemyPower, faction = null, opts 
 
 // 多回合战术车战的真实胜率：在存档副本上让自动托管实际打若干场，统计赢的比例（百分比整数）。
 // 狩猎走的是多回合车战，不能用上面「一次掷骰」的公式估算，否则会出现显示 2% 却轻松打赢的情况。
-export function estimateTacticalOutcome(run, meta, cfg, trials = 24) {
+export function estimateTacticalOutcome(run, meta, cfg, trials = 24, opts = {}) {
   const base = serializeRun(run);
   if (!base) return { chance: 0, armorLoss: 0 };
   const baseJson = JSON.stringify(base);
@@ -1449,6 +1449,7 @@ export function estimateTacticalOutcome(run, meta, cfg, trials = 24) {
     r.activeDungeon = null;
     r.pendingEvent = null;
     r.pendingEventRef = null;
+    if (opts.fuelCost) r.fuel = Math.max(0, r.fuel - opts.fuelCost);
     const before = r.armor;
     startTacticalCombat(r, m, cfg);
     const c = r.activeCombat;
@@ -2736,7 +2737,9 @@ export function driveForward(run, meta, routeNode = null) {
     }
   }
 
-  if (!run.endlessMode && run.km >= TARGET_SANCTUARY_KM) {
+  // 还有守关 Boss 没打时不算抵达终点：事件给的里程可能把车推过 980km，此时交给下面的物理锁拦在 Boss 面前
+  const bossesCleared = HIGHWAY_ZONES.every((z) => run.defeatedBosses.includes(z.id));
+  if (!run.endlessMode && run.km >= TARGET_SANCTUARY_KM && bossesCleared) {
     finishRun(run, meta, true);
     return { ok: true, ended: true };
   }
@@ -2795,7 +2798,7 @@ function buildEndlessRingBoss(ring) {
   const facIds = ['mutant', 'mech', 'eldritch', 'human'];
   const facId = facIds[(ring - 1) % facIds.length];
   const fac = MONSTER_FACTIONS[facId];
-  const basePower = 590 + ring * 130; // 随第五战区守关（690）同步上调，保持无尽首环约为守关的 1.3 倍
+  const basePower = 403 + ring * 90; // 随第五战区守关（472）同步上调 6%，保持无尽首环约为守关的 1.3 倍
   return {
     id: `endless_boss_${ring}`,
     isBoss: true,
