@@ -44,6 +44,41 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
   let currentRun = null;
   let currentMeta = null;
+  let currentStats = null;
+
+  // 实时 3D 公路画面：能加载就用，加载失败或不支持 WebGL 时继续用下面的 2D 画法
+  let scene3d = null;
+  let vehicleDirty = true;
+  import('./roadScene3d.js?v=118')
+    .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
+      trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
+      onPickup: (item, scr) => {
+        addFloatText(item.popText, item.color, scr.x * W, Math.max(30, scr.y * H - 16));
+        if (callbacks.onRoadPickup) callbacks.onRoadPickup(item);
+      },
+    }))
+    .then((sc) => { scene3d = sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun.carId); } })
+    .catch((err) => { console.warn('3D 公路画面加载失败，改用 2D 画面：', err); scene3d = null; });
+
+  // 驾驶时按住画面左右拖动转向（手指横向位置 = 车在路上的横向位置）
+  let steering = false;
+  function steerFromEvent(ev) {
+    if (!scene3d || !scene3d.isActive() || !driveState.driving) return false;
+    const rect = canvas.getBoundingClientRect();
+    scene3d.steerToScreenX((ev.clientX - rect.left) / Math.max(1, rect.width));
+    return true;
+  }
+  canvas.addEventListener('pointerdown', (ev) => {
+    if (steerFromEvent(ev)) {
+      steering = true;
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* 部分内核不支持 */ }
+    }
+  });
+  canvas.addEventListener('pointermove', (ev) => { if (steering) steerFromEvent(ev); });
+  const endSteer = () => { steering = false; };
+  canvas.addEventListener('pointerup', endSteer);
+  canvas.addEventListener('pointercancel', endSteer);
+  canvas.style.touchAction = 'none';
   let visualMode = 'live'; // 'live' (实时动态公路) | 'art' (静态立绘写真)
 
   // 实时驾驶状态（由 main.js 驱动，也可直接由 canvas 计算平滑速度）
@@ -64,6 +99,9 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   function setState(run, meta, mode = null) {
     currentRun = run;
     currentMeta = meta;
+    currentStats = run ? computeVehicleStats(run, meta) : null;
+    vehicleDirty = true;
+    if (run && scene3d) scene3d.preload(run.carId);
     if (mode) visualMode = mode;
     if (run && !driveState.driving) {
       driveState.displayKm = run.km || 0;
@@ -80,6 +118,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
   function clearRoadPickups() {
     pickups.length = 0;
+    if (scene3d) { scene3d.clearPickups(); scene3d.resetForLeg(); }
   }
 
   function triggerWeldSparks() {
@@ -101,6 +140,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
   function triggerBrake() {
     brakeFlare = 34;
+    if (scene3d) scene3d.brake();
     for (let i = 0; i < 18; i++) {
       snowSprays.push({
         x: W * 0.36 + (Math.random() - 0.5) * 60,
@@ -114,6 +154,8 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   }
 
   function triggerCombatFx(kind = 'fire', label = '') {
+    if (scene3d && kind === 'ram') scene3d.ram();
+    else if (scene3d) scene3d.hit();
     if (kind === 'ram') {
       ramLunge = 1.0;
       shakeTimer = 18;
@@ -185,6 +227,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
   // 画布点击：行驶中点击拾取漂浮路边补给箱/油桶！
   function handleCanvasClick(ev) {
+    if (scene3d && scene3d.isActive()) return; // 3D 画面里物资靠开过去拾取
     if (!driveState.driving || pickups.length === 0) return;
     const rect = canvas.getBoundingClientRect();
     const cx = ((ev.clientX - rect.left) / rect.width) * W;
@@ -944,12 +987,30 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     }
 
     const isPrep = currentRun.phase === 'prep';
-    const stats = computeVehicleStats(currentRun, currentMeta);
+    const stats = currentStats || computeVehicleStats(currentRun, currentMeta);
 
     // 决定是否渲染全屏 60fps 动态公路场景
     const renderLiveRoad = !isPrep && visualMode === 'live';
+    // 战斗时顶部画面会收成一条状态栏，3D 不再渲染
+    const use3d = !!scene3d && renderLiveRoad && !currentRun.activeCombat && !document.hidden;
+    if (scene3d) scene3d.setActive(use3d);
 
-    if (renderLiveRoad) {
+    if (use3d) {
+      const desired3d = driveState.driving
+        ? driveState.targetSpeedKmh * (driveState.boosting ? 1.58 : 1.0)
+        : (currentRun.activeCombat ? 32 : 0);
+      driveState.speedKmh += (desired3d - driveState.speedKmh) * Math.min(1, dt * 2.2);
+      if (!driveState.driving && !currentRun.activeCombat && driveState.speedKmh < 0.8) driveState.speedKmh = 0;
+      try {
+        scene3d.frame(dt, { run: currentRun, drive: driveState, stats, vehicleDirty });
+        vehicleDirty = false;
+      } catch (err) {
+        // 3D 出错就关掉它，下一帧起退回 2D 画面，不让顶部画面卡死
+        console.warn('3D 公路画面出错，已退回 2D 画面：', err);
+        try { scene3d.setActive(false); scene3d.canvas.remove(); } catch (e) { /* 忽略 */ }
+        scene3d = null;
+      }
+    } else if (renderLiveRoad) {
       // 平滑逼近目标速度
       const desired = driveState.driving
         ? driveState.targetSpeedKmh * (driveState.boosting ? 1.58 : 1.0)
@@ -1099,7 +1160,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         ctx.fillStyle = '#ef4444';
         ctx.font = 'bold 20px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText('GRID OFFLINE // -42°C BLIZZARD', W / 2, H / 2);
+        ctx.fillText('全城断电 · 零下 42℃ 暴风雪', W / 2, H / 2);
         ctx.textAlign = 'left';
       }
     }
@@ -1119,5 +1180,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     triggerCombatFx,
     addFloatText,
     getSpeedKmh: () => Math.round(driveState.speedKmh),
+    getPaceFactor: () => (scene3d && scene3d.isActive() ? scene3d.getPaceFactor() : 1),
+    is3dActive: () => !!(scene3d && scene3d.isActive()),
   };
 }

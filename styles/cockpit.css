@@ -3227,3 +3227,29 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   background: rgba(6, 10, 18, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+/* ==========================================
+   实时 3D 公路画面（three.js）：垫在 2D 特效画布下面
+========================================== */
+.road3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  visibility: hidden;
+}
+.viewport-wrap.in-combat .road3d-canvas {
+  display: none !important;
+}
+.viewport-wrap.live-road.live-3d {
+  height: 248px;
+  max-height: 248px;
+}
+@media (max-height: 700px) {
+  .viewport-wrap.live-road.live-3d {
+    height: 214px;
+    max-height: 214px;
+  }
+}

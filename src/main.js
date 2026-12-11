@@ -148,7 +148,7 @@ import {
   haptic,
   requestRewardedAction,
 } from './platform/platformBridge.js?v=111';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=111';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=118';
 import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=111';
 import { icon } from './ui/icons.js?v=111';
 
@@ -236,6 +236,9 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
     renderHud();
   },
 });
+
+// 实时 3D 驾驶时，一段路在巡航速度下大约开多少秒
+const DRIVE_LEG_SECONDS = 14;
 
 function cancelDrivingJourney() {
   if (!activeJourney) return;
@@ -386,10 +389,18 @@ function startDrivingJourney(nodeIdx) {
     if (!activeJourney || !run) return;
     const dt = Math.min(0.05, Math.max(0.008, (now - activeJourney.lastTs) / 1000));
     activeJourney.lastTs = now;
-    const curStats = computeVehicleStats(run, meta);
+    // 属性每半秒刷新一次（切换档位会改巡航速度），不再每帧重算
+    activeJourney.statsAge = (activeJourney.statsAge ?? 99) + dt;
+    if (!activeJourney.curStats || activeJourney.statsAge > 0.5) {
+      activeJourney.curStats = computeVehicleStats(run, meta);
+      activeJourney.statsAge = 0;
+    }
+    const curStats = activeJourney.curStats;
     const effKmh = curStats.cruiseSpeedKmh * (activeJourney.boosting ? 1.58 : 1.0);
-    // 压缩时间比例：约 3.8~5.6 秒开完一整段路（快车明显更快、氮气瞬间提速！）
-    const kmPerSec = Math.max(3.6, effKmh * 0.088);
+    // 3D 画面下一段路约 DRIVE_LEG_SECONDS 秒（开氮气更快，冲出路面变慢）；2D 旧画面保持原来的快进节奏
+    const kmPerSec = renderer.is3dActive()
+      ? (activeJourney.totalKm / DRIVE_LEG_SECONDS) * (activeJourney.boosting ? 1.58 : 1.0) * renderer.getPaceFactor()
+      : Math.max(3.6, effKmh * 0.088);
     activeJourney.traveledKm = Math.min(activeJourney.totalKm, activeJourney.traveledKm + kmPerSec * dt);
     const remain = Math.max(0, activeJourney.totalKm - activeJourney.traveledKm);
 
@@ -1407,7 +1418,7 @@ function renderStartView() {
         activeTab = 'terminal';
         prepLocationId = null;
         hwSubTab = 'hub';
-        viewportMode = 'car';
+        viewportMode = 'live';
         render();
       };
     }
@@ -2023,7 +2034,9 @@ function renderDrivingPanel() {
       </div>
 
       <div class="drive-tip-bar">
-        ${icon('bolt', 12)} 实时行驶中：留意上方公路飘过的【柴油桶 / 废铁箱 / 军粮箱】，直接点击路面即可顺手捞取！
+        ${icon('bolt', 12)} ${renderer.is3dActive()
+          ? '按住上方画面左右拖动转向（电脑可用方向键）。开过路上的【柴油桶 / 废铁箱 / 军粮箱】即可拾取，冲出路面会减速。'
+          : '实时行驶中：留意上方公路飘过的【柴油桶 / 废铁箱 / 军粮箱】，直接点击路面即可顺手捞取！'}
       </div>
 
       <div>
@@ -2176,7 +2189,7 @@ function renderMainTerminal() {
           <div class="loc-detail-hero" style="height:96px">
             <img src="${SCENE_ASSETS.relicForge}" alt="传奇车魂模组库" />
             <div class="loc-detail-overlay" style="justify-content:flex-end">
-              <div class="event-speaker">ROGUELITE BUILD // 传奇车魂模组 · 3 选 1</div>
+              <div class="event-speaker">肉鸽构筑 · 传奇车魂模组 · 3 选 1</div>
               <h3 class="event-title" style="margin:0;font-size:15.5px">选择一件流派核心模组（已装 ${run.relics?.length || 0} 件）</h3>
             </div>
           </div>

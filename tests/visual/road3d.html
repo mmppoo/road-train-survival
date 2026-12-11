@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>3D 公路画面 · 车型检查页</title>
+<style>
+  body { margin: 0; background: #0b0f15; color: #cbd5e1; font: 13px/1.4 "PingFang SC", sans-serif; }
+  .grid { display: grid; grid-template-columns: repeat(4, 300px); gap: 10px; padding: 10px; }
+  .cell { position: relative; width: 300px; height: 190px; background: #06090e; overflow: hidden; }
+  .cell canvas#vehicleCanvas { display: none; }
+  .road3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .tag { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.6); padding: 2px 6px; border-radius: 4px; z-index: 2; }
+</style>
+</head>
+<body>
+<!--
+  用法：tests/visual/road3d.html?cars=ebike,truck&tr=tr_medical&x=1&km=50&ups=turret,searchlight
+  cars：车型编号，逗号分隔（同一页最多 8 个，浏览器对 WebGL 画面数量有限制）
+  tr：每辆车挂的车厢编号；x：手指横向位置 0~1（1 = 拖到最右，检查是否穿出护栏）；km：所在里程（决定战区）
+-->
+<div class="grid" id="grid"></div>
+<script type="module">
+import { createRoadScene3D } from '../../src/ui/roadScene3d.js';
+const p = new URLSearchParams(location.search);
+const cars = (p.get('cars') || 'ebike').split(',').slice(0, 8);
+// size=760x420 可放大单个画面看细节
+if (p.get('size')) {
+  const [cw, ch] = p.get('size').split('x').map(Number);
+  const st = document.createElement('style');
+  st.textContent = `.cell{width:${cw}px;height:${ch}px}.grid{grid-template-columns:repeat(2,${cw}px)}`;
+  document.head.appendChild(st);
+}
+const trailers = (p.get('tr') || '').split(',').filter(Boolean);
+const ups = (p.get('ups') || '').split(',').filter(Boolean);
+const km = +(p.get('km') || 50);
+const x = p.get('x');
+const scenes = [];
+for (const carId of cars) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.innerHTML = `<div class="tag">${carId}</div><canvas id="vehicleCanvas"></canvas>`;
+  document.getElementById('grid').appendChild(cell);
+  const sc = await createRoadScene3D(cell, {});
+  if (!sc) continue;
+  sc.setActive(true);
+  const run = { carId, trailers, installedUpgrades: ups, km, stance: 'cruise', weatherId: p.get('w') || '' };
+  const drive = { driving: true, speedKmh: +(p.get('v') || 70), pickupsCollected: 2, legRemainKm: 10, displayKm: km };
+  scenes.push({ sc, run, drive });
+}
+let last = performance.now();
+let tt = 0;
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  tt += dt;
+  for (const s of scenes) {
+    if (x !== null && tt > 0.3) s.sc.steerToScreenX(+x);
+    s.sc.frame(dt, { run: s.run, drive: s.drive, stats: {} });
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__ready = () => scenes.length;
+</script>
+</body>
+</html>
