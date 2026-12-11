@@ -16,6 +16,7 @@ import {
   MONSTER_FACTIONS,
   MONSTER_CATALOG,
   TACTICAL_ITEMS,
+  DRIVE_CARDS,
   HIGHWAY_SHOPS,
   PREP_MARKETS,
   HEIRLOOM_UPGRADES,
@@ -40,7 +41,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=126';
+} from '../data/catalog.js?v=128';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -52,8 +53,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=126';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=126';
+} from '../data/events.js?v=128';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=128';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -61,18 +62,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=126';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=126';
-import { getNextSagaChapter } from '../data/stories100.js?v=126';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=126';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=126';
+} from '../data/worldContent.js?v=128';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=128';
+import { getNextSagaChapter } from '../data/stories100.js?v=128';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=128';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=128';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=126';
+} from './worldSocialEngine.js?v=128';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -394,6 +395,7 @@ function noteGrit(meta, run, victory) {
   const lv = run.ascension || 0;
   if (lv !== (meta.maxAscensionUnlocked || 0)) return; // 只算最前沿那一级（结算前判断）
   if (victory) { meta.ascGrit = { asc: lv + 1, fails: 0 }; return; }
+  if ((run.km || 0) < 100) return; // 开不到 100 公里就没了的不算（防止故意速死刷加成）
   const prev = meta.ascGrit && meta.ascGrit.asc === lv ? (meta.ascGrit.fails || 0) : 0;
   meta.ascGrit = { asc: lv, fails: Math.min(GRIT_MAX, prev + 1) };
 }
@@ -761,6 +763,10 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
 
   const initRep = getTechLevel(meta, 'tc_rep_start') * 8;
   const startItems = { it_thermite: 0, it_emp: 0, it_ap_shell: 0, it_flare: 0, it_nanokit: 0, ...(origin.initItems || {}) };
+  // 驾驶道具卡：第一次通关前一张都不送（前期必须自己开）；通关过以后每一世各送一张
+  const veteran = (meta.bestAscensionCleared ?? -1) >= 0;
+  startItems.it_autodrive = (startItems.it_autodrive || 0) + (veteran ? 1 : 0);
+  startItems.it_autoloot = (startItems.it_autoloot || 0) + (veteran ? 1 : 0);
   const bombLv = getTechLevel(meta, 'tc_bomb_pack');
   const bombCycle = ['it_thermite', 'it_emp', 'it_ap_shell', 'it_flare', 'it_nanokit'];
   for (let i = 0; i < bombLv; i++) {
@@ -1412,45 +1418,76 @@ export function computeVehicleStats(run, meta) {
 // ---------- 实际开车：路上的障碍 ----------
 // 撞上扣多少车甲（按车甲上限的比例，灾变越高撞得越疼）；冰面不扣甲，只打滑
 export const ROAD_HAZARDS = {
-  wreck: { name: '弃车', dmg: 0.035 },
-  barrier: { name: '路障', dmg: 0.03 },
-  drift: { name: '雪堆', dmg: 0.01 },
+  wreck: { name: '弃车', dmg: 6 },
+  barrier: { name: '路障', dmg: 5 },
+  drift: { name: '雪堆', dmg: 2 },
   ice: { name: '冰面', dmg: 0 },
 };
 export function applyRoadHazard(run, meta, kind) {
   const h = ROAD_HAZARDS[kind];
   if (!run || !h || !h.dmg) return 0;
-  const st = computeVehicleStats(run, meta);
-  const dmg = Math.max(1, Math.round(st.maxArmor * h.dmg * Math.sqrt(runAscConfig(run).dmgMult || 1)));
+  // 固定伤害（按战区、灾变加重），不按车甲上限的百分比：前期小车撞一下很疼，车升级以后就扛得住
+  const zi = Math.max(0, HIGHWAY_ZONES.findIndex((x) => (run.km || 0) < x.kmEnd));
+  const dmg = Math.max(1, Math.round(h.dmg * (1 + 0.5 * zi) * (runAscConfig(run).dmgMult || 1)));
   run.armor = Math.max(1, (run.armor || 0) - dmg); // 开车途中不会直接撞死，到站再算
   run.lastDamageSource = 'road';
   return dmg;
 }
 /** 一段路开完：零失误有奖励。返回给到站结算卡看的一句话。 */
-export function settleDrivingLeg(run, meta, { hits = 0, dodged = 0, near = 0 } = {}) {
+export function settleDrivingLeg(run, meta, { hits = 0, dodged = 0, near = 0 } = {}, rnd = Math.random) {
   if (!run) return '';
   if (hits === 0 && dodged >= 3) {
     const scrap = 2 + dodged + near;
     run.scrap = (run.scrap || 0) + scrap;
     run.morale = Math.min(100, (run.morale || 0) + 3);
-    return `零失误：躲过 ${dodged} 处障碍${near ? `（${near} 次擦身而过）` : ''}，顺手拆回废铁 +${scrap}，士气 +3。`;
+    // 开得好偶尔从弃车里翻出一张自动驾驶卡（手动开得越好，后面越能偷懒）
+    const card = rnd() < 0.25;
+    if (card) run.items.it_autodrive = (run.items.it_autodrive || 0) + 1;
+    return `零失误：躲过 ${dodged} 处障碍${near ? `（${near} 次擦身而过）` : ''}，顺手拆回废铁 +${scrap}，士气 +3${card ? '，还从弃车手套箱里翻出一张【自动驾驶卡】' : ''}。`;
   }
   if (hits > 0) return `这段路撞上 ${hits} 处障碍，躲过 ${dodged} 处。`;
   return dodged ? `躲过 ${dodged} 处障碍。` : '';
 }
 /** 跳过开车（直接冲抵）= 自动驾驶：按概率撞上一部分障碍，路边物资也捡不到。frac 是还没开的比例。 */
-export function autoDriveLeg(run, meta, frac = 1, rnd = Math.random) {
-  const n = Math.round(6 * Math.max(0, Math.min(1, frac)));
+export function autoDriveLeg(run, meta, frac = 1, rnd = Math.random, hitChance = 0.16) {
+  const n = Math.round(5 * Math.max(0, Math.min(1, frac)));
   const kinds = ['wreck', 'barrier', 'drift', 'ice'];
   let hits = 0;
   let dmg = 0;
   for (let i = 0; i < n; i++) {
-    if (rnd() < 0.18) {
+    if (rnd() < hitChance) {
       hits++;
       dmg += applyRoadHazard(run, meta, kinds[Math.floor(rnd() * kinds.length)]);
     }
   }
   return { n, hits, dmg, text: n ? `自动驾驶：路上 ${n} 处障碍，撞上 ${hits} 处${dmg ? `，车甲 -${dmg}` : ''}。自己开能躲开，还能捡路边物资。` : '' };
+}
+
+// 驾驶道具卡：自动驾驶卡（剩下的路交给系统开，几乎不撞）、自动拾取卡（这段路物资自动吸过来）。
+// 前期靠手动开，后期车升级扛得住了，或者攒了卡，就可以偷懒；也随时可以自己开。
+export { DRIVE_CARDS };
+export function useAutoDriveCard(run, meta, frac = 1, rnd = Math.random) {
+  if ((run.items?.it_autodrive || 0) <= 0) return { ok: false, msg: '没有自动驾驶卡（流浪商队有卖，手动开出零失误也可能捡到）' };
+  run.items.it_autodrive -= 1;
+  const r = autoDriveLeg(run, meta, frac, rnd, 0.03);
+  return { ok: true, ...r, text: r.n ? `自动驾驶卡接管：剩下 ${r.n} 处障碍${r.hits ? `擦到 ${r.hits} 处，车甲 -${r.dmg}` : '全部绕开'}。` : '' };
+}
+export function useAutoLootCard(run) {
+  if ((run.items?.it_autoloot || 0) <= 0) return { ok: false, msg: '没有自动拾取卡（流浪商队有卖）' };
+  run.items.it_autoloot -= 1;
+  return { ok: true, msg: '自动拾取卡生效：这段路的物资会自己吸过来。' };
+}
+/** 跳过的路段（直接冲抵 / 自动驾驶）开着自动拾取卡时，按跳过的比例补发路边物资。 */
+export function autoLootLeg(run, meta, frac = 1, already = 0, rnd = Math.random) {
+  const n = Math.max(0, Math.min(2 - already, Math.round(2 * Math.max(0, Math.min(1, frac)))));
+  const got = [];
+  for (let i = 0; i < n; i++) {
+    const k = Math.floor(rnd() * 3);
+    if (k === 0) { const q = 12; run.fuel = (run.fuel || 0) + q; got.push(`柴油 +${q}L`); }
+    else if (k === 1) { const q = 10; run.scrap = (run.scrap || 0) + q; got.push(`废铁 +${q}`); }
+    else { const q = 2; run.food = (run.food || 0) + q; got.push(`口粮 +${q}天`); }
+  }
+  return got.length ? `自动拾取：${got.join('、')}。` : '';
 }
 
 export function getZonePowerMult(km = 0) {

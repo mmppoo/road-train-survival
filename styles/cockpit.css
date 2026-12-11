@@ -3355,3 +3355,6 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .pedal-btn[data-pedal="-1"].active { border-color: #f87171; background: rgba(127, 29, 29, 0.55); color: #fff; }
 .pedal-btn[data-pedal="1"].active { border-color: #4ade80; background: rgba(20, 83, 45, 0.55); color: #fff; }
 #tripScoreTxt { color: #fde68a; font-weight: 700; }
+.card-btn { border-color: rgba(125, 211, 252, 0.45); color: #e0f2fe; }
+.card-btn[disabled] { opacity: 0.42; cursor: default; }
+.card-btn.active { border-color: #fde047; color: #fef9c3; background: rgba(113, 63, 18, 0.55); }

@@ -14,8 +14,8 @@
 //   run.arcProgress.arc_side  0 没开始；1~3 支线第几幕完
 //   run.worldFlags.m_*        主线抉择标记（见 docs/剧本_冷核.md）
 
-import { SCENE_ASSETS, HIGHWAY_ZONES, ENDINGS_CATALOG } from './catalog.js?v=126';
-import { SAGA_CHAPTER_SEEDS } from './stories100.js?v=126';
+import { SCENE_ASSETS, HIGHWAY_ZONES, ENDINGS_CATALOG } from './catalog.js?v=128';
+import { SAGA_CHAPTER_SEEDS } from './stories100.js?v=128';
 
 // ---------- 小工具 ----------
 const TWO = new Set(['bicycle', 'ebike']);

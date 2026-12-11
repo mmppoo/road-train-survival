@@ -47,6 +47,9 @@ import {
   enterEndlessMode,
   rollGacha,
   reviveRun,
+  autoDriveLeg,
+  settleDrivingLeg,
+  useAutoDriveCard,
   isCarUnlocked,
   isOriginUnlocked,
 } from '../src/engine/gameEngine.js';
@@ -212,6 +215,17 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
       if (hwGuard % 8 === 0) setDrivingStance(run, ['stealth', 'cruise', 'dominant'][hwGuard % 3]);
       chooseRouteNode(run, meta, hwGuard % 3 === 0 ? 1 : 0);
       humanSec += 4;
+      // 每段路的开车层：DRIVE=skip 全程直接冲抵（有自动驾驶卡先用卡）；默认手动开，每处障碍约 6% 撞上，每段多花约 20 秒
+      if (run.phase === 'highway') {
+        if (process.env.DRIVE === 'skip') {
+          if ((run.items.it_autodrive || 0) > 0) useAutoDriveCard(run, meta, 1); else autoDriveLeg(run, meta, 1);
+          humanSec += 2;
+        } else {
+          const r = autoDriveLeg(run, meta, 1, Math.random, 0.06);
+          if (!r.hits) settleDrivingLeg(run, meta, { hits: 0, dodged: 4 + Math.round(Math.random() * 4), near: 1 });
+          humanSec += 20;
+        }
+      }
     }
     assertHealthy(run, meta, `A${ascension}:hwLoop`);
     if (process.env.STUCK && hwGuard > 780) console.error('卡住', hwGuard, run.km, run.day, run.armor, computeVehicleStats(run, meta).maxArmor, run.items.it_nanokit, run.repairedDay, run.scavengedDay, run.fuel, run.scrap, run.huntDay, run.huntsToday, run.activeCombat?.enemyName, run.pendingEvent?.id, String(run.lastResultText).slice(0, 90));

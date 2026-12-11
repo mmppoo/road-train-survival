@@ -379,7 +379,7 @@ export const VEHICLE_CATALOG = [
     id: 'armored_van', brand: '依维柯', category: 'heavy',
     stockName: '依维柯 · 银行防弹运钞车', evoName: '末日重装 · 移动金库重装要塞',
     shortName: '防弹运钞车', evoShortName: '金库要塞', classLabel: '特种防弹 · 押运重车',
-    unlockType: 'milestone', milestoneAsc: 3, diamondCost: 1400, unlockText: '通关灾变 3 级 或 1400 钻石解锁',
+    unlockType: 'milestone', milestoneAsc: 4, diamondCost: 1800, unlockText: '通关灾变 4 级 或 1800 钻石解锁',
     price: 460000, tier: 4, maxArmor: 285, maxFuel: 205, fuelBurn: 14, baseWarmth: 44, baseAttack: 66, speedBonus: 5, maxTrailers: 3, maxCargo: 148,
     prestige: true,
     stockImageUrl: './assets/images/car_armored_van_stock.jpg', evoImageUrl: './assets/images/car_armored_van.jpg',
@@ -397,7 +397,7 @@ export const VEHICLE_CATALOG = [
     id: 'crawler', brand: '乌尼莫克', category: 'heavy',
     stockName: '乌尼莫克 · 极地科考重卡', evoName: '末日重装 · SSR 极地履带战车',
     shortName: '乌尼莫克', evoShortName: '极地战车', classLabel: '德系越野王 · 极地科考',
-    unlockType: 'milestone', milestoneAsc: 6, diamondCost: 2600, unlockText: '通关灾变 6 级 或 2600 钻石解锁',
+    unlockType: 'milestone', milestoneAsc: 8, diamondCost: 3400, unlockText: '通关灾变 8 级 或 3400 钻石解锁',
     price: 620000, tier: 5, maxArmor: 320, maxFuel: 255, fuelBurn: 15, baseWarmth: 64, baseAttack: 84, speedBonus: 10, maxTrailers: 4, maxCargo: 190,
     prestige: true,
     stockImageUrl: './assets/images/car_crawler_stock.jpg', evoImageUrl: './assets/images/car_crawler.jpg',
@@ -415,7 +415,7 @@ export const VEHICLE_CATALOG = [
     id: 'mining_rig', brand: '卡特彼勒', category: 'heavy',
     stockName: '卡特彼勒 · 矿山巨无霸重卡', evoName: '末日重装 · 陆地移动堡垒巨兽',
     shortName: '矿山巨无霸', evoShortName: '移动主城', classLabel: '终极工业 · 400吨巨兽',
-    unlockType: 'milestone', milestoneAsc: 9, diamondCost: 4800, unlockText: '通关灾变 9 级 或 4800 钻石解锁',
+    unlockType: 'milestone', milestoneAsc: 12, diamondCost: 6400, unlockText: '通关灾变 12 级 或 6400 钻石解锁',
     price: 980000, tier: 5, maxArmor: 390, maxFuel: 320, fuelBurn: 19, baseWarmth: 58, baseAttack: 98, speedBonus: 6, maxTrailers: 5, maxCargo: 280,
     prestige: true,
     stockImageUrl: './assets/images/car_mining_rig_stock.jpg', evoImageUrl: './assets/images/car_mining_rig.jpg',
@@ -478,6 +478,13 @@ export const TACTICAL_ITEMS = [
   { id: 'it_nanokit',  name: '军用纳米速修贴片', icon: 'armor',   isInstant: true, desc: '随时使用（不受每日修甲限制）：瞬间恢复 +90 车甲与 +15 士气！' },
 ];
 
+// 驾驶道具卡：自动驾驶卡（剩下的路交给系统开，几乎不撞）、自动拾取卡（这段路物资自动吸过来）。
+// 前期靠手动开，后期车升级扛得住了，或者攒了卡，就可以偷懒；也随时可以自己开。
+export const DRIVE_CARDS = [
+  { id: 'it_autodrive', name: '自动驾驶卡', icon: 'route', desc: '这段路剩下的部分交给自动驾驶：几乎不会撞上障碍，直接到站。' },
+  { id: 'it_autoloot', name: '自动拾取卡', icon: 'star', desc: '这段路上的物资经过车旁自动吸进车里，不用对准车道；跳过的路段也照样捡。' },
+];
+
 // ==========================================
 // 末日公路 5 大特种商店（废土商路系统）
 // ==========================================
@@ -504,6 +511,8 @@ export const HIGHWAY_SHOPS = [
       { id: 'sup_fuel_med',   name: '急诊药换军用柴油 +45L', costType: 'med', cost: 2, give: { fuel: 45 }, desc: '末日里抗生素比黄金还贵！' },
       { id: 'sup_nano_gold',  name: '军用纳米速修贴片 ×2', costType: 'goldLoot', cost: 2, giveItem: { id: 'it_nanokit', qty: 2 }, desc: '危急时刻瞬间焊回 +90 车甲' },
       { id: 'sup_scrap_gold', name: '特种合金钢板 +48废铁', costType: 'goldLoot', cost: 2, give: { scrap: 48 }, desc: '用黄金直接收购一整车改装废铁' },
+      { id: 'sup_autodrive',  name: '自动驾驶卡 ×2', costType: 'scrap', cost: 20, giveItem: { id: 'it_autodrive', qty: 2 }, desc: '行驶中一键交给自动驾驶，几乎不撞障碍直接到站' },
+      { id: 'sup_autoloot',   name: '自动拾取卡 ×2', costType: 'scrap', cost: 14, giveItem: { id: 'it_autoloot', qty: 2 }, desc: '一段路的物资自动吸进车里，跳过的路也照样捡' },
     ],
   },
   {

@@ -5,8 +5,8 @@ import {
   createInitialMeta, normalizeMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun,
   applyRoadHazard, settleDrivingLeg, autoDriveLeg, ROAD_HAZARDS, GRIT_MAX, GRIT_PER_STACK, gritStacksFor,
   checkMilestoneUnlocks, isCarUnlocked,
-} from '../src/engine/gameEngine.js?v=126';
-import { ORIGINS, GOLDEN_FINGERS, VEHICLE_CATALOG } from '../src/data/catalog.js?v=126';
+} from '../src/engine/gameEngine.js?v=128';
+import { ORIGINS, GOLDEN_FINGERS, VEHICLE_CATALOG } from '../src/data/catalog.js?v=128';
 
 function fresh(meta = createInitialMeta(), opts = {}) {
   const finger = GOLDEN_FINGERS.find((f) => (meta.fingerLevels[f.id] || 0) > 0) || GOLDEN_FINGERS[0];
@@ -73,15 +73,50 @@ test('逆境加成：在最高一级灾变连败会叠层（有上限），过�
   void b;
 });
 
-test('后三台车要靠灾变 3、6、9 级解锁，集齐车库是长线目标', () => {
+test('后三台车要靠灾变 4、8、12 级解锁，集齐车库是长线目标', () => {
   const late = VEHICLE_CATALOG.filter((c) => c.milestoneAsc).map((c) => c.milestoneAsc).sort((x, y) => x - y);
-  assert.deepEqual(late, [3, 6, 9]);
+  assert.deepEqual(late, [4, 8, 12]);
   const meta = createInitialMeta();
   meta.bestKm = 999; meta.bestAscensionCleared = 5;
   checkMilestoneUnlocks(meta);
-  const top = VEHICLE_CATALOG.find((c) => c.milestoneAsc === 9);
+  const top = VEHICLE_CATALOG.find((c) => c.milestoneAsc === 12);
   assert.equal(isCarUnlocked(meta, top.id), false, '灾变 5 级时最后一台车还不该解锁');
-  meta.bestAscensionCleared = 9;
+  meta.bestAscensionCleared = 12;
   checkMilestoneUnlocks(meta);
   assert.equal(isCarUnlocked(meta, top.id), true);
+});
+
+test('自动驾驶卡：比直接冲抵少撞很多；没卡用不了。自动拾取卡：跳过的路也能补捡物资', async () => {
+  const { useAutoDriveCard, useAutoLootCard, autoLootLeg } = await import('../src/engine/gameEngine.js?v=128');
+  let cardHits = 0;
+  let skipHits = 0;
+  for (let i = 0; i < 300; i++) {
+    const a = fresh();
+    a.run.items.it_autodrive = 1;
+    cardHits += useAutoDriveCard(a.run, a.meta, 1).hits;
+    assert.equal(a.run.items.it_autodrive, 0);
+    const b = fresh();
+    skipHits += autoDriveLeg(b.run, b.meta, 1).hits;
+  }
+  assert.ok(cardHits * 3 < skipHits, `用卡撞 ${cardHits} 次，直接冲抵撞 ${skipHits} 次`);
+  const c = fresh();
+  c.run.items.it_autodrive = 0;
+  assert.equal(useAutoDriveCard(c.run, c.meta, 1).ok, false);
+  c.run.items.it_autoloot = 1;
+  assert.equal(useAutoLootCard(c.run).ok, true);
+  assert.equal(useAutoLootCard(c.run).ok, false);
+  const before = c.run.fuel + c.run.scrap + c.run.food;
+  assert.ok(autoLootLeg(c.run, c.meta, 1, 0).length > 0);
+  assert.ok(c.run.fuel + c.run.scrap + c.run.food > before);
+  assert.equal(autoLootLeg(c.run, c.meta, 1, 2), '', '这段路已经捡满两个就不再补');
+});
+
+test('第一次通关前不送驾驶卡（前期必须自己开）；通关过以后每一世各送一张', () => {
+  const rookie = fresh();
+  assert.equal(rookie.run.items.it_autodrive || 0, 0);
+  const vetMeta = createInitialMeta();
+  vetMeta.bestAscensionCleared = 0;
+  const vet = fresh(vetMeta);
+  assert.equal(vet.run.items.it_autodrive, 1);
+  assert.equal(vet.run.items.it_autoloot, 1);
 });

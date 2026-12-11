@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=126';
+} from './data/catalog.js?v=128';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=126';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=126';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=126';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=126';
+} from './data/worldContent.js?v=128';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=128';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=128';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=128';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -144,8 +144,11 @@ import {
   autoDriveLeg,
   gritStacksFor,
   GRIT_PER_STACK,
-} from './engine/gameEngine.js?v=126';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=126';
+  useAutoDriveCard,
+  useAutoLootCard,
+  autoLootLeg,
+} from './engine/gameEngine.js?v=128';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=128';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -161,11 +164,11 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=126';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=126';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=126';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=126';
-import { icon } from './ui/icons.js?v=126';
+} from './platform/platformBridge.js?v=128';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=128';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=128';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=128';
+import { icon } from './ui/icons.js?v=128';
 
 initPlatform();
 
@@ -276,7 +279,7 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
 });
 
 // 实时 3D 驾驶时，一段路在巡航速度下大约开多少秒（要留出躲障碍、捡物资的时间）
-const DRIVE_LEG_SECONDS = 28;
+const DRIVE_LEG_SECONDS = 24;
 
 function updateDriveScoreDom() {
   const el = document.getElementById('tripScoreTxt');
@@ -349,8 +352,9 @@ function updateLiveTelemetryDom() {
   }
 }
 
-function completeDrivingJourney(instant = false) {
-  if (!activeJourney || !run) return;
+function completeDrivingJourney(instant = false, viaCard = false) {
+  if (!activeJourney || !run || activeJourney.settling) return; // 刹车入站的 0.36 秒里再点也只结算一次
+  activeJourney.settling = true;
   const { nodeIdx, node, startKm } = activeJourney;
   if (activeJourney.rafId) cancelAnimationFrame(activeJourney.rafId);
   activeJourney.rafId = 0;
@@ -361,8 +365,9 @@ function completeDrivingJourney(instant = false) {
   let driveText = '';
   if (renderer.is3dActive()) {
     if (instant && leftFrac > 0.05) {
-      driveText = autoDriveLeg(run, meta, leftFrac).text;
+      driveText = viaCard ? useAutoDriveCard(run, meta, leftFrac).text : autoDriveLeg(run, meta, leftFrac).text;
       if (j0.hits || j0.dodged) driveText = `前段自己开：${driveScoreText(j0)}。${driveText}`;
+      if (j0.autoLoot) driveText = [driveText, autoLootLeg(run, meta, leftFrac, j0.pickupsGot)].filter(Boolean).join('');
     } else {
       driveText = settleDrivingLeg(run, meta, { hits: j0.hits, dodged: j0.dodged, near: j0.near });
     }
@@ -373,15 +378,19 @@ function completeDrivingJourney(instant = false) {
     activeJourney = null;
     renderer.clearRoadPickups();
     renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
+    // 用发车时的数：路上撞的、捡的、零失误奖励都算进这张到站结算卡
     const prevKm = run.km;
-    const prevFuel = run.fuel;
-    const prevArmor = j0.armorAtStart ?? run.armor;
-    const prevScrap = run.scrap;
-    const prevFood = run.food;
-    const prevMorale = run.morale;
+    const prevFuel = j0.atStart?.fuel ?? run.fuel;
+    const prevArmor = j0.atStart?.armor ?? run.armor;
+    const prevScrap = j0.atStart?.scrap ?? run.scrap;
+    const prevFood = j0.atStart?.food ?? run.food;
+    const prevMorale = j0.atStart?.morale ?? run.morale;
 
+    const textBefore = run.lastResultText;
     chooseRouteNode(run, meta, nodeIdx);
     hwSubTab = 'hub';
+    // 到站没产生新文字时，不要把上一次的旧文字拼进来
+    const freshText = run.lastResultText !== textBefore ? run.lastResultText : '';
 
     // 如果抵达后没有弹出事件/战斗且没有结局，则展示清晰的「抵达站点结算卡」
     if (!run.pendingEvent && !run.activeCombat && run.phase !== 'ended') {
@@ -396,11 +405,11 @@ function completeDrivingJourney(instant = false) {
         title: `已抵达 · ${pickedNode?.title || '前方路段'}`,
         choiceLabel: `从 ${startKm}km 驾车行驶至 ${run.km}km`,
         banner: pickedNode?.banner || computeVehicleStats(run, meta).zone.banner,
-        text: [driveText, run.lastResultText].filter(Boolean).join('\n'),
+        text: [driveText, freshText].filter(Boolean).join('\n') || run.lastResultText,
         deltas,
       };
     } else if (driveText) {
-      run.lastResultText = [driveText, run.lastResultText].filter(Boolean).join('\n');
+      run.lastResultText = [driveText, freshText].filter(Boolean).join('\n');
     }
 
     elTerminal.scrollTop = 0;
@@ -447,7 +456,8 @@ function startDrivingJourney(nodeIdx) {
     hits: 0,
     dodged: 0,
     near: 0,
-    armorAtStart: run.armor,
+    atStart: { armor: run.armor, fuel: run.fuel, scrap: run.scrap, food: run.food, morale: run.morale },
+    autoLoot: false,
     rafId: 0,
     brakeTimer: null,
     lastTs: performance.now(),
@@ -466,6 +476,7 @@ function startDrivingJourney(nodeIdx) {
     targetKind: node.kind,
     pickupsCollected: 0,
     pickupCooldown: 1.0,
+    autoLoot: false,
   });
 
   renderViewportArt();
@@ -2129,9 +2140,19 @@ function renderCombatArena(stats) {
   };
 }
 
+let pedalReleaseBound = false;
 function renderDrivingPanel() {
   if (!activeJourney || !run) return;
   const j = activeJourney;
+  // 面板重画时按着的踏板按钮会被替换，收不到松手事件；统一复位，并在任何地方松手都复位
+  renderer.setThrottle?.(0);
+  if (!pedalReleaseBound) {
+    pedalReleaseBound = true;
+    window.addEventListener('pointerup', () => renderer.setThrottle?.(0));
+    window.addEventListener('blur', () => renderer.setThrottle?.(0));
+  }
+  const nDrive = run.items?.it_autodrive || 0;
+  const nLoot = run.items?.it_autoloot || 0;
   const stats = computeVehicleStats(run, meta);
   const remain = Math.max(0, j.totalKm - j.traveledKm);
   const pct = Math.min(100, (j.traveledKm / Math.max(1, j.totalKm)) * 100);
@@ -2155,7 +2176,7 @@ function renderDrivingPanel() {
 
       <div class="drive-tip-bar">
         ${icon('bolt', 12)} ${renderer.is3dActive()
-          ? '亲自驾驶：按住上方画面左右拖动换道（电脑用 ← → 或 A D），↑ / W 全油门，↓ / S 刹车。躲开弃车、路障、雪堆，冰面会打滑；开过【柴油桶 / 废铁箱 / 军粮箱】即可拾取。一段路零失误有额外废铁。'
+          ? '亲自驾驶：按住上方画面左右拖动换道（电脑用 ← → 或 A D），↑ / W 全油门，↓ / S 刹车。躲开弃车、路障、雪堆，冰面会打滑；开过【柴油桶 / 废铁箱 / 军粮箱】即可拾取。一段路零失误有额外废铁，偶尔还能翻出自动驾驶卡。不想开时可用自动驾驶卡，想省心捡东西可用自动拾取卡。'
           : '实时行驶中：留意上方公路飘过的【柴油桶 / 废铁箱 / 军粮箱】，直接点击路面即可顺手捞取！'}
       </div>
 
@@ -2174,6 +2195,12 @@ function renderDrivingPanel() {
       <div class="drive-pedal-row">
         <button class="pedal-btn" data-pedal="-1">${icon('shield', 14)} 按住刹车</button>
         <button class="pedal-btn" data-pedal="1">${icon('bolt', 14)} 按住全油门</button>
+      </div>` : ''}
+
+      ${renderer.is3dActive() ? `
+      <div class="drive-pedal-row">
+        <button class="pedal-btn card-btn" id="btnAutoDriveCard" ${nDrive ? '' : 'disabled'}>${icon('route', 14)} 自动驾驶卡 ×${nDrive}</button>
+        <button class="pedal-btn card-btn ${j.autoLoot ? 'active' : ''}" id="btnAutoLootCard" ${nLoot && !j.autoLoot ? '' : 'disabled'}>${icon('star', 14)} ${j.autoLoot ? '自动拾取生效中' : `自动拾取卡 ×${nLoot}`}</button>
       </div>` : ''}
 
       <div class="drive-action-row">
@@ -2214,6 +2241,23 @@ function renderDrivingPanel() {
     b.addEventListener('pointerleave', up);
     b.addEventListener('pointercancel', up);
   });
+  const btnCardDrive = document.getElementById('btnAutoDriveCard');
+  if (btnCardDrive) btnCardDrive.onclick = () => {
+    if (!activeJourney || (run.items?.it_autodrive || 0) <= 0) return;
+    SFX.click();
+    completeDrivingJourney(true, true);
+  };
+  const btnCardLoot = document.getElementById('btnAutoLootCard');
+  if (btnCardLoot) btnCardLoot.onclick = () => {
+    if (!activeJourney || activeJourney.autoLoot) return;
+    const r = useAutoLootCard(run);
+    if (!r.ok) { showToast(r.msg); return; }
+    SFX.click();
+    activeJourney.autoLoot = true;
+    renderer.setDriveState({ autoLoot: true });
+    showToast(r.msg);
+    renderDrivingPanel();
+  };
   const btnArrive = document.getElementById('btnArriveInstant');
   if (btnArrive) {
     btnArrive.onclick = () => {

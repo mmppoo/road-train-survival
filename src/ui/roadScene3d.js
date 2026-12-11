@@ -1898,7 +1898,8 @@ export async function createRoadScene3D(container, hooks = {}) {
       p.label.position.copy(tmpB);
       p.label.visible = z > -110 && z < -4;
       const grabHalf = (vehicle.two ? 0.35 : Math.min(vehicle.W / 2, 1.1)) + 0.4;
-      const near = Math.abs(z) < (vehicle.L / 2 + 0.6) && Math.abs(p.x - carX) < grabHalf;
+      // 自动拾取卡生效时：物资经过车旁就被吸过来，不用对准车道
+      const near = Math.abs(z) < (vehicle.L / 2 + 0.6) && (drive.autoLoot || Math.abs(p.x - carX) < grabHalf);
       if (near && driving) {
         const scr = project(tmpA.x, tmpA.y, tmpA.z);
         removePickup(p);
