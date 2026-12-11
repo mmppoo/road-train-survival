@@ -88,7 +88,7 @@ export function buildEventProp(THREE, kind) {
     for (let h = 1; h < 12; h += 1.6) box(THREE, g, 1.4 - h * 0.05, 0.06, 0.06, leg, 0, h, 0, 0, 0, 0.6), box(THREE, g, 0.06, 0.06, 1.4 - h * 0.05, leg, 0, h + 0.4, 0, 0.6, 0, 0);
     cyl(THREE, g, 0.04, 0.04, 3, leg, 0, 13.4, 0, 6);
     const dish = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 8, 0, Math.PI * 2, 0, Math.PI / 3), mat(THREE, '#c9ced4', { metal: 0.6, rough: 0.35 }));
-    dish.position.set(0.3, 10.5, 0.4); dish.rotation.x = -1.2; g.add(dish);
+    dish.position.set(0.3, 10.5, 0.4); dish.rotation.x = -1.2; dish.castShadow = true; g.add(dish);
     const red = box(THREE, g, 0.22, 0.22, 0.22, mat(THREE, '#330000', { emissive: '#ff1a1a', ei: 4 }), 0, 14.9, 0);
     box(THREE, g, 2.4, 2.2, 2.0, mat(THREE, '#4b5058', { metal: 0.4, rough: 0.7 }), 2.2, 1.1, 0.6);
     box(THREE, g, 2.5, 0.2, 2.1, snow, 2.2, 2.3, 0.6);
