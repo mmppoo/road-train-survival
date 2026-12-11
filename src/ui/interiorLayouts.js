@@ -4,7 +4,7 @@
 // 车厢坐标（米）：x 从车尾门（-L/2，镜头所在）指向车头（+L/2），z 从左墙（-W/2）到右墙（+W/2），y 朝上。
 // 家具模型约定：正面朝模型 +x，长边沿模型 z（行军床 cot 例外：长边沿 x，见 PROP_INFO.alongX）。
 
-import { VEHICLE_CATALOG, TRAILER_CATALOG } from '../data/catalog.js?v=122';
+import { VEHICLE_CATALOG, TRAILER_CATALOG } from '../data/catalog.js?v=123';
 
 // ---------- 家具：名称与尺寸（x 进深、y 高、z 长；与 assets/models/props/<编号>/size.json 一致，测试会核对） ----------
 export const PROP_INFO = {
@@ -293,6 +293,7 @@ export function buildLayout(run, roomKey = 'main') {
   // 高过膝盖的家具（水桶、沙发、柜子）再往前让一段，镜头前只留矮凳、箱子这类
   const rearLimitTall = -L / 2 + Math.max(0.55, Math.min(1.25, L * 0.27));
   const sideUsed = { left: 0, right: 0 };
+  const onWall = new Set(); // 靠侧墙摆的家具，摆完后才允许挪位置
   if (hand) {
     for (const p of hand.props) {
       const [fx, fz] = footprint(PROP_INFO[p.id], p.rot || 0);
@@ -330,7 +331,7 @@ export function buildLayout(run, roomKey = 'main') {
       const limit = info.alongX && L < 2.8 ? -L / 2 + 0.1 : rearLimit;
       for (let x = L / 2 - GAP - fx / 2; x - fx / 2 >= limit; x -= 0.05) {
         const p = tryPut(id, rot, x, z);
-        if (p) { sideUsed[side] += fx; return p; }
+        if (p) { sideUsed[side] += fx; onWall.add(p); return p; }
       }
       return null;
     }
@@ -438,7 +439,7 @@ export function buildLayout(run, roomKey = 'main') {
     for (let i = 0; i < placed.length; i++) {
       const p = placed[i];
       const info = PROP_INFO[p.id];
-      if (info.size[1] <= 0.7 || boxes[i].x0 >= rearLimitTall || Math.abs(p.z) < 0.01) continue;
+      if (!onWall.has(p) || info.size[1] <= 0.7 || boxes[i].x0 >= rearLimitTall) continue;
       const [fx] = footprint(info, p.rot || 0);
       const [old] = boxes.splice(i, 1);
       const [op] = placed.splice(i, 1);

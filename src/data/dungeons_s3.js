@@ -1,7 +1,7 @@
 // 第三战区 · 酸雨重工（380–600km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
 // 每座副本均具备专属环境机制、独特解谜/情报/改装件捷径、独立精英与关底 Boss！
 
-import { SCENE_ASSETS } from './catalog.js?v=122';
+import { SCENE_ASSETS } from './catalog.js?v=123';
 
 export const DUNGEONS_S3 = [
   {

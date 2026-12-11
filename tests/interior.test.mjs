@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLayout, PROP_INFO, SURFACES, hasInteriorFor, interiorRooms } from '../src/ui/interiorLayouts.js';
-import { VEHICLE_CATALOG, TRAILER_CATALOG } from '../src/data/catalog.js?v=122';
+import { VEHICLE_CATALOG, TRAILER_CATALOG } from '../src/data/catalog.js?v=123';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 

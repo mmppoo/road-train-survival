@@ -39,7 +39,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=122';
+} from '../data/catalog.js?v=123';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -51,8 +51,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=122';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=122';
+} from '../data/events.js?v=123';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=123';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -60,16 +60,16 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=122';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=122';
-import { getNextSagaChapter } from '../data/stories100.js?v=122';
+} from '../data/worldContent.js?v=123';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=123';
+import { getNextSagaChapter } from '../data/stories100.js?v=123';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=122';
+} from './worldSocialEngine.js?v=123';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;

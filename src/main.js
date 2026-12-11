@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=122';
+} from './data/catalog.js?v=123';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=122';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=122';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=122';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=122';
+} from './data/worldContent.js?v=123';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=123';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=123';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=123';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -134,7 +134,7 @@ import {
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=122';
+} from './engine/gameEngine.js?v=123';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -150,11 +150,11 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=122';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=122';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=122';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=122';
-import { icon } from './ui/icons.js?v=122';
+} from './platform/platformBridge.js?v=123';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=123';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=123';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=123';
+import { icon } from './ui/icons.js?v=123';
 
 initPlatform();
 
