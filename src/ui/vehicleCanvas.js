@@ -1191,5 +1191,10 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     is3dActive: () => !!(scene3d && scene3d.isActive()),
     setSuspended: (v) => { suspended = !!v; },
     setThrottle: (v) => { if (scene3d) scene3d.setThrottle(v); },
+    // 路边遭遇：交给 3D 舞台摆模型、接管镜头；project 返回角色头顶在画面上的位置（0～1）
+    setEncounter: (enc) => { if (scene3d) scene3d.setEncounter(enc); },
+    projectEncounter: (which) => (scene3d ? scene3d.projectEncounter(which) : null),
+    preloadEncounter: () => (scene3d ? scene3d.preloadEncounter() : null),
+    floatAt: (text, color, nx, ny) => addFloatText(text, color, nx * W, ny * H),
   };
 }

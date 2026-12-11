@@ -169,6 +169,8 @@ import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=128';
 import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=128';
 import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=128';
 import { icon } from './ui/icons.js?v=128';
+import { createEncounterUI } from './ui/encounterUI.js?v=128';
+import { SUPPLY_POOLS } from './data/heroItems.js?v=128';
 
 initPlatform();
 
@@ -278,6 +280,21 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
   },
 });
 
+// 路边遭遇与人物界面（怪物拦路 / 宝箱 / 路边摊 / 下车打怪 / 人物背包 / 四个物资箱）
+let encUIInst = null;
+function encUI() {
+  if (!encUIInst) {
+    encUIInst = createEncounterUI({
+      renderer, elTerminal, icon, SFX, haptic,
+      getRun: () => run, getMeta: () => meta, getJourney: () => activeJourney,
+      persist: () => persistState(), toast: (m) => showToast(m),
+      rerenderPanel: () => { if (activeJourney) renderDrivingPanel(); },
+      rerenderHud: () => renderHud(),
+    });
+  }
+  return encUIInst;
+}
+
 // 实时 3D 驾驶时，一段路在巡航速度下大约开多少秒（要留出躲障碍、捡物资的时间）
 const DRIVE_LEG_SECONDS = 24;
 
@@ -316,6 +333,9 @@ function cancelDrivingJourney() {
   if (activeJourney.brakeTimer) clearTimeout(activeJourney.brakeTimer);
   activeJourney = null;
   renderer.clearRoadPickups();
+  renderer.setEncounter?.(null);
+  encUI().hideHud();
+  document.body.classList.remove('driving-mode');
   renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
 }
 
@@ -377,6 +397,9 @@ function completeDrivingJourney(instant = false, viaCard = false) {
     const pickedNode = node;
     activeJourney = null;
     renderer.clearRoadPickups();
+    renderer.setEncounter?.(null);
+    encUI().hideHud();
+  document.body.classList.remove('driving-mode');
     renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
     // 用发车时的数：路上撞的、捡的、零失误奖励都算进这张到站结算卡
     const prevKm = run.km;
@@ -442,6 +465,7 @@ function startDrivingJourney(nodeIdx) {
   const totalKm = Math.min(rawKm, bossDist);
 
   viewportMode = 'live';
+  document.body.classList.add('driving-mode');
   SFX.engine();
   haptic('light');
 
@@ -464,6 +488,8 @@ function startDrivingJourney(nodeIdx) {
   };
 
   renderer.clearRoadPickups();
+  // 3D 画面才有路边遭遇（2D 旧画面没有舞台）
+  if (renderer.is3dActive()) encUI().schedule(activeJourney); else activeJourney.encounters = [];
   renderer.setState(run, meta, 'live');
   renderer.setDriveState({
     driving: true,
@@ -493,6 +519,13 @@ function startDrivingJourney(nodeIdx) {
       activeJourney.statsAge = 0;
     }
     const curStats = activeJourney.curStats;
+    // 路边遭遇：停车期间不推进里程，只跑打架 / 开箱动画
+    if (encUI().maybeTrigger(activeJourney)) {
+      encUI().tick(dt);
+      updateLiveTelemetryDom();
+      activeJourney.rafId = requestAnimationFrame(tick);
+      return;
+    }
     const effKmh = curStats.cruiseSpeedKmh * (activeJourney.boosting ? 1.58 : 1.0);
     // 3D 画面下一段路约 DRIVE_LEG_SECONDS 秒（开氮气更快，冲出路面变慢）；2D 旧画面保持原来的快进节奏
     const kmPerSec = renderer.is3dActive()
@@ -642,7 +675,7 @@ function openDiamondModal() {
           <button id="btnCloseDiaX" class="ios-icon-btn">${icon('close', 16)}</button>
         </div>
         <div class="radio-feed" style="margin-bottom:10px">
-          钻石可用于提前解锁【8大出身】、【15款载具提车资格】以及【16大强力金手指（含升阶）】！<br/>
+          钻石可用于提前解锁【8大出身】、【15款写实载具提车资格】以及【16大强力金手指（含升阶）】！<br/>
           每世结算、达成成就与里程碑均可免费获得大量钻石。
         </div>
         <div class="option-list" style="margin-bottom:12px">
@@ -1367,8 +1400,8 @@ function openGaragePreviewModal() {
         <div class="sheet-handle"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
           <div>
-            <div class="event-speaker">SHOWROOM // 15款全谱系载具 · 30分支进化 · 15终极T3</div>
-            <h3 class="modal-title" style="margin:2px 0 0">末日名车展厅（已解锁 ${meta.unlockedCars?.length || 4}/15 款）</h3>
+            <div class="event-speaker">末日名车展厅 · 19款载具（含 4 台跨次元像素车）· 38 分支进化 · 19 终极核心</div>
+            <h3 class="modal-title" style="margin:2px 0 0">末日名车展厅（已解锁 ${meta.unlockedCars?.length || 4}/19 款）</h3>
           </div>
           <button id="btnCloseGarX" class="ios-icon-btn" aria-label="关闭">${icon('close', 16)}</button>
         </div>
@@ -1476,7 +1509,7 @@ function renderStartView() {
         <div class="home-center">
           <div class="home-kicker">${icon('bolt', 12)} 极寒倒计时 168h · 陆地列车改装求生</div>
           <h1 class="home-title-glow">这车我改定了</h1>
-          <div class="home-sub">单车电驴起步 → 15款全谱系爆改 · 16大金手指 · 多回合车战与肉鸽模组</div>
+          <div class="home-sub">单车电驴起步 → 19款全谱系爆改（含跨次元像素车） · 16大金手指 · 多回合车战与肉鸽模组</div>
 
           ${savedActiveRun ? `
             <div class="home-resume-pill">
@@ -1968,6 +2001,7 @@ function renderTerminalTab() {
   else if (activeTab === 'train') renderTrainAssembly();
   else if (activeTab === 'social') renderSocialAndRank();
   else if (activeTab === 'gacha') renderGachaPanel();
+  else if (activeTab === 'hero') encUI().renderHeroTab();
   else renderBlackboxPanel();
 }
 
@@ -2151,6 +2185,7 @@ function renderDrivingPanel() {
     window.addEventListener('pointerup', () => renderer.setThrottle?.(0));
     window.addEventListener('blur', () => renderer.setThrottle?.(0));
   }
+  if (j.encounter) { encUI().renderPanel(); return; }
   const nDrive = run.items?.it_autodrive || 0;
   const nLoot = run.items?.it_autoloot || 0;
   const stats = computeVehicleStats(run, meta);
@@ -4020,7 +4055,28 @@ function renderSocialAndRank() {
 // ==========================================
 // Tab 4：军用空投箱 & 绝密黑盒（双轨变现）
 // ==========================================
+// 物资抽卡页：顶上一排切换六个箱子（老的空投箱 / 黑盒 + 四个用物资券抽的新物资箱）
 function renderGachaPanel() {
+  const poolTabs = `<div class="pool-tabs">${[['supply', '军用空投箱'], ['blackbox', '绝密黑盒'], ...Object.values(SUPPLY_POOLS).map((p) => [p.id, p.name])]
+    .map(([id, n]) => `<button class="rank-tab ${activeGachaPool === id ? 'active' : ''}" data-pool="${id}">${n}</button>`).join('')}</div>`;
+  const bindPools = () => elTerminal.querySelectorAll('[data-pool]').forEach((b) => {
+    b.onclick = () => { SFX.click(); activeGachaPool = b.dataset.pool; renderGachaPanel(); };
+  });
+  if (SUPPLY_POOLS[activeGachaPool]) {
+    const draw = (results) => {
+      elTerminal.innerHTML = poolTabs + encUI().renderSupplyGacha(activeGachaPool, results);
+      bindPools();
+      encUI().bindSupplyGacha(activeGachaPool, draw);
+    };
+    draw(null);
+    return;
+  }
+  renderGachaPanelClassic();
+  elTerminal.insertAdjacentHTML('afterbegin', poolTabs);
+  bindPools();
+}
+
+function renderGachaPanelClassic() {
   const pool = GACHA_POOLS[activeGachaPool];
   const isBB = activeGachaPool === 'blackbox';
   const keys = isBB ? meta.blackboxKeys : meta.supplyKeys;
@@ -4378,7 +4434,8 @@ function renderBottomTabs() {
     { id: 'terminal', ico: run.phase === 'prep' ? 'shop' : 'radar', label: run.phase === 'prep' ? '超市车行' : '公路商猎', dot: termDot },
     { id: 'train',    ico: 'wrench',   label: '进化改装', dot: trainDot },
     { id: 'social',   ico: 'trophy',   label: '势力榜单', dot: claimablePass > 0 ? String(claimablePass) : '' },
-    { id: 'gacha',    ico: 'crate',    label: '撬空投箱', dot: totalKeys > 0 ? String(totalKeys) : '' },
+    { id: 'hero',     ico: 'human',    label: '人物背包', dot: '' },
+    { id: 'gacha',    ico: 'crate',    label: '物资抽卡', dot: (totalKeys + (meta.tickets || 0)) > 0 ? String(totalKeys + (meta.tickets || 0)) : '' },
     { id: 'blackbox', ico: 'blackbox', label: '黑匣科技', dot: '' },
   ];
 
@@ -4428,7 +4485,7 @@ function renderEndingModal() {
         ${!e.victory && gritStacksFor(meta, run.ascension || 0) ? `• 逆境加成：下一局再挑战灾变 ${run.ascension || 0} 级，战力和车甲上限 +${Math.round(gritStacksFor(meta, run.ascension || 0) * GRIT_PER_STACK * 100)}%（过关后清零）<br/>` : ''}
         ${e.trustSettled > 0 ? `• <strong style="color:#7dd3fc">本世托管信托回传：+¥${e.trustSettled.toLocaleString()}</strong><br/>` : ''}
         • <strong style="color:#fde68a">转世战绩继承金：+¥${(e.rewardInheritanceCash || 0).toLocaleString()}</strong>（下世暗账总额 ¥${(meta.vaultCash || 0).toLocaleString()}）<br/>
-        • <strong style="color:#7dd3fc">钻石奖励：+${e.rewardDiamonds || 0} 钻</strong> ｜ 轮回点 +${e.rewardReincarnationPts || 0} ｜ 蓝图点 +${e.rewardBlueprintPts || 0} ｜ 空投 +${e.rewardSupplyKeys}${e.rewardBlackboxKeys > 0 ? ` ｜ 黑盒 +${e.rewardBlackboxKeys}` : ''}${e.doubled ? '（已翻倍）' : ''}
+        • <strong style="color:#7dd3fc">钻石奖励：+${e.rewardDiamonds || 0} 钻</strong> ｜ 轮回点 +${e.rewardReincarnationPts || 0} ｜ 蓝图点 +${e.rewardBlueprintPts || 0} ｜ 空投 +${e.rewardSupplyKeys}${e.rewardBlackboxKeys > 0 ? ` ｜ 黑盒 +${e.rewardBlackboxKeys}` : ''}${e.rewardTickets ? ` ｜ 物资券 +${e.rewardTickets}` : ''}${e.doubled ? '（已翻倍）' : ''}
       </div>
       <div class="option-list">
         ${e.canEnterEndless ? `

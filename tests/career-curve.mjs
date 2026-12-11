@@ -46,6 +46,7 @@ import {
   setDrivingStance,
   enterEndlessMode,
   rollGacha,
+  checkDefeat,
   reviveRun,
   autoDriveLeg,
   settleDrivingLeg,
@@ -53,6 +54,10 @@ import {
   isCarUnlocked,
   isOriginUnlocked,
 } from '../src/engine/gameEngine.js';
+
+import { botResolveLeg } from '../src/ui/encounterUI.js?v=128';
+import { rollSupplyPool } from '../src/engine/heroEngine.js?v=128';
+import { HERO_WEAPONS, HERO_COATS, BEDDING } from '../src/data/heroItems.js?v=128';
 
 function assertHealthy(run, meta, tag) {
   const nums = ['hoursLeft', 'day', 'km', 'cash', 'armor', 'fuel', 'food', 'scrap', 'med', 'morale', 'goldLoot', 'bioCrystals', 'techChips'];
@@ -224,6 +229,12 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
           const r = autoDriveLeg(run, meta, 1, Math.random, 0.06);
           if (!r.hits) settleDrivingLeg(run, meta, { hits: 0, dodged: 4 + Math.round(Math.random() * 4), near: 1 });
           humanSec += 20;
+          // 路边遭遇：怪物下车打（托管水平）、箱子远远撬开；每件约 25 秒
+          if (run.phase === 'highway') {
+            const out = botResolveLeg(run, meta, Math.random, { skill: 0.6 });
+            humanSec += out.length * 25;
+            checkDefeat(run, meta);
+          }
         }
       }
     }
@@ -267,7 +278,7 @@ const ascTries = {};
 let firstWinRun = null;
 const deathZones = [0, 0, 0, 0, 0];
 let earlyDeaths = [0, 0, 0, 0, 0];
-const unlockSig = (m) => [m.maxAscensionUnlocked, m.ownedCars.length, m.unlockedBranches.length, (m.t3Cars || []).length,
+const unlockSig = (m) => [m.maxAscensionUnlocked, m.ownedCars.length, m.hero?.lv, Object.keys(m.hero?.weapons || {}).length, Object.keys(m.bedding || {}).length, Object.values(m.carStars || {}).reduce((a, b) => a + b, 0), m.unlockedBranches.length, (m.t3Cars || []).length,
   Object.values(m.techLevels).reduce((a, b) => a + b, 0), m.unlockedEndings.length, m.unlockedAchievements.length,
   m.discoveredMonsters.length, Object.values(m.heirlooms).reduce((a, b) => a + b, 0), Object.values(m.trailerBlueprints).reduce((a, b) => a + b, 0)].join(',');
 let lastSig = unlockSig(careerMeta);
@@ -314,6 +325,18 @@ for (let r = 0; r < N_RUNS; r++) {
   while (careerMeta.supplyKeys >= 5) { rollGacha(careerMeta, 'supply', 5); careerHumanSec += 12; }
   while (careerMeta.blackboxKeys >= 1) { rollGacha(careerMeta, 'blackbox', 1); careerHumanSec += 8; }
   for (const hl of HEIRLOOM_UPGRADES) upgradeHeirloom(careerMeta, hl.id);
+  // 物资券：攒够十连就轮流开四个物资箱；换上最好的武器外衣，床被铺最暖的
+  const poolIds = ['gear', 'comfort', 'garage', 'pantry'];
+  let pi = r % 4;
+  while ((careerMeta.tickets || 0) >= 10) { rollSupplyPool(careerMeta, poolIds[pi % 4], 10); pi++; careerHumanSec += 15; }
+  {
+    const h = careerMeta.hero;
+    const bestW = HERO_WEAPONS.filter((w) => h.weapons[w.id]).sort((a, b) => (b.atk * (1 + 0.12 * (h.weapons[b.id] - 1))) - (a.atk * (1 + 0.12 * (h.weapons[a.id] - 1))))[0];
+    const bestC = HERO_COATS.filter((c) => h.coats[c.id]).sort((a, b) => (b.hp + b.def * 6 + b.warm * 3) - (a.hp + a.def * 6 + a.warm * 3))[0];
+    if (bestW) h.weapon = bestW.id;
+    if (bestC) h.coat = bestC.id;
+    careerMeta.beddingLaid = BEDDING.filter((b) => careerMeta.bedding[b.id] > 0).sort((a, b) => b.warm - a.warm).slice(0, 4).map((b) => b.id);
+  }
   for (const tc of TECH_TREE) upgradeTechNode(careerMeta, tc.id);
   // 在当前最高难度下刷新个人最远里程，也算有进展（这正是排行榜比的东西）
   const pb = res.run.km > (bestKmAtAsc[targetAsc] || 0);

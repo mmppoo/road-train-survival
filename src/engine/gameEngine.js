@@ -5,6 +5,7 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=128';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -153,13 +154,22 @@ export function createInitialMeta() {
     dungeonClears: {},
     totalDungeonClears: 0,
     firstTopupClaimed: false,
+    // 人物、背包、寝具、载具碎片、物资券（由 heroEngine.ensureHeroMeta 补齐字段）
+    hero: { lv: 1, xp: 0, weapon: 'crowbar', coat: 'cotton', weapons: { crowbar: 1 }, coats: { cotton: 1 }, fights: 0, wins: 0 },
+    stash: { c_bandage: 2, c_biscuit: 2 },
+    bedding: {},
+    beddingLaid: [],
+    carShards: {},
+    carStars: {},
+    tickets: 3,
+    supplyPity: {},
   };
 }
 
 export function normalizeMeta(saved) {
   const base = createInitialMeta();
   if (!saved || typeof saved !== 'object') return base;
-  return {
+  const out = {
     ...base,
     ...saved,
     diamonds: Number.isFinite(saved.diamonds) ? Math.max(0, saved.diamonds) : base.diamonds,
@@ -195,6 +205,8 @@ export function normalizeMeta(saved) {
     dungeonClears: { ...(saved.dungeonClears || {}) },
     totalDungeonClears: Number(saved.totalDungeonClears) || 0,
   };
+  ensureHeroMeta(out);
+  return out;
 }
 
 // 序列化/反序列化进行中的单局，防止浏览器刷新丢档
@@ -281,6 +293,9 @@ export function deserializeRun(raw) {
     ascension: Math.max(0, Number(raw.ascension) || 0),
     weekly: raw.weekly && typeof raw.weekly === 'object' ? { week: Number(raw.weekly.week) || 0, mutator: String(raw.weekly.mutator || '') } : null,
     grit: Math.max(0, Math.min(GRIT_MAX, Number(raw.grit) || 0)),
+    heroHp: Number.isFinite(raw.heroHp) ? raw.heroHp : null,
+    warmBuff: raw.warmBuff && typeof raw.warmBuff === 'object' ? { warm: Number(raw.warmBuff.warm) || 0, untilDay: Number(raw.warmBuff.untilDay) || 0 } : null,
+    heroTutorialDone: !!raw.heroTutorialDone,
     endlessMode: !!raw.endlessMode,
     endlessRing: Number(raw.endlessRing) || 0,
     worldFlags: { ...(raw.worldFlags || {}) },
@@ -1346,16 +1361,18 @@ export function computeVehicleStats(run, meta) {
   if (wDef) speedBonus += (wDef.speedDelta || 0);
   const ascFuel = runAscConfig(run).fuelMult || 1;
   const siphonMult = run.fingerId === 'fuel_siphon' ? 0.65 : 1;
-  fuelBurn = Math.max(2, Math.round(fuelBurn * (1 - (origin.fuelSavePct || 0)) * stance.fuelMult * ascFuel * (wDef?.fuelMult || 1) * siphonMult));
+  fuelBurn = Math.max(2, Math.round(fuelBurn * (1 - (origin.fuelSavePct || 0)) * stance.fuelMult * ascFuel * (wDef?.fuelMult || 1) * siphonMult * (1 + comfortBonus(run, meta).fuelBurnPct)));
 
   // v5.0 物理逻辑 3：真实极寒热力学（原厂无柴暖五菱在 -42℃ 会真实失温结冰！）
   const outsideTemp = getOutsideTemp(run);
   if (run.fingerId === 'frost_sovereign' && outsideTemp < 0) {
     attack += Math.round(Math.abs(outsideTemp) * 1.8);
   }
+  // 车里铺的床被、身上的外衣、吃过的热食（最多 +14℃）
+  const comfort = comfortBonus(run, meta);
   let insideTemp = run.phase === 'prep'
     ? 22
-    : Math.min(26, Math.round(outsideTemp + warmthPower + (run.fuel > 0 ? 18 : 0)));
+    : Math.min(26, Math.round(outsideTemp + warmthPower + comfort.warm + (run.fuel > 0 ? 18 : 0)));
   if (run.fingerId === 'gene' && run.fingerLevel >= 5) insideTemp = Math.max(6, insideTemp);
   if (run.fingerId === 'frost_sovereign') insideTemp = Math.max(16, insideTemp);
   if (hasRelic(run, 'rl_frost_thorns')) insideTemp = Math.max(12, insideTemp);
@@ -1374,6 +1391,7 @@ export function computeVehicleStats(run, meta) {
     pickup: 76, suv: 82, rv: 70, bus: 68,
     zeekr: 108, cybertruck: 94, supercar: 126,
     truck: 74, crawler: 72, mining_rig: 66,
+    px_neon: 132, px_mecha: 62, px_bus: 70, px_hover: 118,
   };
   const stanceMult = run.stance === 'stealth' ? 0.65 : run.stance === 'dominant' ? 1.28 : 1.0;
   const weatherMult = wDef?.id === 'blizzard_spike' ? 0.84 : wDef?.id === 'clear_ice' ? 1.08 : 1.0;
@@ -1386,7 +1404,8 @@ export function computeVehicleStats(run, meta) {
     : Math.max(18, Math.min(188, Math.round(rawKmh * stanceMult * weatherMult * (isOverloaded ? 0.86 : 1))));
 
   // 车魂精通：科技全满后用蓝图点继续升，每级战力、车甲上限各 +3%，没有上限
-  const masteryMult = (1 + MASTERY_PER_LEVEL * (meta?.masteryLv || 0)) * (1 + GRIT_PER_STACK * (run.grit || 0));
+  // 再乘这台车的星级（载具碎片升星，每星 +6%）
+  const masteryMult = (1 + MASTERY_PER_LEVEL * (meta?.masteryLv || 0)) * (1 + GRIT_PER_STACK * (run.grit || 0)) * carStarMult(run, meta);
   return {
     maxArmor: Math.round(maxArmor * masteryMult),
     maxFuel,
@@ -1404,7 +1423,7 @@ export function computeVehicleStats(run, meta) {
     dailyFood,
     dailyScrap,
     dailyHeal,
-    dailyMorale,
+    dailyMorale: dailyMorale + comfort.moraleDaily,
     moraleLock,
     stageName,
     hasLowClearanceRisk,
@@ -3583,6 +3602,10 @@ function finishRun(run, meta, victory) {
   const newTitles = grantMilestoneTitles(meta);
   meta.supplyKeys += rewardSupplyKeys;
   meta.blackboxKeys += rewardBlackboxKeys;
+  // 物资券：抽四个物资箱用
+  const rewardTickets = alreadySettledOnce ? Math.floor(extraKm / 300) : 1 + Math.floor(extraKm / 250) + (victory ? 2 : 0);
+  ensureHeroMeta(meta);
+  meta.tickets += rewardTickets;
 
   run.ending = {
     ...descObj,
@@ -3597,6 +3620,7 @@ function finishRun(run, meta, victory) {
     rewardBlueprintPts,
     rewardSupplyKeys,
     rewardBlackboxKeys,
+    rewardTickets,
     masteryUps,
     masteryLv: meta.masteryLv || 0,
     newTitles,

@@ -1,0 +1,603 @@
+// 路边遭遇与人物界面（手机优先）：
+// · 开车途中碰到怪物拦路 / 路边箱子 / 路边摊时停车，底部面板换成对应操作；
+// · 下车打怪：底部大按钮（左闪 / 攻击 / 右闪 / 大招 / 吃药 / 托管 / 逃跑），画面上左右滑动也能闪避、点一下攻击；
+// · 「人物」页：等级属性、武器外衣、车里铺的床被、背包里的吃食药品；
+// · 四个新物资箱抽卡（物资券）。
+import {
+  rollLegEncounters, createFootFight, stepFootFight, footFightInput, footFightUseItem, autoFootInput, settleFootFight,
+  autoResolveFootFight, ramRoadMonster, avoidRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, currencyName,
+  heroStats, scaledMonster, ensureHeroMeta, equipHeroGear, layBedding, beddingSlots, useConsumable, regenHeroHp,
+  rollSupplyPool, itemDef, comfortBonus, RARITY_NAME,
+} from '../engine/heroEngine.js?v=128';
+import {
+  HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
+} from '../data/heroItems.js?v=128';
+import { VEHICLE_CATALOG } from '../data/catalog.js?v=128';
+import { computeVehicleStats } from '../engine/gameEngine.js?v=128';
+
+const RARITY_COLOR = { blue: '#38bdf8', purple: '#c084fc', gold: '#f59e0b', red: '#f43f5e' };
+const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
+
+export function createEncounterUI(ctx) {
+  const { renderer, elTerminal, icon, SFX, haptic } = ctx;
+  const run = () => ctx.getRun();
+  const meta = () => ctx.getMeta();
+  let hud = null;
+  let gesture = null;
+  let auto = false;
+  let lastResult = null;
+
+  // ---------- 画面上的打架信息（血条、蓄力警告） ----------
+  function ensureHud() {
+    if (hud) return hud;
+    const wrap = document.querySelector('.viewport-wrap');
+    if (!wrap) return null;
+    hud = document.createElement('div');
+    hud.className = 'foot-hud hidden';
+    hud.innerHTML = `
+      <div class="fh-mon"><span class="fh-name"></span><div class="fh-bar"><i></i></div></div>
+      <div class="fh-warn">!</div>
+      <div class="fh-banner"></div>
+      <div class="fh-hero"><span class="fh-lv"></span><div class="fh-bar hero"><i></i></div><span class="fh-hp"></span></div>`;
+    wrap.appendChild(hud);
+    // 手势：左右滑动闪避，轻点攻击
+    wrap.addEventListener('pointerdown', (e) => {
+      const f = fightOf();
+      if (!f || f.result) return;
+      gesture = { x: e.clientX, y: e.clientY, t: performance.now() };
+    });
+    wrap.addEventListener('pointerup', (e) => {
+      const f = fightOf();
+      if (!f || f.result || !gesture) return;
+      const dx = e.clientX - gesture.x;
+      const dy = e.clientY - gesture.y;
+      gesture = null;
+      if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'dodgeL' : 'dodgeR');
+      else if (Math.hypot(dx, dy) < 18) act('attack');
+    });
+    window.addEventListener('keydown', (e) => {
+      const f = fightOf();
+      if (!f || f.result) return;
+      const k = e.key;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { act('dodgeL'); e.preventDefault(); }
+      else if (k === 'ArrowRight' || k === 'd' || k === 'D') { act('dodgeR'); e.preventDefault(); }
+      else if (k === ' ' || k === 'j' || k === 'J') { act('attack'); e.preventDefault(); }
+      else if (k === 'k' || k === 'K') { act('skill'); e.preventDefault(); }
+    });
+    return hud;
+  }
+  let bannerTimer = 0;
+  function banner(text, color) {
+    const h = ensureHud();
+    if (!h) return;
+    const b = h.querySelector('.fh-banner');
+    b.textContent = text;
+    b.style.color = color;
+    b.classList.remove('show');
+    void b.offsetWidth;
+    b.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => b.classList.remove('show'), 900);
+  }
+  function updateHud(f) {
+    const h = ensureHud();
+    if (!h) return;
+    if (!f) { h.classList.add('hidden'); return; }
+    h.classList.remove('hidden');
+    h.querySelector('.fh-name').textContent = f.name;
+    h.querySelector('.fh-mon .fh-bar i').style.width = `${Math.max(0, f.monster.hp / f.monster.maxHp * 100)}%`;
+    h.querySelector('.fh-hero .fh-bar i').style.width = `${Math.max(0, f.hero.hp / f.hero.maxHp * 100)}%`;
+    h.querySelector('.fh-hp').textContent = `${Math.ceil(f.hero.hp)}/${f.hero.maxHp}`;
+    h.querySelector('.fh-lv').textContent = `人物 ${meta().hero.lv} 级`;
+    const m = f.monster;
+    const wind = m.strikes > 0 ? 0.4 : m.windup;
+    const warn = !f.result && ((m.state === 'windup' && m.t > wind * 0.35) || (m.state === 'strike' && m.projectile > 0));
+    h.querySelector('.fh-warn').classList.toggle('on', warn);
+    const skillBtn = elTerminal.querySelector('[data-foot="skill"]');
+    if (skillBtn) {
+      skillBtn.disabled = f.hero.skillCd > 0 || !!f.result;
+      skillBtn.querySelector('small').textContent = f.hero.skillCd > 0 ? `${Math.ceil(f.hero.skillCd)} 秒` : '可用';
+    }
+  }
+
+  // ---------- 遭遇调度 ----------
+  function schedule(j) {
+    const r = run(); const m = meta();
+    ensureHeroMeta(m);
+    regenHeroHp(r, m, 0.25);
+    j.encounters = rollLegEncounters(r, m);
+    j.encounter = null;
+    renderer.preloadEncounter?.();
+  }
+  /** 行驶中每帧调用：到了遭遇点就停车，返回 true 表示现在停着 */
+  function maybeTrigger(j) {
+    if (j.encounter) return true;
+    const next = j.encounters?.[0];
+    if (!next) return false;
+    if (j.traveledKm / Math.max(0.01, j.totalKm) < next.at) return false;
+    j.encounters.shift();
+    const r = run(); const m = meta();
+    j.encounter = { ...next, stage: 'ask' };
+    if (next.kind === 'monster') {
+      const sm = scaledMonster(r, next.id);
+      j.encounter.model = sm.model; j.encounter.name = sm.name;
+      renderer.setEncounter({ kind: 'monster', model: sm.model });
+      SFX.warn?.(); haptic('medium');
+    } else if (next.kind === 'chest') {
+      renderer.setEncounter({ kind: 'chest', open01: 0 });
+      SFX.click();
+    } else if (next.kind === 'shop') {
+      j.encounter.visit = makeShopVisit(r, m, next.id);
+      renderer.setEncounter({ kind: 'shop', prop: j.encounter.visit.prop, merchant: j.encounter.visit.merchant, browsing: false });
+      SFX.click();
+    }
+    renderer.setDriveState({ driving: false, targetSpeedKmh: 0, boosting: false });
+    renderer.triggerBrake?.();
+    ctx.rerenderPanel();
+    return true;
+  }
+  function fightOf() {
+    const e = ctx.getJourney()?.encounter;
+    return e && e.stage === 'fight' ? e.fight : null;
+  }
+  function resume() {
+    const j = ctx.getJourney();
+    if (!j) return;
+    j.encounter = null;
+    auto = false;
+    updateHud(null);
+    renderer.setEncounter(null);
+    const st = computeVehicleStats(run(), meta());
+    renderer.setDriveState({ driving: true, targetSpeedKmh: st.cruiseSpeedKmh });
+    j.lastTs = performance.now();
+    ctx.persist();
+    ctx.rerenderPanel();
+  }
+
+  // ---------- 打架 ----------
+  function startFight(monsterId, opts = {}) {
+    const j = ctx.getJourney();
+    const r = run(); const m = meta();
+    const f = createFootFight(r, m, monsterId, opts);
+    j.encounter.stage = 'fight';
+    j.encounter.fight = f;
+    auto = false;
+    ensureHud();
+    pushStage();
+    SFX.engine(); haptic('medium');
+    ctx.rerenderPanel();
+  }
+  function pushStage() {
+    const e = ctx.getJourney()?.encounter;
+    if (!e || !e.fight) return;
+    const f = e.fight;
+    renderer.setEncounter({
+      kind: 'fight', model: f.model,
+      fight: { heroState: f.hero.state, heroT: f.hero.t, monsterState: f.monster.state, monsterT: f.monster.t, coat: f.hero.coat, weapon: f.hero.weapon, fromChest: f.fromChest },
+    });
+  }
+  function act(action) {
+    const f = fightOf();
+    if (!f) return;
+    if (auto) { auto = false; syncAutoBtn(); }
+    if (footFightInput(f, action)) {
+      if (action === 'attack') SFX.click();
+      if (action === 'skill') { SFX.weld?.(); haptic('medium'); }
+      if (action.startsWith('dodge')) haptic('light');
+    }
+  }
+  function syncAutoBtn() {
+    const b = elTerminal.querySelector('[data-foot="auto"]');
+    if (b) b.classList.toggle('on', auto);
+  }
+  function floatAt(which, text, color) {
+    const p = renderer.projectEncounter?.(which);
+    if (p) renderer.floatAt?.(text, color, p.x, Math.max(0.08, p.y - 0.02));
+  }
+  /** 每帧调用（停车中） */
+  function tick(dt) {
+    const f = fightOf();
+    if (f) {
+      if (auto) autoFootInput(f, 0.62);
+      const wasResult = f.result;
+      stepFootFight(f, dt);
+      for (const ev of f.events) {
+        if (ev.type === 'monsterHit') { floatAt('monster', `${ev.crit ? '暴击 ' : ''}-${ev.dmg}`, ev.crit ? '#fde047' : '#f8fafc'); }
+        else if (ev.type === 'heroHit') { floatAt('hero', `-${ev.dmg}`, '#f87171'); SFX.hit(); haptic('heavy'); }
+        else if (ev.type === 'perfect') { banner('完美闪避 · 下两击必暴击', '#7dd3fc'); haptic('light'); }
+        else if (ev.type === 'dodged') floatAt('hero', '闪开', '#93c5fd');
+        else if (ev.type === 'interrupt') { banner('打断蓄力！', '#fbbf24'); SFX.shield(); }
+        else if (ev.type === 'heal') floatAt('hero', `+${ev.amount}`, '#4ade80');
+        else if (ev.type === 'revive') banner('肾上腺素：重新站起来了', '#4ade80');
+        else if (ev.type === 'kill') { SFX.crateOpen?.('gold'); haptic('heavy'); }
+      }
+      f.events.length = 0;
+      pushStage();
+      updateHud(f);
+      if (!wasResult && f.result) {
+        // 等倒地 / 胜利动作播一会儿再结算
+        setTimeout(() => finishFight(), f.result === 'win' ? 900 : 1300);
+      }
+      return;
+    }
+    const e = ctx.getJourney()?.encounter;
+    if (e && e.kind === 'chest' && e.opening) {
+      e.open01 = Math.min(1, (e.open01 || 0) + dt * 1.1);
+      renderer.setEncounter({ kind: 'chest', open01: e.open01, heroOut: true, gear: { coat: meta().hero.coat, weapon: meta().hero.weapon } });
+      if (e.open01 >= 1 && e.opening) { e.opening = false; finishChest(); }
+    }
+  }
+  function finishFight() {
+    const j = ctx.getJourney();
+    const e = j?.encounter;
+    if (!e || !e.fight || e.stage !== 'fight') return;
+    const res = settleFootFight(run(), meta(), e.fight);
+    e.stage = 'result';
+    e.resultText = res.text;
+    e.win = e.fight.result === 'win';
+    updateHud(null);
+    ctx.persist();
+    ctx.rerenderHud();
+    ctx.rerenderPanel();
+  }
+  function fleeFight() {
+    const f = fightOf();
+    if (!f || f.result) return;
+    f.result = 'fled';
+    finishFight();
+  }
+
+  // ---------- 箱子 ----------
+  function openChest(probe) {
+    const j = ctx.getJourney();
+    const e = j.encounter;
+    e.probe = probe;
+    e.res = openRoadChest(run(), meta(), { probe });
+    if (e.res.mimic) {
+      e.open01 = 0.15;
+      renderer.setEncounter({ kind: 'chest', open01: 0.15, heroOut: true, gear: { coat: meta().hero.coat, weapon: meta().hero.weapon } });
+      SFX.warn?.(); haptic('heavy');
+      ctx.toast(e.res.text);
+      setTimeout(() => startFight('rm_mimic', { sneak: e.res.sneak, fromChest: true }), 650);
+      return;
+    }
+    e.opening = true;
+    e.open01 = 0;
+    ctx.rerenderPanel();
+  }
+  function finishChest() {
+    const e = ctx.getJourney()?.encounter;
+    if (!e) return;
+    e.stage = 'result';
+    e.resultText = e.res.text;
+    e.win = true;
+    SFX.crateOpen?.('blue');
+    ctx.persist();
+    ctx.rerenderHud();
+    ctx.rerenderPanel();
+  }
+
+  // ---------- 面板 ----------
+  function heroLine() {
+    const st = heroStats(meta(), run());
+    return `人物 ${st.lv} 级 · 血 ${st.hp}/${st.maxHp} · 攻 ${st.atk} · 防 ${st.def} · ${st.weapon.name} / ${st.coat.name}`;
+  }
+  function healItems() {
+    const s = meta().stash || {};
+    return CONSUMABLES.filter((c) => (c.heal || c.adrenaline) && s[c.id] > 0).sort((a, b) => (a.heal || 0) - (b.heal || 0));
+  }
+  function renderPanel() {
+    const j = ctx.getJourney();
+    const e = j?.encounter;
+    if (!e) return false;
+    const r = run(); const m = meta();
+    let html = '';
+    if (e.stage === 'fight') {
+      const f = e.fight;
+      const items = healItems().slice(0, 3);
+      html = `
+        <div class="foot-panel">
+          <div class="foot-tip">画面上<strong>左右滑动</strong>闪避、<strong>轻点</strong>攻击；怪物头上亮起红色「!」时赶紧闪。蓄力时打满破防能打断它，出招后的破绽挨打更疼。</div>
+          <div class="foot-pad">
+            <button class="foot-btn dodge" data-foot="dodgeL">${icon('back', 18)}<span>左闪</span></button>
+            <button class="foot-btn attack" data-foot="attack">${icon('crosshair', 22)}<span>攻击</span></button>
+            <button class="foot-btn dodge" data-foot="dodgeR"><span>右闪</span>${icon('play', 18)}</button>
+          </div>
+          <div class="foot-row">
+            <button class="foot-btn skill" data-foot="skill">${icon('flame', 16)}<span>大招 <small>可用</small></span></button>
+            ${items.map((c) => `<button class="foot-btn item" data-item="${c.id}">${icon('med', 14)}<span>${c.name} ×${m.stash[c.id]}</span></button>`).join('')}
+          </div>
+          <div class="foot-row">
+            <button class="foot-btn small ${auto ? 'on' : ''}" data-foot="auto">${icon('cruise', 14)} 托管</button>
+            <button class="foot-btn small" data-foot="flee">${icon('truck', 14)} 逃回车上</button>
+          </div>
+        </div>`;
+    } else if (e.stage === 'result') {
+      html = `
+        <div class="enc-card ${e.win ? 'win' : 'lose'}">
+          <div class="enc-title">${e.win ? '收获' : '吃了亏'}</div>
+          <p class="enc-text">${e.resultText}</p>
+          <div class="enc-sub">${heroLine()}</div>
+          <button class="btn-ignite enc-go" data-enc="go">${icon('route', 15)} 继续赶路</button>
+        </div>`;
+    } else if (e.kind === 'monster') {
+      const sm = scaledMonster(r, e.id);
+      const st = heroStats(m, r);
+      const cst = computeVehicleStats(r, m);
+      const two = ['bicycle', 'ebike'].includes(r.carId);
+      const ramEasy = !two && cst.combatPower >= (sm.hp / 4) * 1.1;
+      html = `
+        <div class="enc-card">
+          <div class="enc-title">${icon('alert', 15)} 前方【${sm.name}】拦路</div>
+          <p class="enc-text">血 ${sm.hp} · 每下 ${sm.atk} 伤害 · ${{ single: '单击', double: '连扑两下', sweep: '横扫（闪避要更准）', spit: '远程吐酸（看到飞过来再闪）' }[sm.pattern]}</p>
+          <div class="enc-sub">${heroLine()}</div>
+          <div class="enc-actions">
+            <button class="btn-ignite" data-enc="fight">${icon('human', 15)} 下车迎战<small>赢了拿全部战利品和人物经验</small></button>
+            <button class="btn-secondary" data-enc="autofight">${icon('cruise', 14)} 下车托管<small>自动打，闪避没你准</small></button>
+            <button class="btn-secondary" data-enc="ram">${icon('truck', 14)} 开车撞过去<small>${two ? '两轮车撞不死它，伤得更重' : ramEasy ? '车够硬，能撞死（战利品减半）' : '车不够硬，撞不死还掉甲'}</small></button>
+            <button class="btn-secondary" data-enc="avoid">${icon('route', 14)} 绕开<small>多烧约 4L 柴油</small></button>
+          </div>
+        </div>`;
+    } else if (e.kind === 'chest') {
+      html = `
+        <div class="enc-card">
+          <div class="enc-title">${icon('crate', 15)} 路边有个军用物资箱</div>
+          <p class="enc-text">${e.opening ? '正在撬开……' : '看着是个普通的物资箱，但这条路上有宝箱怪。'}</p>
+          ${e.opening ? '' : `<div class="enc-actions">
+            <button class="btn-ignite" data-enc="open">${icon('crate', 15)} 下车打开<small>是宝箱怪的话会被它先咬</small></button>
+            <button class="btn-secondary" data-enc="probe">${icon('wrench', 14)} 远远撬开<small>是宝箱怪就先手偷袭；普通箱子里的东西可能撬坏</small></button>
+            <button class="btn-secondary" data-enc="skip">${icon('route', 14)} 不管它</button>
+          </div>`}
+        </div>`;
+    } else if (e.kind === 'shop') {
+      const v = e.visit;
+      if (!e.browsing) {
+        html = `
+          <div class="enc-card">
+            <div class="enc-title">${icon('shop', 15)} 路边【${v.name}】</div>
+            <p class="enc-text">${v.desc}</p>
+            <div class="enc-actions">
+              <button class="btn-ignite" data-enc="browse">${icon('shop', 15)} 停车进店</button>
+              <button class="btn-secondary" data-enc="skip">${icon('route', 14)} 不停</button>
+            </div>
+          </div>`;
+      } else {
+        const wallet = ['scrap', 'goldLoot', 'bioCrystals', 'techChips'].map((c) => `${currencyName(c)} ${r[c] || 0}`).join(' · ');
+        html = `
+          <div class="enc-card shop">
+            <div class="enc-title">${icon('shop', 15)} ${v.name}</div>
+            <div class="enc-sub">手上：${wallet} · 物资券 ${m.tickets}</div>
+            <div class="shop-offers">
+              ${v.offers.map((o, i) => `
+                <div class="shop-offer ${o.sold ? 'sold' : ''}" style="--rar:${RARITY_COLOR[o.rarity] || '#94a3b8'}">
+                  <div class="so-main"><strong>${o.label}</strong><span>${o.desc || ''}</span></div>
+                  <button class="mini-btn" data-buy="${i}" ${o.sold || (r[o.currency] || 0) < o.price ? 'disabled' : ''}>${o.sold ? '已买' : `${o.price} ${currencyName(o.currency)}`}</button>
+                </div>`).join('')}
+            </div>
+            <button class="btn-ignite enc-go" data-enc="go">${icon('route', 15)} 离开，继续赶路</button>
+          </div>`;
+      }
+    }
+    elTerminal.innerHTML = html;
+    bindPanel();
+    return true;
+  }
+  function bindPanel() {
+    const j = ctx.getJourney();
+    const e = j?.encounter;
+    elTerminal.querySelectorAll('[data-foot]').forEach((b) => {
+      const k = b.dataset.foot;
+      const press = (ev) => {
+        ev.preventDefault();
+        if (k === 'auto') { auto = !auto; syncAutoBtn(); SFX.click(); return; }
+        if (k === 'flee') { fleeFight(); return; }
+        act(k);
+      };
+      b.addEventListener('pointerdown', press);
+    });
+    elTerminal.querySelectorAll('[data-item]').forEach((b) => {
+      b.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        const f = fightOf();
+        if (!f) return;
+        const r2 = footFightUseItem(run(), meta(), f, b.dataset.item);
+        if (!r2.ok) ctx.toast(r2.msg);
+        else { SFX.click(); ctx.rerenderPanel(); }
+      });
+    });
+    elTerminal.querySelectorAll('[data-enc]').forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.enc;
+        SFX.click();
+        if (k === 'go' || k === 'skip') { resume(); return; }
+        if (k === 'fight') { startFight(e.id); return; }
+        if (k === 'autofight') { startFight(e.id); auto = true; syncAutoBtn(); return; }
+        if (k === 'ram') {
+          const r2 = ramRoadMonster(run(), meta(), e.id);
+          renderer.ram?.();
+          e.stage = 'result'; e.resultText = r2.text; e.win = r2.kill;
+          renderer.setEncounter(null);
+          ctx.persist(); ctx.rerenderHud(); ctx.rerenderPanel();
+          return;
+        }
+        if (k === 'avoid') {
+          const r2 = avoidRoadMonster(run());
+          e.stage = 'result'; e.resultText = r2.text; e.win = true;
+          renderer.setEncounter(null);
+          ctx.persist(); ctx.rerenderHud(); ctx.rerenderPanel();
+          return;
+        }
+        if (k === 'open' || k === 'probe') { openChest(k === 'probe'); return; }
+        if (k === 'browse') {
+          e.browsing = true;
+          renderer.setEncounter({ kind: 'shop', prop: e.visit.prop, merchant: e.visit.merchant, browsing: true });
+          ctx.rerenderPanel();
+        }
+      };
+    });
+    elTerminal.querySelectorAll('[data-buy]').forEach((b) => {
+      b.onclick = () => {
+        const r2 = buyShopOffer(run(), meta(), e.visit, Number(b.dataset.buy));
+        ctx.toast(r2.msg);
+        if (r2.ok) { SFX.crateOpen?.('blue'); ctx.persist(); ctx.rerenderHud(); ctx.rerenderPanel(); }
+      };
+    });
+  }
+
+  // ---------- 「人物」页 ----------
+  let heroSub = 'gear';
+  function renderHeroTab() {
+    const r = run(); const m = meta();
+    ensureHeroMeta(m);
+    const st = heroStats(m, r);
+    const h = m.hero;
+    const need = heroXpNeed(h.lv);
+    const comfort = r ? comfortBonus(r, m) : { warm: 0 };
+    const subs = [['gear', '武器外衣'], ['bed', '车里床被'], ['bag', '背包吃食'], ['cars', '载具碎片']];
+    let body = '';
+    if (heroSub === 'gear') {
+      const card = (kind, d, owned, star, on) => `
+        <button class="gear-card ${on ? 'on' : ''} ${owned ? '' : 'locked'}" data-equip="${kind}:${d.id}" ${owned ? '' : 'disabled'} style="--rar:${RARITY_COLOR[d.rarity]}">
+          <strong>${d.name}</strong><span>${owned ? `${'★'.repeat(star)}${'☆'.repeat(5 - star)}` : '未获得'}</span>
+          <small>${kind === 'weapon' ? `攻 +${d.atk}` : `血 +${d.hp} · 防 +${d.def} · 车里 +${d.warm}℃`}</small>
+        </button>`;
+      body = `
+        <div class="section-label"><span>武器（人物下车打怪用）</span><span>装备中：${st.weapon.name}</span></div>
+        <div class="gear-grid">${HERO_WEAPONS.map((w) => card('weapon', w, !!h.weapons[w.id], h.weapons[w.id] || 0, h.weapon === w.id)).join('')}</div>
+        <div class="section-label"><span>防寒外衣（也让车里更暖）</span><span>装备中：${st.coat.name}</span></div>
+        <div class="gear-grid">${HERO_COATS.map((c) => card('coat', c, !!h.coats[c.id], h.coats[c.id] || 0, h.coat === c.id)).join('')}</div>`;
+    } else if (heroSub === 'bed') {
+      const slots = r ? beddingSlots(r) : 3;
+      const owned = BEDDING.filter((b) => m.bedding[b.id] > 0);
+      body = `
+        <div class="section-label"><span>车里铺得下 ${slots} 件（按车大小）</span><span>现在保暖 +${comfort.warm}℃（上限 14℃）</span></div>
+        ${owned.length ? `<div class="gear-grid">${owned.map((b) => `
+          <button class="gear-card ${m.beddingLaid.includes(b.id) ? 'on' : ''}" data-bed="${b.id}" style="--rar:${RARITY_COLOR[b.rarity]}">
+            <strong>${b.name}${m.bedding[b.id] > 1 ? ` ×${m.bedding[b.id]}` : ''}</strong><span>${m.beddingLaid.includes(b.id) ? '已铺在车里' : '点一下铺进车里'}</span><small>${b.desc}</small>
+          </button>`).join('')}</div>` : '<p class="enc-text">还没有寝具。去「物资抽卡」开暖窝寝具箱，或在路边的雪人杂货铺、军需倒爷帐篷买。</p>'}`;
+    } else if (heroSub === 'bag') {
+      const items = CONSUMABLES.filter((c) => m.stash[c.id] > 0);
+      body = `
+        <div class="section-label"><span>背包（跨世保留，黑匣子带回来的）</span><span>${r && r.phase === 'highway' ? '点「吃 / 用」立刻生效' : '上了公路才能吃'}</span></div>
+        ${items.length ? `<div class="bag-list">${items.map((c) => `
+          <div class="bag-item" style="--rar:${RARITY_COLOR[c.rarity]}">
+            <div><strong>${c.name} ×${m.stash[c.id]}</strong><span>${c.desc}</span></div>
+            <button class="mini-btn" data-use="${c.id}" ${r && r.phase === 'highway' ? '' : 'disabled'}>${c.cat === 'food' ? '吃' : '用'}</button>
+          </div>`).join('')}</div>` : '<p class="enc-text">背包是空的。打怪、开箱子、路边摊、生活补给箱都能弄到吃的和药。</p>'}`;
+    } else {
+      body = `
+        <div class="section-label"><span>每台车的升星碎片（每星战力、车甲上限 +6%）</span><span>像素特色车 ${PIXEL_CAR_UNLOCK_SHARDS} 片解锁</span></div>
+        <div class="bag-list">${VEHICLE_CATALOG.map((c) => {
+          const px = PIXEL_IDS.includes(c.id);
+          const star = m.carStars[c.id] || 0;
+          const sh = m.carShards[c.id] || 0;
+          const unlocked = (m.unlockedCars || []).includes(c.id) || c.unlockType === 'free';
+          const prog = px && !unlocked ? `${sh}/${PIXEL_CAR_UNLOCK_SHARDS} 片解锁` : star >= CAR_STAR_MAX ? '满星' : `${sh}/${carShardsNeed(star)} 片升下一星`;
+          return `<div class="bag-item" style="--rar:${px ? '#f472b6' : '#64748b'}"><div><strong>${c.shortName} ${'★'.repeat(star)}</strong><span>${prog}</span></div></div>`;
+        }).join('')}</div>`;
+    }
+    elTerminal.innerHTML = `
+      <div class="hero-sheet">
+        <div class="hero-head">
+          <div><div class="hero-lv">人物 ${h.lv} 级</div><div class="hero-xp"><i style="width:${Math.min(100, h.xp / need * 100)}%"></i></div><small>经验 ${h.xp}/${need} · 打过 ${h.fights} 场，赢 ${h.wins} 场</small></div>
+          <div class="hero-stats">
+            <span>血 <b>${st.maxHp}</b></span><span>攻 <b>${st.atk}</b></span><span>防 <b>${st.def}</b></span><span>暴击 <b>${Math.round(st.crit * 100)}%</b></span>
+          </div>
+        </div>
+        <div class="perk-row">${HERO_PERKS.map((p) => `<span class="perk ${h.lv >= p.lv ? 'on' : ''}" title="${p.desc}"><b>${p.lv} 级 · ${p.name}</b><small>${p.desc}</small></span>`).join('')}</div>
+        <div class="rank-tabs">${subs.map(([id, n]) => `<button class="rank-tab ${heroSub === id ? 'active' : ''}" data-herosub="${id}">${n}</button>`).join('')}</div>
+        ${body}
+      </div>`;
+    elTerminal.querySelectorAll('[data-herosub]').forEach((b) => { b.onclick = () => { SFX.click(); heroSub = b.dataset.herosub; renderHeroTab(); }; });
+    elTerminal.querySelectorAll('[data-equip]').forEach((b) => {
+      b.onclick = () => {
+        const [kind, id] = b.dataset.equip.split(':');
+        const r2 = equipHeroGear(meta(), kind, id);
+        ctx.toast(r2.msg); SFX.click(); ctx.persist(); ctx.rerenderHud(); renderHeroTab();
+      };
+    });
+    elTerminal.querySelectorAll('[data-bed]').forEach((b) => {
+      b.onclick = () => {
+        if (!run()) { ctx.toast('开一局之后才能往车里铺'); return; }
+        const r2 = layBedding(meta(), run(), b.dataset.bed);
+        ctx.toast(r2.msg); SFX.click(); ctx.persist(); ctx.rerenderHud(); renderHeroTab();
+      };
+    });
+    elTerminal.querySelectorAll('[data-use]').forEach((b) => {
+      b.onclick = () => {
+        const r2 = useConsumable(run(), meta(), b.dataset.use);
+        ctx.toast(r2.msg); if (r2.ok) SFX.crateOpen?.('blue');
+        ctx.persist(); ctx.rerenderHud(); renderHeroTab();
+      };
+    });
+  }
+
+  // ---------- 四个物资箱 ----------
+  function renderSupplyGacha(poolId, results) {
+    const m = meta();
+    ensureHeroMeta(m);
+    const pool = SUPPLY_POOLS[poolId];
+    const pity = m.supplyPity[poolId] || { p: 0, g: 0 };
+    return `
+      <div class="crate-stage">
+        <div class="event-speaker">${pool.subtitle}</div>
+        <div class="supply-ticket">物资券 <strong>${m.tickets}</strong> 张 · 距保底传说还差 <strong>${Math.max(1, pool.hardGold - pity.g)}</strong> 抽</div>
+        <div class="start-actions">
+          <button class="btn-secondary" data-supply="1" style="flex:1">开 1 次（1 张）</button>
+          <button class="btn-ignite" data-supply="10" style="flex:1">${icon('bolt', 14)} 十连（10 张）</button>
+        </div>
+        <div class="rate-table" style="margin-top:8px">
+          ${['red', 'gold', 'purple', 'blue'].map((k) => `${RARITY_NAME[k]} ${(pool.rates[k] * 100).toFixed(1)}%`).join(' · ')}<br/>
+          每 ${pool.softPurple} 抽必出史诗及以上；每 ${pool.hardGold} 抽必出传说或神话。物资券来源：每一世结算、打怪、开箱子、雾中当铺。
+        </div>
+        ${results && results.length ? `<div class="supply-results">${results.map((x) => `
+          <div class="supply-res" style="--rar:${RARITY_COLOR[x.rarity]}"><strong>${RARITY_NAME[x.rarity]} · ${x.name}</strong><span>${x.detail || ''}</span></div>`).join('')}</div>` : ''}
+      </div>`;
+  }
+  function bindSupplyGacha(poolId, rerender) {
+    elTerminal.querySelectorAll('[data-supply]').forEach((b) => {
+      b.onclick = () => {
+        const n = Number(b.dataset.supply);
+        const r2 = rollSupplyPool(meta(), poolId, n, { run: run() });
+        if (!r2.ok) { ctx.toast(r2.msg); return; }
+        const best = r2.results.reduce((a, x) => (['blue', 'purple', 'gold', 'red'].indexOf(x.rarity) > ['blue', 'purple', 'gold', 'red'].indexOf(a) ? x.rarity : a), 'blue');
+        SFX.crateOpen?.(best); haptic(best === 'gold' || best === 'red' ? 'heavy' : 'medium');
+        ctx.persist(); ctx.rerenderHud();
+        rerender(r2.results);
+      };
+    });
+  }
+
+  return {
+    schedule, maybeTrigger, tick, renderPanel, isActive: () => !!ctx.getJourney()?.encounter, resume,
+    renderHeroTab, renderSupplyGacha, bindSupplyGacha, hideHud: () => updateHud(null),
+    instantResolveRemaining(j) {
+      // 直接冲抵 / 自动驾驶时跳过剩下的遭遇
+      j.encounters = [];
+    },
+  };
+}
+
+/** 机器人/测试用：不走画面，直接把一段路的遭遇按「会玩的人」的选择结算掉 */
+export function botResolveLeg(run, meta, rnd = Math.random, { skill = 0.6, fight = true } = {}) {
+  const encs = rollLegEncounters(run, meta, rnd);
+  const out = [];
+  for (const e of encs) {
+    if (e.kind === 'monster') {
+      if (!fight) { out.push(avoidRoadMonster(run).text); continue; }
+      const f = autoResolveFootFight(run, meta, e.id, { skill, rnd });
+      out.push(settleFootFight(run, meta, f, rnd).text);
+    } else if (e.kind === 'chest') {
+      const r = openRoadChest(run, meta, { probe: true, rnd });
+      if (r.mimic) {
+        const f = autoResolveFootFight(run, meta, 'rm_mimic', { skill, rnd, sneak: true, fromChest: true });
+        out.push(settleFootFight(run, meta, f, rnd).text);
+      } else out.push(r.text);
+    }
+  }
+  return out;
+}
+
+export { itemDef };

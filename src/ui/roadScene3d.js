@@ -58,6 +58,11 @@ function zoneIndexForKm(km) {
 // ---------- 15 辆车的外形参数（长、宽、高、车身风格、漆色） ----------
 const CAR_SHAPES = {
   bicycle:     { style: 'two',    L: 1.8, W: 0.6,  H: 1.1,  color: '#2f6fd6', rider: true },
+  // 跨次元像素车：方块体素模型，来自 voxelCars.js（尺寸以那边为准）
+  px_neon:     { style: 'voxel',  L: 4.4, W: 1.9,  H: 1.2,  color: '#111' },
+  px_mecha:    { style: 'voxel',  L: 5.6, W: 2.6,  H: 2.8,  color: '#111' },
+  px_bus:      { style: 'voxel',  L: 8.5, W: 2.5,  H: 3.0,  color: '#111' },
+  px_hover:    { style: 'voxel',  L: 4.8, W: 2.2,  H: 1.6,  color: '#111' },
   ebike:       { style: 'two',    L: 1.9, W: 0.7,  H: 1.15, color: '#d9dee6', rider: true, box: true },
   tricycle:    { style: 'trike',  L: 2.9, W: 1.25, H: 1.7,  color: '#2b4a8f' },
   wuling:      { style: 'mpv',    L: 4.4, W: 1.7,  H: 1.85, color: '#cfd6de' },
@@ -205,6 +210,10 @@ export async function createRoadScene3D(container, hooks = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 1400);
   camera.position.set(1.5, 3, 7);
+  // 路边遭遇舞台（怪物、人物、宝箱、路边摊）：停车后接管镜头
+  const { createEncounterStage } = await import('./encounterStage.js?v=128');
+  const voxelMod = await import('./voxelCars.js?v=128').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
+  const stage = createEncounterStage(THREE, scene, camera);
 
   const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 } };
   const bend = { x: 0, x3: 0, y: 0 };
@@ -1047,7 +1056,17 @@ export async function createRoadScene3D(container, hooks = {}) {
     let headY = 0.8;
     let riderHead = null;
 
-    if (shape.style === 'two') {
+    let voxelUpdate = null;
+    let voxDims = null;
+    if (shape.style === 'voxel' && voxelMod) {
+      const vc = voxelMod.buildVoxelCar(THREE, carId);
+      body.add(vc.body);
+      for (const w of vc.wheels) wheels.push({ spin: w, r: w.userData?.radius || 0.42, sign: -1 });
+      tails.push(...vc.tails);
+      roofY = vc.roofY; headY = vc.headY;
+      voxelUpdate = vc.update;
+      voxDims = { L: vc.L, W: vc.W, H: vc.H };
+    } else if (shape.style === 'two') {
       const r = 0.34;
       wheel(r, 0.09, 0, r, -L / 2 + r + 0.05, body, wheels);
       wheel(r, 0.11, 0, r, L / 2 - r - 0.05, body, wheels);
@@ -1225,8 +1244,8 @@ export async function createRoadScene3D(container, hooks = {}) {
 
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
     return {
-      group: g, body, wheels, tails, trailers, riderHead, run,
-      L, W, H, roofY, headY, two: shape.style === 'two', trike: shape.style === 'trike',
+      group: g, body, wheels, tails, trailers, riderHead, run, voxelUpdate,
+      L: voxDims?.L ?? L, W: voxDims?.W ?? W, H: voxDims?.H ?? H, roofY, headY, two: shape.style === 'two', trike: shape.style === 'trike',
       totalLen: prevRear + L / 2,
     };
   }
@@ -1703,6 +1722,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     }
     vg.rotation.x = smooth(vg.rotation.x, (brakeFlash > 0 ? 0.03 : 0) - boostAmt * 0.02, 6, dt);
     for (const w of vehicle.wheels) w.spin.rotation.x += (w.sign || -1) * (speedMs / w.r) * dt;
+    if (vehicle.voxelUpdate) vehicle.voxelUpdate(dt, time, speedMs);
     if (vehicle.steerPivots) {
       const steerAngle = Math.max(-0.45, Math.min(0.45, -carVX * 0.09 - k * 12));
       for (const sp of vehicle.steerPivots) sp.rotation.y = smooth(sp.rotation.y, steerAngle, 10, dt);
@@ -2054,6 +2074,9 @@ export async function createRoadScene3D(container, hooks = {}) {
     camera.fov = camFov;
     camera.updateProjectionMatrix();
 
+    stage.update(dt, time, { carX });
+    stage.applyCamera(dt);
+
     chaseFill.position.set(camera.position.x - 0.6, camera.position.y + 0.8, camera.position.z - 0.5);
     chaseFill.intensity = vehicle.detail ? 7 : 3;
     sky.position.copy(camera.position);
@@ -2097,6 +2120,9 @@ export async function createRoadScene3D(container, hooks = {}) {
     getPaceFactor: () => paceFactor,
     isOffroad: () => offroad > 0.5,
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
-    debug: () => ({ scene, camera, renderer, vehicle, hazards }),
+    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage }),
+    setEncounter(enc) { stage.set(enc); },
+    projectEncounter(which) { return stage.project(which); },
+    preloadEncounter() { return stage.preload(); },
   };
 }

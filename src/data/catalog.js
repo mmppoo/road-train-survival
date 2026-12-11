@@ -43,12 +43,13 @@ export const SCENE_ASSETS = {
 };
 
 export const VEHICLE_CATEGORIES = [
-  { id: 'all',     label: '全部15款' },
+  { id: 'all',     label: '全部19款' },
   { id: 'starter', label: '两轮三轮' },
   { id: 'entry',   label: '实用民用' },
   { id: 'offroad', label: '硬派越野' },
   { id: 'luxury',  label: '豪车超跑' },
   { id: 'heavy',   label: '特种巨兽' },
+  { id: 'pixel',   label: '跨次元像素' },
 ];
 
 export const HIGHWAY_ZONES = [
@@ -428,6 +429,75 @@ export const VEHICLE_CATALOG = [
       { id: 'rig_city', name: '移动钢铁方舟主城', tag: '自给主城 · 六节长龙', desc: '矿斗建成三层恒温生态城与重工船坞：车甲+200、战力+120、挂钩+2、每日产粮+4/产铁+16/修甲+24/士气+15！', bonus: { maxArmor: 200, maxFuel: 90, warmth: 38, attack: 120, speedBonus: 4, maxTrailers: 2, dailyFood: 4, dailyScrap: 16, dailyHeal: 24, dailyMorale: 15, allCounter: 0.15 } },
     ],
     t3Upgrade: { id: 't3_mining_rig', name: 'T3 · 聚变反应堆陆地主城之心', t3Title: '新纪元主宰·行走的赤道方舟', scrapCost: 150, chipCost: 6, crystalCost: 6, desc: '全游戏最强终极形态：车甲+280、战力+180、省油-8L、极速+10、全怪系增伤 +35%！', bonus: { maxArmor: 280, attack: 180, warmth: 40, speedBonus: 10, fuelSave: 8, allCounter: 0.35 } },
+  },
+  // ---------- 跨次元像素特色车（四台）：靠「载具碎片」攒满 30 片解锁提车资格，模型是方块像素风 ----------
+  {
+    id: 'px_neon', brand: '跨次元', category: 'pixel', pixel: true,
+    stockName: '跨次元 · 霓虹像素跑车「残影」', evoName: '跨次元 · 超频残影「零帧」',
+    shortName: '残影', evoShortName: '零帧', classLabel: '像素跑车 · 极速',
+    unlockType: 'shard', unlockText: '攒满 30 片「残影」碎片解锁（物资抽卡的载具碎片箱、废件摊机器人）',
+    price: 260000, tier: 4, maxArmor: 160, maxFuel: 130, fuelBurn: 9, baseWarmth: 32, baseAttack: 56, speedBonus: 16, maxTrailers: 1, maxCargo: 72,
+    stockImageUrl: './assets/images/car_px_neon.jpg', evoImageUrl: './assets/images/car_px_neon.jpg',
+    stockModel3dUrl: null, evoModel3dUrl: null,
+    stockQuirk: '从另一个游戏次元闯进来的像素跑车：全游戏最快，品红和青色的像素边线在雪夜里拖出残影。',
+    desc: '低趴的方块跑车，车身每一格像素都在发光。跑得最快，但车身单薄、挂不了几节车厢。',
+    tag: '最快 · 车身薄',
+    branches: [
+      { id: 'px_neon_overclock', name: '超频残影', tag: '极速 · 闪避', desc: '超频像素引擎：极速 +14、战力 +60、车甲 +70，对【掠夺者】战力 +30%！', bonus: { maxArmor: 70, maxFuel: 30, warmth: 10, attack: 60, speedBonus: 14, counterFactions: ['human'] } },
+      { id: 'px_neon_glitch', name: '故障艺术', tag: '乱码护盾 · 专克怪谈', desc: '车身随机闪烁乱码像素干扰怪物：车甲 +110、战力 +54，对【寒渊怪谈】战力 +35%！', bonus: { maxArmor: 110, maxFuel: 30, warmth: 12, attack: 54, speedBonus: 8, counterFactions: ['eldritch'] } },
+    ],
+    t3Upgrade: { id: 't3_px_neon', name: 'T3 · 零帧像素核心', t3Title: '零帧·次元穿梭跑车', scrapCost: 110, chipCost: 5, crystalCost: 3, desc: '车速突破像素刷新率：极速 +12、战力 +100、车甲 +100、全系战力 +18%！', bonus: { maxArmor: 100, attack: 100, warmth: 18, speedBonus: 12, allCounter: 0.18 } },
+  },
+  {
+    id: 'px_mecha', brand: '跨次元', category: 'pixel', pixel: true,
+    stockName: '跨次元 · 方块机甲战车「像素巨像」', evoName: '跨次元 · 终极像素巨像',
+    shortName: '像素巨像', evoShortName: '终极巨像', classLabel: '像素机甲 · 履带重炮',
+    unlockType: 'shard', unlockText: '攒满 30 片「像素巨像」碎片解锁（物资抽卡的载具碎片箱、废件摊机器人）',
+    price: 520000, tier: 5, maxArmor: 370, maxFuel: 230, fuelBurn: 18, baseWarmth: 42, baseAttack: 84, speedBonus: -2, maxTrailers: 3, maxCargo: 160,
+    stockImageUrl: './assets/images/car_px_mecha.jpg', evoImageUrl: './assets/images/car_px_mecha.jpg',
+    stockModel3dUrl: null, evoModel3dUrl: null,
+    stockQuirk: '方块履带底盘加一门像素大炮，前脸的发光眼罩会眨眼。慢，但什么都撞得开。',
+    desc: '一台像从八位机里走出来的履带战车：车甲和火力都是像素车里最强的，开车撞怪最省心。',
+    tag: '最硬 · 撞怪利器',
+    branches: [
+      { id: 'px_mecha_siege', name: '攻城像素炮', tag: '重炮 · 专克机械', desc: '炮塔换成三联像素重炮：战力 +130、车甲 +120，对【失控机械】战力 +35%！', bonus: { maxArmor: 120, maxFuel: 40, warmth: 14, attack: 130, speedBonus: 2, counterFactions: ['mech'] } },
+      { id: 'px_mecha_bulwark', name: '方块壁垒', tag: '铁壁 · 自修', desc: '全车加挂可再生像素装甲块：车甲 +220、战力 +80、每天修甲 +20！', bonus: { maxArmor: 220, maxFuel: 50, warmth: 18, attack: 80, dailyHeal: 20 } },
+    ],
+    t3Upgrade: { id: 't3_px_mecha', name: 'T3 · 巨像核心', t3Title: '终极像素巨像', scrapCost: 140, chipCost: 6, crystalCost: 5, desc: '巨像核心觉醒：车甲 +260、战力 +170、全系战力 +28%！', bonus: { maxArmor: 260, attack: 170, warmth: 30, speedBonus: 4, allCounter: 0.28 } },
+  },
+  {
+    id: 'px_bus', brand: '跨次元', category: 'pixel', pixel: true,
+    stockName: '跨次元 · 八比特校车「存档点」', evoName: '跨次元 · 永久存档方舟',
+    shortName: '存档点', evoShortName: '存档方舟', classLabel: '像素校车 · 车队之家',
+    unlockType: 'shard', unlockText: '攒满 30 片「存档点」碎片解锁（物资抽卡的载具碎片箱、废件摊机器人）',
+    price: 420000, tier: 4, maxArmor: 300, maxFuel: 250, fuelBurn: 16, baseWarmth: 50, baseAttack: 44, speedBonus: 2, maxTrailers: 4, maxCargo: 220,
+    stockImageUrl: './assets/images/car_px_bus.jpg', evoImageUrl: './assets/images/car_px_bus.jpg',
+    stockModel3dUrl: null, evoModel3dUrl: null,
+    stockQuirk: '复古方块校车，一格格像素窗暖光通明，车顶浮着一颗旋转的像素水晶——车队的存档点。',
+    desc: '最暖和、最能装人的像素车：车里铺得下 4 件床被，每天还能回士气，适合长途。',
+    tag: '最暖 · 车队之家',
+    branches: [
+      { id: 'px_bus_home', name: '存档小屋', tag: '暖窝 · 回士气', desc: '车厢改成一格格像素小隔间：车甲 +130、战力 +50、每天士气 +12、产粮 +2！', bonus: { maxArmor: 130, maxFuel: 60, warmth: 30, attack: 50, dailyMorale: 12, dailyFood: 2 } },
+      { id: 'px_bus_checkpoint', name: '移动检查点', tag: '补给站 · 自修', desc: '车顶水晶变成补给信标：车甲 +160、战力 +60、每天修甲 +18、产废铁 +8！', bonus: { maxArmor: 160, maxFuel: 60, warmth: 22, attack: 60, dailyHeal: 18, dailyScrap: 8 } },
+    ],
+    t3Upgrade: { id: 't3_px_bus', name: 'T3 · 永久存档水晶', t3Title: '存档方舟', scrapCost: 130, chipCost: 5, crystalCost: 5, desc: '水晶完全展开：车甲 +220、战力 +120、每天士气 +10、全系战力 +20%！', bonus: { maxArmor: 220, attack: 120, warmth: 36, dailyMorale: 10, allCounter: 0.2 } },
+  },
+  {
+    id: 'px_hover', brand: '跨次元', category: 'pixel', pixel: true,
+    stockName: '跨次元 · 跨次元穿梭车「裂隙」', evoName: '跨次元 · 维度裂隙母舰',
+    shortName: '裂隙', evoShortName: '裂隙母舰', classLabel: '像素飞车 · 悬浮无轮',
+    unlockType: 'shard', unlockText: '攒满 30 片「裂隙」碎片解锁（物资抽卡的载具碎片箱、废件摊机器人）',
+    price: 680000, tier: 5, maxArmor: 230, maxFuel: 160, fuelBurn: 11, baseWarmth: 40, baseAttack: 70, speedBonus: 14, maxTrailers: 1, maxCargo: 96,
+    stockImageUrl: './assets/images/car_px_hover.jpg', evoImageUrl: './assets/images/car_px_hover.jpg',
+    stockModel3dUrl: null, evoModel3dUrl: null,
+    stockQuirk: '没有轮子，离地悬浮，几块像素碎片绕着车身打转——像是从裂开的空间里漏出来的车。',
+    desc: '悬浮着开，雪堆冰面都不打滑；又快又能打，是四台像素车里最稀有的一台。',
+    tag: '悬浮 · 稀有',
+    branches: [
+      { id: 'px_hover_rift', name: '维度裂隙', tag: '相位 · 全克', desc: '打开小型空间裂隙吞噬敌人：战力 +110、车甲 +100，对全四系战力 +20%！', bonus: { maxArmor: 100, maxFuel: 40, warmth: 16, attack: 110, speedBonus: 8, allCounter: 0.2 } },
+      { id: 'px_hover_shell', name: '碎片护壳', tag: '护盾 · 自修', desc: '绕飞的像素碎片合成护壳：车甲 +190、战力 +70、每天修甲 +16！', bonus: { maxArmor: 190, maxFuel: 40, warmth: 20, attack: 70, speedBonus: 4, dailyHeal: 16 } },
+    ],
+    t3Upgrade: { id: 't3_px_hover', name: 'T3 · 维度引擎', t3Title: '维度裂隙母舰', scrapCost: 150, chipCost: 7, crystalCost: 6, desc: '维度引擎点火：战力 +170、车甲 +180、极速 +10、全系战力 +30%！', bonus: { maxArmor: 180, attack: 170, warmth: 30, speedBonus: 10, allCounter: 0.3 } },
   },
 ];
 

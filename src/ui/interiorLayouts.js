@@ -71,6 +71,11 @@ const ROOMS = {
   bus:         [[8.0, 2.4, 2.1], [9.0, 2.4, 2.1], [10.0, 2.45, 2.15]],
   crawler:     [[4.0, 2.3, 2.0], [5.0, 2.4, 2.1], [6.0, 2.5, 2.2]],
   mining_rig:  [[6.0, 3.0, 2.4], [7.5, 3.2, 2.5], [9.0, 3.4, 2.6]],
+  // 跨次元像素车
+  px_neon:     [[1.6, 1.4, 1.0], [2.3, 1.6, 1.4], [2.9, 1.8, 1.7]],
+  px_mecha:    [[4.0, 2.3, 2.0], [5.0, 2.4, 2.1], [6.0, 2.5, 2.2]],
+  px_bus:      [[7.0, 2.3, 2.05], [8.2, 2.4, 2.1], [9.4, 2.45, 2.15]],
+  px_hover:    [[2.2, 1.7, 1.3], [3.2, 1.9, 1.7], [4.0, 2.1, 1.95]],
 };
 const TRAILER_ROOM = [3.8, 2.2, 2.0];
 
@@ -89,6 +94,10 @@ const BRANCH_STYLE = {
   van_vault: 'vault', van_juggernaut: 'military',
   crawler_titan: 'military', crawler_command: 'command',
   rig_dreadnought: 'military', rig_city: 'living',
+  px_neon_overclock: 'tech', px_neon_glitch: 'hunter',
+  px_mecha_siege: 'military', px_mecha_bulwark: 'command',
+  px_bus_home: 'living', px_bus_checkpoint: 'carrier',
+  px_hover_rift: 'tech', px_hover_shell: 'vault',
 };
 
 // 风格：墙、地、窗（slit 观察缝 / window 车窗）、[进化套件, T3 套件]

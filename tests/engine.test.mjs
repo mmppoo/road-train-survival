@@ -117,15 +117,17 @@ function newRunPastPrologue(meta, opts) {
 }
 
 test('v8.0 15款全系载具（含自行车/电动车/三轮车）与16金手指、6行动实景配置完整性', () => {
-  assert.equal(VEHICLE_CATALOG.length, 15);
+  assert.equal(VEHICLE_CATALOG.length, 19); // 15 台写实车 + 4 台跨次元像素车
   assert.equal(GOLDEN_FINGERS.length, 16);
   assert.equal(PREP_MARKETS.length, 6);
   assert.ok(VEHICLE_CATALOG.some((c) => c.id === 'bicycle' && c.category === 'starter'));
   assert.ok(VEHICLE_CATALOG.some((c) => c.id === 'ebike' && c.category === 'starter'));
   assert.ok(VEHICLE_CATALOG.some((c) => c.id === 'tricycle' && c.category === 'starter'));
   for (const car of VEHICLE_CATALOG) {
-    assert.ok(car.stockImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少原厂图`);
-    assert.ok(car.evoImageUrl.endsWith('.jpg') && !car.evoImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少进化图`);
+    if (!car.pixel) {
+      assert.ok(car.stockImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少原厂图`);
+      assert.ok(car.evoImageUrl.endsWith('.jpg') && !car.evoImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少进化图`);
+    } else assert.ok(car.stockImageUrl.endsWith('.jpg'), `${car.id} 缺少写真图`);
     assert.equal(car.branches?.length, 2, `${car.id} 必须包含 2 条分支路线`);
     assert.ok(car.t3Upgrade && car.t3Upgrade.t3Title, `${car.id} 必须包含 T3 终极核心`);
   }
