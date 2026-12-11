@@ -1224,8 +1224,9 @@ export async function createRoadScene3D(container, hooks = {}) {
           for (const sgn of [-1, 1]) {
             const o = src.clone();
             // 板子沿车长拉伸，高度按车高
-            // 锚点里的车宽含后视镜，车身本体约为它的 86%
-            place(o, sgn * (W * 0.43 + (spec.out || 0.03)), H * 0.12, 0, sgn > 0 ? 0 : Math.PI, 1, (H * spec.h) / 0.4, L * 0.62);
+            // 精模锚点的车宽含后视镜，车身本体约为它的 86%；简模给的就是车身宽
+            const half = modelId ? 0.43 : 0.5;
+            place(o, sgn * (W * half + (spec.out || 0.03)), H * 0.12, 0, sgn > 0 ? 0 : Math.PI, 1, (H * spec.h) / 0.4, L * 0.62);
           }
         }
       }).catch(() => {});

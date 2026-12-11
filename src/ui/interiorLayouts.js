@@ -157,7 +157,7 @@ const HAND = {
     props: [
       { id: 'cot', x: 0.08, z: -0.5, rot: 0 },
       { id: 'stove', x: 0.98, z: 0.5, rot: Math.PI },
-      { id: 'crates', x: -0.42, z: 0.56, rot: Math.PI / 2 },
+      { id: 'crates', x: -0.42, z: 0.56, rot: Math.PI / 2, filler: true },
     ],
     rug: { x: 0.15, z: 0.1, w: 1.3, d: 0.8 },
     lamps: [{ x: 0.05, z: -0.2, drop: 0.38, power: 2.6 }],
@@ -230,7 +230,7 @@ export function buildLayout(run, roomKey = 'main') {
   if (!car || !ROOMS[run.carId]) return null;
   const tier = formTier(run);
   const installed = new Set(run.installedUpgrades || []);
-  let L, W, H, wall, floor, windowType, kit, turret = false, title, tierLabel, fillKey = 'trailer';
+  let L, W, H, wall, floor, windowType, kit, turret = false, title, tierLabel, fillKey = 'trailer', hand = null;
 
   if (roomKey !== 'main') {
     const idx = Number(roomKey.slice(1));
@@ -248,9 +248,18 @@ export function buildLayout(run, roomKey = 'main') {
   } else {
     const branch = (car.branches || []).find((b) => b.id === run.evolvedBranch);
     const handKey = `${run.carId}:${run.evolvedBranch}`;
-    if (tier === 1 && HAND[handKey]) return finishHand(HAND[handKey], car, branch, run);
-    [L, W, H] = ROOMS[run.carId][tier];
-    if (tier === 0 || !branch) {
+    // 手调过的形态：家具位置照手调的放，改装件再往空位里加
+    if (tier === 1 && HAND[handKey]) hand = HAND[handKey];
+    [L, W, H] = hand ? [hand.room.L, hand.room.W, hand.room.H] : ROOMS[run.carId][tier];
+    if (hand) {
+      ({ wall, floor } = hand);
+      windowType = hand.window;
+      kit = [];
+      turret = !!hand.turret;
+      title = branch.name;
+      tierLabel = '进化形态';
+      fillKey = null;
+    } else if (tier === 0 || !branch) {
       const styleWall = run.carId === 'tricycle' ? 'canvas' : 'plastic';
       wall = styleWall; floor = run.carId === 'tricycle' ? 'floor_plate' : 'floor_rubber';
       windowType = 'window';
@@ -279,8 +288,18 @@ export function buildLayout(run, roomKey = 'main') {
 
   const placed = [];
   const boxes = [];
-  const rearLimit = -L / 2 + Math.min(0.75, L * 0.18); // 镜头身后留空
+  // 镜头前留一段空地，免得水桶、柜子贴着镜头挡满画面；车厢越长留得越多
+  const rearLimit = -L / 2 + Math.max(0.55, Math.min(0.9, L * 0.22));
+  // 高过膝盖的家具（水桶、沙发、柜子）再往前让一段，镜头前只留矮凳、箱子这类
+  const rearLimitTall = -L / 2 + Math.max(0.55, Math.min(1.25, L * 0.27));
   const sideUsed = { left: 0, right: 0 };
+  if (hand) {
+    for (const p of hand.props) {
+      const [fx, fz] = footprint(PROP_INFO[p.id], p.rot || 0);
+      boxes.push({ x0: p.x - fx / 2, x1: p.x + fx / 2, z0: p.z - fz / 2, z1: p.z + fz / 2 });
+      placed.push({ ...p });
+    }
+  }
 
   function tryPut(id, rot, x, z, extra = {}) {
     const info = PROP_INFO[id];
@@ -344,7 +363,7 @@ export function buildLayout(run, roomKey = 'main') {
 
   let table = null;
   let bar = null;
-  const turretPos = turret ? { x: Math.max(rearLimit + 0.5, Math.min(L / 2 - 0.6, L * 0.08)), z: 0, r: 0.3 } : null;
+  const turretPos = hand?.turret || (turret ? { x: Math.max(rearLimit + 0.5, Math.min(L / 2 - 0.6, L * 0.08)), z: 0, r: 0.3 } : null);
 
   function placeItem(item) {
     if (!PROP_INFO[item.id]) return null;
@@ -385,6 +404,16 @@ export function buildLayout(run, roomKey = 'main') {
     return p;
   }
   for (const item of kit) {
+    // 手调的小车厢放不下改装件时，让出“物资箱”这类可有可无的东西
+    if (hand && !placeItem({ ...item })) {
+      const fi = placed.findIndex((q) => q.filler);
+      if (fi >= 0) {
+        const [fp] = placed.splice(fi, 1); const [fb] = boxes.splice(fi, 1);
+        if (!placeItem({ ...item })) { placed.splice(fi, 0, fp); boxes.splice(fi, 0, fb); }
+      }
+      continue;
+    }
+    if (hand) continue;
     for (const id of item.alts || [item.id]) {
       // 侧墙大件进深超过车宽一半就换下一个候选，免得一张床把过道堵死
       if (item.at === 'side' && (item.alts || []).length > 1 && id !== item.alts[item.alts.length - 1]) {
@@ -399,10 +428,39 @@ export function buildLayout(run, roomKey = 'main') {
   const want = Math.floor((L * W) / 1.35);
   const fillers = FILLERS[fillKey] || FILLERS.trailer;
   let guard = 0;
-  while (placed.length < want && guard++ < 24) {
+  while (fillKey !== null && placed.length < want && guard++ < 24) {
     const id = fillers[guard % fillers.length];
     if (placed.filter((q) => q.id === id).length >= 3) continue;
     placeItem({ id, at: 'side' });
+  }
+  // 摆完后：镜头旁边的高家具（水桶、柜子、沙发）若前面还有空位，就挪过去，免得贴着镜头挡画面
+  if (!hand) {
+    for (let i = 0; i < placed.length; i++) {
+      const p = placed[i];
+      const info = PROP_INFO[p.id];
+      if (info.size[1] <= 0.7 || boxes[i].x0 >= rearLimitTall || Math.abs(p.z) < 0.01) continue;
+      const [fx] = footprint(info, p.rot || 0);
+      const [old] = boxes.splice(i, 1);
+      const [op] = placed.splice(i, 1);
+      let moved = null;
+      for (let x = L / 2 - GAP - fx / 2; x - fx / 2 >= rearLimitTall && !moved; x -= 0.05) {
+        for (const zz of [p.z, -p.z]) {
+          moved = tryPut(p.id, zz === p.z ? p.rot : -(p.rot || 0) + (info.sym || info.alongX ? 2 * (p.rot || 0) : 0), x, zz, Object.fromEntries(Object.entries(op).filter(([k]) => !['id', 'x', 'z', 'rot'].includes(k))));
+          if (moved) break;
+        }
+      }
+      if (moved) {
+        // tryPut 放到了末尾，挪回原位次，保持顺序
+        placed.splice(i, 0, placed.pop());
+        boxes.splice(i, 0, boxes.pop());
+      } else if (['water_tank', 'shelf'].includes(p.id) && placed.some((q) => q.id === 'diesel_heater' || q.id === 'battery_bank')) {
+        // 装了柴暖、蓄电池把屋子挤满时，挪不动的水桶、货架让位，不然正好堵在镜头跟前
+        i--;
+      } else {
+        placed.splice(i, 0, op);
+        boxes.splice(i, 0, old);
+      }
+    }
   }
   for (const p of placed) {
     const info = PROP_INFO[p.id];
@@ -454,20 +512,12 @@ export function buildLayout(run, roomKey = 'main') {
   for (const p of placed) { const n = PROP_INFO[p.id].name; if (!names.includes(n)) names.push(n); }
   if (turret) names.push('炮塔座圈');
 
-  return {
+  const out = {
     title, tierLabel, room: { L, W, H }, wall, floor, window: windowType,
     props: placed, rug, lamps, turret: turretPos, windows, moon, camera,
     facilities: names, rooms: interiorRooms(run),
   };
-}
-
-function finishHand(h, car, branch, run) {
-  const names = [];
-  for (const p of h.props) { const n = PROP_INFO[p.id].name; if (!names.includes(n)) names.push(n); }
-  if (h.turret) names.push('炮塔座圈');
-  return {
-    title: branch?.name || car.evoName, tierLabel: '进化形态', ...h,
-    props: h.props.map((p) => ({ ...p, ...(PROP_INFO[p.id].chimney ? { chimney: true } : {}), ...(PROP_INFO[p.id].fire ? { fire: true } : {}) })),
-    facilities: names, rooms: interiorRooms(run),
-  };
+  // 手调形态：灯、窗、月光、镜头、地毯都用手调的
+  if (hand) Object.assign(out, { rug: hand.rug, lamps: hand.lamps, windows: hand.windows, moon: hand.moon, camera: hand.camera, turret: hand.turret });
+  return out;
 }
