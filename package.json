@@ -1,0 +1,11 @@
+{
+  "name": "road-train-survival",
+  "version": "0.1.0",
+  "description": "《这车我改定了 · 极寒前七天》MVP 可玩原型：灾变前七天囤货重生 + 破车进化为末日陆地公路列车",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 4180",
+    "test": "node --test tests/engine.test.mjs",
+    "build": "node scripts/build-single.mjs"
+  }
+}

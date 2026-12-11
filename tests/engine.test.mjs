@@ -1,0 +1,445 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  VEHICLE_CATALOG,
+  MONSTER_CATALOG,
+  HIGHWAY_SHOPS,
+  ASCENSION_TIERS,
+  WASTELAND_FACTIONS,
+  TECH_TREE,
+  STORY_ARCS_META,
+} from '../src/data/catalog.js';
+import { getNextStoryArcEvent } from '../src/data/storyArcs.js';
+import {
+  TARGET_SANCTUARY_KM,
+  createInitialMeta,
+  createNewRun,
+  abandonRunSafely,
+  serializeRun,
+  deserializeRun,
+  getAscensionConfig,
+  upgradeTechNode,
+  getDailyHuntLimit,
+  getMonsterMasteryBonus,
+  getHighwayOfferCost,
+  enterEndlessMode,
+  getVehicleDisplay,
+  getPrepNews,
+  getEvolutionStatus,
+  getT3Status,
+  evolveVehicle,
+  upgradeVehicleT3,
+  computeVehicleStats,
+  getFactionCounterInfo,
+  armTacticalItem,
+  useNanoRepairKit,
+  getZoneMonsters,
+  startMonsterHunt,
+  buyHighwayShopOffer,
+  setDrivingStance,
+  recruitCrew,
+  talkToCrew,
+  giftCrew,
+  challengeLeaderboardNpc,
+  settleGrudge,
+  claimMileagePass,
+  buyPrepMarketItem,
+  executeCashOut,
+  depositCashToVault,
+  doPrepAction,
+  installChassisUpgrade,
+  attachTrailer,
+  moveTrailerOrder,
+  driveForward,
+  generateRouteChoices,
+  chooseRouteNode,
+  startTacticalCombat,
+  executeCombatTurn,
+  autoResolveCombat,
+  craftTacticalRecipe,
+  getTodayFlashDeal,
+  buyPrepFlashDeal,
+  doPrepHustle,
+  getPrepReadiness,
+  getVehicleUltimate,
+  scavengeStop,
+  chooseEventOption,
+  rollGacha,
+} from '../src/engine/gameEngine.js';
+
+test('v3.0 12款品牌车完整配置完整性（双分支进化 + T3核心）', () => {
+  assert.equal(VEHICLE_CATALOG.length, 12);
+  for (const car of VEHICLE_CATALOG) {
+    assert.ok(car.stockImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少原厂图`);
+    assert.ok(car.evoImageUrl.endsWith('.jpg') && !car.evoImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少进化图`);
+    assert.equal(car.branches?.length, 2, `${car.id} 必须包含 2 条分支路线`);
+    assert.ok(car.t3Upgrade && car.t3Upgrade.t3Title, `${car.id} 必须包含 T3 终极核心`);
+  }
+  assert.equal(MONSTER_CATALOG.length, 16);
+  assert.equal(HIGHWAY_SHOPS.length, 5);
+});
+
+test('v3.0 和平前7天逻辑：原厂车、严禁武装与挂车、恐慌物价递增与防SL刷钱', () => {
+  const meta = createInitialMeta();
+  meta.vaultCash = 100000;
+  const run = createNewRun(meta, { originId: 'demolition', fingerId: 'space', carId: 'cybertruck' });
+  assert.equal(run.phase, 'prep');
+  assert.equal(getVehicleDisplay(run).tierNum, 1);
+  assert.ok(getVehicleDisplay(run).imageUrl.endsWith('car_cybertruck_stock.jpg'));
+
+  // 和平期禁装末日武装/挂车/进化
+  assert.equal(installChassisUpgrade(run, meta, 'flamethrower').ok, false);
+  assert.equal(attachTrailer(run, meta, 'tr_greenhouse').ok, false);
+  assert.equal(evolveVehicle(run, meta).ok, false);
+
+  // 合法民用改装允许
+  assert.equal(installChassisUpgrade(run, meta, 'heater').ok, true);
+
+  // 恐慌物价递增
+  assert.equal(getPrepNews(168).priceMult, 1.0);
+  assert.equal(getPrepNews(96).priceMult, 1.15);
+  assert.equal(getPrepNews(24).priceMult, 1.30);
+
+  // 限次变现 + 防SL托管信托
+  assert.equal(executeCashOut(run, meta, 'co_gadgets').ok, true);
+  if (run.pendingEvent) chooseEventOption(run, meta, 0);
+  assert.equal(executeCashOut(run, meta, 'co_gadgets').ok, false);
+  assert.equal(depositCashToVault(run, meta, 30000).ok, true);
+  assert.equal(meta.vaultCash, 0);
+  abandonRunSafely(run, meta);
+  assert.equal(meta.vaultCash, 100000);
+});
+
+test('v3.0 T1→T2双分支选择→T3终极车魂核心完整三阶进化链路', () => {
+  const meta = createInitialMeta();
+  meta.vaultCash = 420000;
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'supercar' });
+  if (run.pendingEvent) chooseEventOption(run, meta, 0);
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+
+  assert.equal(computeVehicleStats(run, meta).hasLowClearanceRisk, true);
+  run.scrap = 400;
+  run.techChips = 10;
+  run.bioCrystals = 10;
+
+  assert.equal(installChassisUpgrade(run, meta, 'plow').ok, true);
+  assert.equal(installChassisUpgrade(run, meta, 'rail_cannon').ok, true);
+  assert.equal(getEvolutionStatus(run).canEvolve, true);
+
+  // 选择分支 2: 暗夜幻影 · 脉冲超跑
+  const evoRes = evolveVehicle(run, meta, 'sc_phantom');
+  assert.equal(evoRes.ok, true);
+  assert.equal(run.evolvedBranch, 'sc_phantom');
+  assert.equal(getVehicleDisplay(run).tierNum, 2);
+  assert.ok(getVehicleDisplay(run).imageUrl.endsWith('car_supercar.jpg'));
+  assert.equal(computeVehicleStats(run, meta).hasLowClearanceRisk, false);
+
+  // 突破 T3 终极车魂核心！
+  assert.equal(getT3Status(run).canUnlock, true);
+  const t3Res = upgradeVehicleT3(run, meta);
+  assert.equal(t3Res.ok, true);
+  assert.equal(run.t3Unlocked, true);
+  assert.equal(getVehicleDisplay(run).tierNum, 3);
+  assert.ok(meta.unlockedAchievements.includes('ach_t3_core'));
+});
+
+test('v3.0 四大怪物谱系弱点克制、战术炸弹装填、纳米修甲与主动区域狩猎（限2次/天）', () => {
+  const meta = createInitialMeta();
+  meta.vaultCash = 250000;
+  const run = createNewRun(meta, { originId: 'sapper', fingerId: 'space', carId: 'cybertruck' });
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+
+  run.scrap = 300;
+  run.fuel = 100;
+  installChassisUpgrade(run, meta, 'rail_cannon'); // 克制 mech
+  run.items.it_emp = 2;
+  run.items.it_nanokit = 1;
+
+  // 装填 EMP 脉冲雷 -> 对 mech 克制加成飙升
+  const before = getFactionCounterInfo(run, meta, 'mech');
+  assert.equal(armTacticalItem(run, 'it_emp').ok, true);
+  const after = getFactionCounterInfo(run, meta, 'mech');
+  assert.ok(after.bonusPct >= before.bonusPct + 45);
+
+  // 发起区域狩猎（v5.0：直接切入多回合战术车战！）
+  const z1Mons = getZoneMonsters(run.km);
+  assert.ok(z1Mons.length >= 4);
+  const mechMon = z1Mons.find((m) => m.faction === 'mech');
+  assert.equal(startMonsterHunt(run, meta, mechMon.id).ok, true);
+  assert.ok(run.activeCombat);
+  // 战斗中投掷 EMP 脉冲雷清盾并瘫痪敌人，再托管收尾
+  assert.equal(executeCombatTurn(run, meta, 'item', 'it_emp').ok, true);
+  assert.equal(run.items.it_emp, 1);
+  if (run.activeCombat) assert.equal(autoResolveCombat(run, meta).ok, true);
+  assert.equal(run.activeCombat, null);
+
+  // 第 2 次狩猎允许，拉烟脱离后，第 3 次（同天）被限次拦截！
+  assert.equal(startMonsterHunt(run, meta, z1Mons[0].id).ok, true);
+  assert.equal(executeCombatTurn(run, meta, 'flee').ok, true);
+  assert.equal(startMonsterHunt(run, meta, z1Mons[1].id).ok, false);
+
+  // 纳米速修贴片随时回血
+  run.armor = 20;
+  assert.equal(useNanoRepairKit(run, meta).ok, true);
+  assert.ok(run.armor >= 100);
+});
+
+test('v3.0 废土五大特种商店交易（军火/商队/基因诊所/地堡工坊/黑匣典当）', () => {
+  const meta = createInitialMeta();
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+
+  run.scrap = 200;
+  run.goldLoot = 20;
+  run.bioCrystals = 10;
+  run.techChips = 10;
+
+  // 1. 军火黑市买燃烧弹
+  assert.equal(buyHighwayShopOffer(run, meta, 'shop_arms', 'arm_thermite').ok, true);
+  assert.equal(run.items.it_thermite, 2);
+
+  // 2. 基因诊所买永久战力强化
+  const pow0 = computeVehicleStats(run, meta).combatPower;
+  assert.equal(buyHighwayShopOffer(run, meta, 'shop_bio', 'bio_power').ok, true);
+  assert.equal(computeVehicleStats(run, meta).combatPower, pow0 + 18);
+
+  // 3. 地堡工坊买限量挂钩扩容（限1次）
+  const maxTr0 = computeVehicleStats(run, meta).maxTrailers;
+  assert.equal(buyHighwayShopOffer(run, meta, 'shop_garage', 'gar_hitch').ok, true);
+  assert.equal(computeVehicleStats(run, meta).maxTrailers, maxTr0 + 1);
+  assert.equal(buyHighwayShopOffer(run, meta, 'shop_garage', 'gar_hitch').ok, false);
+
+  // 4. 黑匣典当行买跨世离岸黄金凭证写入托管信托
+  const trust0 = run.pendingVaultDeposit;
+  assert.equal(buyHighwayShopOffer(run, meta, 'shop_blackbox', 'bb_trust_bond').ok, true);
+  assert.equal(run.pendingVaultDeposit, trust0 + 45000);
+
+  // 5. 流浪商队买柴油并触发 5 次交易成就
+  assert.equal(buyHighwayShopOffer(run, meta, 'shop_supply', 'sup_fuel_scrap').ok, true);
+  assert.ok(meta.unlockedAchievements.includes('ach_shop_5'));
+});
+
+test('v3.0 单局序列化读档、公路防无限搜刮、羁绊与 S+ 真结局结算', () => {
+  const meta = createInitialMeta();
+  meta.vaultCash = 1100000;
+  meta.fingerLevels.chrono = 1;
+  meta.trailerBlueprints.tr_reactor = 1;
+  meta.trailerBlueprints.tr_railgun = 1;
+  meta.trailerBlueprints.tr_greenhouse = 1;
+
+  const run = createNewRun(meta, { originId: 'professor', fingerId: 'chrono', carId: 'mining_rig' });
+  assert.equal(run.carId, 'mining_rig');
+  assert.ok(meta.unlockedAchievements.includes('ach_mining_rig'));
+  if (run.pendingEvent) chooseEventOption(run, meta, 0);
+
+  run.bioCrystals = 5;
+  run.techChips = 4;
+  const restored = deserializeRun(JSON.parse(JSON.stringify(serializeRun(run))));
+  assert.equal(restored.bioCrystals, 5);
+  assert.equal(restored.techChips, 4);
+
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  run.fuel = 100;
+  assert.equal(scavengeStop(run, meta).ok, true);
+  assert.equal(scavengeStop(run, meta).ok, false);
+
+  run.scrap = 300;
+  assert.equal(attachTrailer(run, meta, 'tr_reactor').ok, true);
+  assert.equal(attachTrailer(run, meta, 'tr_greenhouse').ok, true);
+  assert.equal(attachTrailer(run, meta, 'tr_railgun').ok, true);
+  moveTrailerOrder(run, meta, 2, -1);
+  assert.ok(computeVehicleStats(run, meta).activeSynergies.some((s) => s.id === 'syn_overclock'));
+
+  run.fuel = 500;
+  run.food = 100;
+  run.armor = 500;
+  run.hasWeatherTruth = true;
+  run.km = TARGET_SANCTUARY_KM - 5;
+  run.pendingEvent = null;
+  const fin = driveForward(run, meta);
+  assert.equal(fin.ended, true);
+  assert.equal(run.ending.grade, 'S+');
+});
+
+test('空投箱抽卡硬保底', () => {
+  const meta = createInitialMeta();
+  meta.supplyKeys = 40;
+  assert.ok(rollGacha(meta, 'supply', 40).results.some((d) => d.rarity === 'gold' || d.rarity === 'red'));
+  meta.blackboxKeys = 30;
+  assert.ok(rollGacha(meta, 'blackbox', 30).results.some((d) => d.rarity === 'red' || d.rarity === 'gold'));
+});
+
+test('v4.0 6条连贯故事链前后因果记忆 + 势力声望折扣 + 跨世科技树 + 灾变解锁 + 无尽极夜远征', () => {
+  assert.equal(ASCENSION_TIERS.length, 11);
+  assert.equal(WASTELAND_FACTIONS.length, 4);
+  assert.equal(TECH_TREE.length, 12);
+  assert.equal(STORY_ARCS_META.length, 6);
+
+  const meta = createInitialMeta();
+  meta.runs = 2; // 触发第 2 世+ 的轮回故事链
+  meta.blueprintPts = 30;
+  assert.equal(upgradeTechNode(meta, 'tc_hunt_license').ok, true);
+  assert.equal(getDailyHuntLimit(meta), 3);
+  assert.equal(upgradeTechNode(meta, 'tc_rep_start').ok, true);
+
+  const run = createNewRun(meta, { originId: 'demolition', fingerId: 'space', carId: 'wuling', ascension: 0 });
+  assert.equal(run.rep.caravan, 8);
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0); // 溅黑雪 -> 设 worldFlags.ex_abandoned = true!
+  assert.equal(run.worldFlags.ex_abandoned, true);
+
+  // 验证商盟声望 >= 30 享受废土商店 8 折
+  const armsOffer = HIGHWAY_SHOPS[0].offers[0];
+  const costBefore = getHighwayOfferCost(run, meta, 'shop_arms', armsOffer);
+  run.rep.caravan = 35;
+  const costAfter = getHighwayOfferCost(run, meta, 'shop_arms', armsOffer);
+  assert.ok(costAfter < costBefore);
+
+  // 验证主线故事链 1→2→3 因果联动（前置线索解锁零伤破解选项）
+  run.km = 100;
+  const m1 = getNextStoryArcEvent(run, meta);
+  assert.equal(m1.id, 'arc_meteor_s1');
+  run.pendingEvent = m1;
+  chooseEventOption(run, meta, 0);
+  assert.equal(run.worldFlags.meteor_trace, true);
+
+  run.km = 245;
+  const m2 = getNextStoryArcEvent(run, meta);
+  assert.equal(m2.id, 'arc_meteor_s2');
+  assert.ok(m2.choices[0].label.includes('前置线索联动'));
+  run.pendingEvent = m2;
+  chooseEventOption(run, meta, 0);
+  assert.equal(run.worldFlags.coldcore_freq, true);
+
+  // 验证复仇链第 3 幕记住第 8 天放逐选择
+  run.arcProgress.arc_bio = 1;
+  run.arcProgress.arc_faction = 1;
+  run.arcProgress.arc_loop = 1;
+  run.km = 445;
+  const g3 = getNextStoryArcEvent(run, meta);
+  assert.equal(g3.id, 'arc_grudge_s3');
+  assert.ok(g3.title.includes('林薇薇联手周豪设伏复仇'));
+
+  // 验证通关 1000km 解锁灾变 1 级，并一键开启无尽极夜远征！
+  run.fuel = 500;
+  run.food = 100;
+  run.armor = 500;
+  run.km = TARGET_SANCTUARY_KM - 5;
+  run.pendingEvent = null;
+  const fin = driveForward(run, meta);
+  assert.equal(fin.ended, true);
+  assert.equal(run.ending.canEnterEndless, true);
+  assert.equal(meta.maxAscensionUnlocked, 1);
+
+  const endRes = enterEndlessMode(run, meta);
+  assert.equal(endRes.ok, true);
+  assert.equal(run.endlessMode, true);
+  assert.equal(run.phase, 'highway');
+  run.km = 1260;
+  driveForward(run, meta);
+  assert.equal(run.pendingEvent?.id, 'endless_boss_1');
+});
+
+test('v5.0 真实失温热力学、货舱超载、3选1分支路线、守关Boss不可绕过与多回合打断车战', () => {
+  const meta = createInitialMeta();
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+
+  // 1. 裸车无柴暖在 -42℃ 下车内必零下失温！
+  const coldStats = computeVehicleStats(run, meta);
+  assert.ok(coldStats.insideTemp < 0, `裸五菱第8天车内温度应 < 0℃，实际 ${coldStats.insideTemp}`);
+
+  // 2. 货舱超载物理惩罚（五菱 maxCargo=52，塞满废铁必触发超载 +25% 油耗！）
+  const burnBefore = coldStats.fuelBurn;
+  run.scrap = 300;
+  const overStats = computeVehicleStats(run, meta);
+  assert.equal(overStats.isOverloaded, true);
+  assert.ok(overStats.fuelBurn > burnBefore, '超载必须增加油耗');
+
+  // 3. 3选1 分支路线图生成与节点选择
+  const nodes = generateRouteChoices(run, meta);
+  assert.equal(nodes.length, 3);
+  run.routeChoices = nodes;
+  const rRes = chooseRouteNode(run, meta, 1); // 废弃油库
+  assert.equal(rRes.ok, true);
+
+  // 4. 守关 Boss 封锁线不可被避风驿站绕过
+  run.pendingEvent = null;
+  run.activeCombat = null;
+  run.km = 175;
+  run.fuel = 80;
+  run.armor = 100;
+  run.routeChoices = [
+    { id: 'oasis', kind: 'oasis', title: '避风驿站', kmDelta: 10, fuelMult: 0.85, desc: 'test' },
+  ];
+  chooseRouteNode(run, meta, 0);
+  assert.ok(run.pendingEvent && run.pendingEvent.isBoss, '即使选避风驿站也不可绕过 180km 战区守关 Boss！');
+
+  // 5. 多回合战术车战：蓄力重击被【破冰冲撞】精准打断零掉血
+  run.pendingEvent = null;
+  startTacticalCombat(run, meta, {
+    title: '测试机甲', enemyName: '测试炮蛛', faction: 'mech', isBoss: false, power: 50, rewards: { techChips: 2 },
+  });
+  run.activeCombat.intent = { type: 'heavy', dmg: 40, label: '蓄力重击' };
+  run.installedUpgrades.push('plow'); // 撞角零反震
+  const hpBefore = run.armor;
+  const turnRes = executeCombatTurn(run, meta, 'ram');
+  assert.equal(turnRes.ok, true);
+  assert.equal(run.armor, hpBefore, '有撞角并打断蓄力重击时本回合应零掉血！');
+});
+
+test('v6.0 座驾过载绝技、异常状态(灼烧/感电/破绽)、Boss半血二阶段、车载工作台手搓与前7天捡漏急单', () => {
+  const meta = createInitialMeta();
+  const run = createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
+
+  // 1. 前7天生存体检、每日捡漏与急单包车货运
+  const ready0 = getPrepReadiness(run, meta);
+  assert.equal(ready0.hasWarmth, false);
+  const deal = getTodayFlashDeal(run);
+  assert.ok(deal && !deal.bought);
+  const cashBeforeDeal = run.cash;
+  assert.equal(buyPrepFlashDeal(run, meta).ok, true);
+  assert.equal(cashBeforeDeal - run.cash, deal.cost, '限时捡漏应按原价*(1-折扣)扣款而非错误乘以0');
+  assert.equal(getTodayFlashDeal(run).bought, true);
+
+  const cash0 = run.cash;
+  assert.equal(doPrepHustle(run, meta).ok, true);
+  assert.ok(run.cash > cash0 + 9000);
+
+  // 2. 进第8天：车载工作台手搓燃烧弹
+  if (run.pendingEvent) chooseEventOption(run, meta, 0);
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  run.scrap = 60;
+  const th0 = run.items.it_thermite || 0;
+  assert.equal(craftTacticalRecipe(run, meta, 'cr_thermite').ok, true);
+  assert.equal(run.items.it_thermite, th0 + 2);
+
+  // 3. 多回合车战：打断重击挂【破绽】 + 过载 100% 释放座驾专属绝技 + Boss 半血二阶段狂暴！
+  assert.equal(getVehicleUltimate('supercar').id, 'drift_barrage');
+  assert.equal(getVehicleUltimate('mining_rig').id, 'dreadnought_salvo');
+  run.fuel = 50;
+  run.armor = 100;
+  startTacticalCombat(run, meta, {
+    title: '测试Boss', enemyName: '测试霸主', faction: 'human', isBoss: true, power: 80, rewards: { goldLoot: 3 },
+  });
+  run.activeCombat.intent = { type: 'heavy', dmg: 30, label: '蓄力重击' };
+  executeCombatTurn(run, meta, 'ram');
+  assert.ok(run.activeCombat.statuses.exposed >= 1, '撞击打断重击必须挂上【破绽】状态');
+  assert.ok(run.activeCombat.overdrive >= 40, '打断重击应充能 >= 40%');
+
+  // 满充能释放绝技并把 Boss 打进半血触发二阶段狂暴！
+  run.activeCombat.overdrive = 100;
+  run.activeCombat.enemyHp = Math.round(run.activeCombat.enemyMaxHp * 0.55);
+  executeCombatTurn(run, meta, 'ult');
+  if (run.activeCombat) {
+    assert.equal(run.activeCombat.phase2Triggered, true, 'Boss 半血以下必须触发二阶段狂暴');
+    assert.equal(run.activeCombat.intent.type, 'heavy', 'Boss 二阶段应预告毁灭蓄力重击');
+  }
+});

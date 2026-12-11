@@ -1,0 +1,3028 @@
+// 《这车我改定了 · 极寒前七天》v2.0 逻辑严密引擎（纯 JS 无 DOM 依赖）
+// 严密逻辑与防漏洞机制：
+// 1) 和平前7天只售民用原厂车 + 只准合法民用改装；第8天进入末日后解锁武装改装、拖挂车厢与「全车末日重装爆改进化」
+// 2) 前7天恐慌物价递增（D1-3 1.0x / D4-5 1.15x / D6-7 1.30x）
+// 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
+// 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
+
+import {
+  SCENE_ASSETS,
+  HIGHWAY_ZONES,
+  DRIVING_STANCES,
+  PREP_NEWS_TICKER,
+  CASH_OUT_OPTIONS,
+  ORIGINS,
+  VEHICLE_CATALOG,
+  MONSTER_FACTIONS,
+  MONSTER_CATALOG,
+  TACTICAL_ITEMS,
+  HIGHWAY_SHOPS,
+  PREP_MARKETS,
+  HEIRLOOM_UPGRADES,
+  CREW_CATALOG,
+  GOLDEN_FINGERS,
+  CHASSIS_UPGRADES,
+  TRAILER_CATALOG,
+  TRAILER_SYNERGIES,
+  DISASTER_TIMELINE,
+  MILEAGE_PASS,
+  LEADERBOARD_NPCS,
+  ACHIEVEMENTS,
+  GACHA_POOLS,
+  ASCENSION_TIERS,
+  WASTELAND_FACTIONS,
+  TECH_TREE,
+  STORY_ARCS_META,
+  VEHICLE_ULTIMATES,
+  HIGHWAY_WEATHERS,
+  CRAFT_RECIPES,
+  PREP_FLASH_DEALS,
+  ROGUELITE_RELICS,
+  RUN_BOUNTIES_DEF,
+} from '../data/catalog.js';
+import {
+  PLAYER_MIRRORS,
+  WRECK_NOTES,
+  PREP_EVENTS,
+  HIGHWAY_EVENTS,
+  buildDay8ClimaxEvent,
+  buildPrestigeCarEvent,
+  buildZoneBossEvent,
+  buildMirrorEncounterEvent,
+  buildWreckEvent,
+  buildMonsterEncounterEvent,
+} from '../data/events.js';
+import { getNextStoryArcEvent } from '../data/storyArcs.js';
+
+export const TARGET_SANCTUARY_KM = 1000;
+export const EVOLVE_SCRAP_COST = 45;
+export const EVOLVE_MIN_MILITARY_MODS = 2;
+
+export function createInitialMeta() {
+  return {
+    runs: 0,
+    bestKm: 0,
+    bestDay: 0,
+    bestSpeedrunDays: 0,
+    totalKm: 0,
+    pvpWins: 0,
+    vaultCash: 0,
+    reincarnationPts: 2,
+    heirlooms: {
+      hl_trust: 0,
+      hl_discount: 0,
+      hl_gold_sense: 0,
+      hl_hitch_mem: 0,
+      hl_armor_mem: 0,
+      hl_key_vault: 0,
+    },
+    ownedCars: ['wuling'],
+    evolvedCars: [],
+    t3Cars: [],
+    unlockedBranches: [],
+    discoveredMonsters: [],
+    monsterKillCounts: {},
+    completedArcs: [],
+    totalMonsterKills: 0,
+    totalShopTrades: 0,
+    blueprintPts: 4,
+    techLevels: {},
+    maxAscensionUnlocked: 0,
+    bestAscensionCleared: -1,
+    supplyKeys: 4,
+    blackboxKeys: 1,
+    pity: {
+      supplyPurple: 0,
+      supplyGold: 0,
+      blackboxPurple: 0,
+      blackboxGold: 0,
+    },
+    fingerLevels: {
+      space: 1,
+      blackbox: 1,
+      workbench: 0,
+      radio: 0,
+      appraiser: 0,
+      contract: 0,
+      swarm: 0,
+      gene: 0,
+      rebate: 0,
+      chrono: 0,
+    },
+    fingerShards: {},
+    trailerBlueprints: {
+      tr_greenhouse: 1,
+      tr_foundry: 1,
+    },
+    trailerShards: {},
+    intel: [],
+    unlockedAchievements: [],
+    unlockedEndings: [],
+    claimedPassKm: [],
+    defeatedLeaderboardIds: [],
+    firstTopupClaimed: false,
+  };
+}
+
+export function normalizeMeta(saved) {
+  const base = createInitialMeta();
+  if (!saved || typeof saved !== 'object') return base;
+  return {
+    ...base,
+    ...saved,
+    heirlooms: { ...base.heirlooms, ...(saved.heirlooms || {}) },
+    ownedCars: Array.isArray(saved.ownedCars) ? Array.from(new Set(['wuling', ...saved.ownedCars])) : ['wuling'],
+    evolvedCars: Array.isArray(saved.evolvedCars) ? Array.from(new Set(saved.evolvedCars)) : [],
+    t3Cars: Array.isArray(saved.t3Cars) ? Array.from(new Set(saved.t3Cars)) : [],
+    unlockedBranches: Array.isArray(saved.unlockedBranches) ? Array.from(new Set(saved.unlockedBranches)) : [],
+    discoveredMonsters: Array.isArray(saved.discoveredMonsters) ? Array.from(new Set(saved.discoveredMonsters)) : [],
+    monsterKillCounts: { ...(saved.monsterKillCounts || {}) },
+    completedArcs: Array.isArray(saved.completedArcs) ? Array.from(new Set(saved.completedArcs)) : [],
+    totalMonsterKills: Number(saved.totalMonsterKills) || 0,
+    totalShopTrades: Number(saved.totalShopTrades) || 0,
+    blueprintPts: Number.isFinite(saved.blueprintPts) ? saved.blueprintPts : base.blueprintPts,
+    techLevels: { ...(saved.techLevels || {}) },
+    maxAscensionUnlocked: Math.max(0, Math.min(10, Number(saved.maxAscensionUnlocked) || 0)),
+    bestAscensionCleared: Number.isFinite(saved.bestAscensionCleared) ? saved.bestAscensionCleared : -1,
+    pity: { ...base.pity, ...(saved.pity || {}) },
+    fingerLevels: { ...base.fingerLevels, ...(saved.fingerLevels || {}) },
+    fingerShards: { ...(saved.fingerShards || {}) },
+    trailerBlueprints: { ...base.trailerBlueprints, ...(saved.trailerBlueprints || {}) },
+    trailerShards: { ...(saved.trailerShards || {}) },
+    intel: Array.isArray(saved.intel) ? Array.from(new Set(saved.intel)) : [],
+    unlockedAchievements: Array.isArray(saved.unlockedAchievements) ? Array.from(new Set(saved.unlockedAchievements)) : [],
+    unlockedEndings: Array.isArray(saved.unlockedEndings) ? Array.from(new Set(saved.unlockedEndings)) : [],
+    claimedPassKm: Array.isArray(saved.claimedPassKm) ? Array.from(new Set(saved.claimedPassKm)) : [],
+    defeatedLeaderboardIds: Array.isArray(saved.defeatedLeaderboardIds) ? Array.from(new Set(saved.defeatedLeaderboardIds)) : [],
+  };
+}
+
+// 序列化/反序列化进行中的单局，防止浏览器刷新丢档
+export function serializeRun(run) {
+  if (!run || run.phase === 'ended') return null;
+  return {
+    ...run,
+    intel: Array.from(run.intel || []),
+    pendingEvent: null, // 读档后清空瞬时弹窗避免函数引用丢失
+  };
+}
+
+export function deserializeRun(raw) {
+  if (!raw || typeof raw !== 'object' || raw.phase === 'ended') return null;
+  return {
+    ...raw,
+    intel: new Set(Array.isArray(raw.intel) ? raw.intel : []),
+    usedCashOuts: Array.isArray(raw.usedCashOuts) ? raw.usedCashOuts : [],
+    recentEventIds: Array.isArray(raw.recentEventIds) ? raw.recentEventIds : [],
+    boughtShopOffers: Array.isArray(raw.boughtShopOffers) ? raw.boughtShopOffers : [],
+    items: { it_thermite: 0, it_emp: 0, it_ap_shell: 0, it_flare: 0, it_nanokit: 0, ...(raw.items || {}) },
+    shopBuffs: { attack: 0, maxArmor: 0, warmth: 0, maxTrailers: 0, speedBonus: 0, fuelSave: 0, ...(raw.shopBuffs || {}) },
+    bioCrystals: Number(raw.bioCrystals) || 0,
+    techChips: Number(raw.techChips) || 0,
+    evolvedBranch: raw.evolvedBranch || null,
+    t3Unlocked: !!raw.t3Unlocked,
+    ascension: Math.max(0, Math.min(10, Number(raw.ascension) || 0)),
+    endlessMode: !!raw.endlessMode,
+    endlessRing: Number(raw.endlessRing) || 0,
+    worldFlags: { ...(raw.worldFlags || {}) },
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0, ...(raw.arcProgress || {}) },
+    rep: { caravan: 0, military: 0, survivor: 0, syndicate: 0, ...(raw.rep || {}) },
+    armedItemId: null,
+    activeCombat: raw.activeCombat && typeof raw.activeCombat === 'object'
+      ? {
+          ...raw.activeCombat,
+          overdrive: Number(raw.activeCombat.overdrive) || 0,
+          statuses: { burn: 0, shock: 0, exposed: 0, ...(raw.activeCombat.statuses || {}) },
+          logs: Array.isArray(raw.activeCombat.logs) ? raw.activeCombat.logs : [],
+        }
+      : null,
+    routeChoices: Array.isArray(raw.routeChoices) ? raw.routeChoices : [],
+    weatherId: raw.weatherId || 'clear_ice',
+    nextWeatherId: raw.nextWeatherId || 'blizzard_spike',
+    boughtFlashDeals: Array.isArray(raw.boughtFlashDeals) ? raw.boughtFlashDeals : [],
+    prepHustleCount: Number(raw.prepHustleCount) || 0,
+    relics: Array.isArray(raw.relics) ? raw.relics : [],
+    pendingRelicChoices: Array.isArray(raw.pendingRelicChoices) ? raw.pendingRelicChoices : [],
+    devourKills: Number(raw.devourKills) || 0,
+    bounties: Array.isArray(raw.bounties) && raw.bounties.length > 0
+      ? raw.bounties
+      : RUN_BOUNTIES_DEF.map((b) => ({ id: b.id, progress: 0, claimed: false })),
+    lastDamageSource: raw.lastDamageSource || null,
+    pendingEvent: null,
+  };
+}
+
+export function getAscensionConfig(level = 0) {
+  const idx = Math.max(0, Math.min(ASCENSION_TIERS.length - 1, Math.floor(Number(level) || 0)));
+  return ASCENSION_TIERS[idx];
+}
+
+export function getTechLevel(meta, techId) {
+  return Number(meta?.techLevels?.[techId] || 0);
+}
+
+export function upgradeTechNode(meta, techId) {
+  const node = TECH_TREE.find((t) => t.id === techId);
+  if (!node) return { ok: false, msg: '未找到该科技节点' };
+  const cur = getTechLevel(meta, techId);
+  if (cur >= node.maxLv) return { ok: false, msg: '该科技已研发至满级' };
+  const cost = node.baseCost + cur * 3;
+  if ((meta.blueprintPts || 0) < cost) {
+    return { ok: false, msg: `蓝图积分不足（需 ${cost}，当前 ${meta.blueprintPts || 0}）` };
+  }
+  meta.blueprintPts -= cost;
+  meta.techLevels[techId] = cur + 1;
+  return { ok: true, msg: `跨世科技【${node.name}】突破至 Lv.${cur + 1}！` };
+}
+
+export function getDailyHuntLimit(meta) {
+  return 2 + getTechLevel(meta, 'tc_hunt_license');
+}
+
+export function getMonsterMasteryBonus(meta, monsterId) {
+  const kills = Number(meta?.monsterKillCounts?.[monsterId] || 0);
+  if (kills >= 15) return { level: 2, bonus: 0.20, kills, label: '猎杀大师 +20%' };
+  if (kills >= 5) return { level: 1, bonus: 0.10, kills, label: '猎杀精通 +10%' };
+  return { level: 0, bonus: 0, kills, label: kills > 0 ? `已杀 ${kills} 次` : '' };
+}
+
+export function getZoneForKm(km) {
+  for (let i = HIGHWAY_ZONES.length - 1; i >= 0; i--) {
+    if (km >= HIGHWAY_ZONES[i].kmStart) return HIGHWAY_ZONES[i];
+  }
+  return HIGHWAY_ZONES[0];
+}
+
+export function getPrepNews(hoursLeft) {
+  for (const n of PREP_NEWS_TICKER) {
+    if (hoursLeft >= n.minHours) return n;
+  }
+  return PREP_NEWS_TICKER[PREP_NEWS_TICKER.length - 1];
+}
+
+export function getVehicleDisplay(run) {
+  const car = getStarterCar(run.carId);
+  const evo = !!run.evolved;
+  const t3 = !!run.t3Unlocked;
+  const branch = evo ? (car.branches?.find((b) => b.id === run.evolvedBranch) || car.branches?.[0] || null) : null;
+  const name = t3 && car.t3Upgrade
+    ? car.t3Upgrade.t3Title
+    : evo
+      ? (branch ? `${car.brand} · ${branch.name}` : car.evoName)
+      : car.stockName;
+  const shortName = t3
+    ? `${car.evoShortName}·T3`
+    : evo
+      ? (branch ? branch.name : car.evoShortName)
+      : car.shortName;
+  return {
+    brand: car.brand,
+    name,
+    shortName,
+    tierLabel: t3 ? 'T3 终极觉醒' : evo ? 'T2 分支重装' : 'T1 原厂',
+    tierNum: t3 ? 3 : evo ? 2 : 1,
+    branch,
+    t3Upgrade: car.t3Upgrade || null,
+    imageUrl: evo ? car.evoImageUrl : car.stockImageUrl,
+    model3dUrl: evo ? car.evoModel3dUrl : car.stockModel3dUrl,
+    evolved: evo,
+    t3Unlocked: t3,
+    stockQuirk: car.stockQuirk,
+    lowGroundClearance: !!car.lowGroundClearance,
+  };
+}
+
+export function getShopDiscount(run, meta) {
+  const origin = ORIGINS.find((o) => o.id === run?.originId);
+  const hlLv = meta?.heirlooms?.hl_discount || 0;
+  return Math.min(0.55, (origin?.carDiscount || 0) * 0.5 + hlLv * 0.07);
+}
+
+export function getCarPrice(carId, originId, meta, hoursLeft = 168) {
+  const car = getStarterCar(carId);
+  const origin = ORIGINS.find((o) => o.id === originId);
+  const hlLv = meta?.heirlooms?.hl_discount || 0;
+  const disc = Math.min(0.55, (origin?.carDiscount || 0) + hlLv * 0.07);
+  // 第 6～7 天恐慌期车价也微涨 10%，但开局选车保持原价
+  const surge = hoursLeft < 49 ? 1.1 : 1.0;
+  return Math.max(5000, Math.round(car.price * (1 - disc) * surge));
+}
+
+export function upgradeHeirloom(meta, hlId) {
+  const hl = HEIRLOOM_UPGRADES.find((h) => h.id === hlId);
+  if (!hl) return { ok: false, msg: '未找到该遗产天赋' };
+  const cur = meta.heirlooms[hlId] || 0;
+  if (cur >= hl.maxLv) return { ok: false, msg: '已升至满级' };
+  const cost = hl.baseCost + cur * 2;
+  if ((meta.reincarnationPts || 0) < cost) {
+    return { ok: false, msg: `轮回点不足（需 ${cost} 点，当前 ${meta.reincarnationPts || 0} 点）` };
+  }
+  meta.reincarnationPts -= cost;
+  meta.heirlooms[hlId] = cur + 1;
+  return { ok: true, msg: `永久天赋【${hl.name}】升至 Lv.${cur + 1}` };
+}
+
+export function claimMileagePass(meta, km) {
+  const tier = MILEAGE_PASS.find((m) => m.km === km);
+  if (!tier) return { ok: false, msg: '无效档位' };
+  if (meta.bestKm < km) return { ok: false, msg: `最远里程尚未达到 ${km}km` };
+  if (meta.claimedPassKm.includes(km)) return { ok: false, msg: '该档位已领取' };
+  meta.claimedPassKm.push(km);
+  if (tier.supplyKeys) meta.supplyKeys += tier.supplyKeys;
+  if (tier.blackboxKeys) meta.blackboxKeys += tier.blackboxKeys;
+  if (tier.vaultCash) meta.vaultCash += tier.vaultCash;
+  if (tier.pts) meta.reincarnationPts += tier.pts;
+  return { ok: true, msg: `已领取里程战令【${tier.label}】：${tier.rewardText}` };
+}
+
+export function checkMilestoneUnlocks(meta) {
+  const unlocked = [];
+  for (const f of GOLDEN_FINGERS) {
+    if (f.unlockType !== 'milestone') continue;
+    if ((meta.fingerLevels[f.id] || 0) > 0) continue;
+    let ok = false;
+    if (f.milestoneKm && meta.totalKm >= f.milestoneKm) ok = true;
+    else if (f.milestoneDay && meta.bestDay >= f.milestoneDay) ok = true;
+    else if (f.milestoneRuns && meta.runs >= f.milestoneRuns) ok = true;
+    else if (f.milestonePvp && meta.pvpWins >= f.milestonePvp) ok = true;
+    if (ok) {
+      meta.fingerLevels[f.id] = 1;
+      unlocked.push(f.name);
+    }
+  }
+  return unlocked;
+}
+
+export function checkAchievements(run, meta) {
+  const newly = [];
+  const grant = (id) => {
+    if (meta.unlockedAchievements.includes(id)) return;
+    const ach = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!ach) return;
+    meta.unlockedAchievements.push(id);
+    if (ach.rewardKeys) meta.supplyKeys += ach.rewardKeys;
+    if (ach.rewardBB) meta.blackboxKeys += ach.rewardBB;
+    if (ach.rewardPts) meta.reincarnationPts += ach.rewardPts;
+    if (ach.rewardBP) meta.blueprintPts = (meta.blueprintPts || 0) + ach.rewardBP;
+    newly.push(ach.name);
+  };
+
+  if (run) {
+    if (run.day >= 8) grant('ach_first_day8');
+    if (run.evolved) grant('ach_evolve');
+    if (run.t3Unlocked) grant('ach_t3_core');
+    if (run.originId === 'worker' && run.day >= 20) grant('ach_worker_hero');
+    if (run.carId === 'supercar') {
+      grant('ach_supercar');
+      if (run.evolved) grant('ach_supercar_evo');
+    }
+    if (run.carId === 'crawler') grant('ach_crawler');
+    if (run.carId === 'mining_rig') grant('ach_mining_rig');
+    if (run.trailers.length >= 2) grant('ach_train_2');
+    if (run.trailers.length >= 4) grant('ach_train_4');
+    const syns = getActiveSynergies(run.trailers);
+    if (syns.length >= 1) grant('ach_synergy');
+    if (syns.some((s) => s.id === 'syn_overclock')) grant('ach_overclock');
+    if (run.slappedDay8) grant('ach_slap_ex');
+    if (run.bunkerOpenedWithCode) grant('ach_bunker');
+    if (run.auctionTrapDone) grant('ach_auction_trap');
+    if (run.crew.length >= 3) grant('ach_crew_3');
+    if ((run.goldLoot || 0) >= 10) grant('ach_gold_10');
+    if (run.km >= 380) grant('ach_zone3');
+    if (run.km >= 600) grant('ach_zone4');
+    if (run.km >= 1500) grant('ach_endless_1500');
+    if (run.worldFlags?.meteor_arc_done) {
+      grant('ach_arc_meteor');
+      if (!meta.completedArcs.includes('arc_meteor')) meta.completedArcs.push('arc_meteor');
+    }
+    if (run.worldFlags?.zhou_arc_done) {
+      grant('ach_arc_zhou');
+      if (!meta.completedArcs.includes('arc_zhou')) meta.completedArcs.push('arc_zhou');
+    }
+    if (run.worldFlags?.grudge_arc_done) {
+      grant('ach_arc_grudge');
+      if (!meta.completedArcs.includes('arc_grudge')) meta.completedArcs.push('arc_grudge');
+    }
+    if (run.worldFlags?.bio_arc_done) {
+      grant('ach_arc_bio');
+      if (!meta.completedArcs.includes('arc_bio')) meta.completedArcs.push('arc_bio');
+    }
+    if ((run.arcProgress?.arc_faction || 0) >= 3 && !meta.completedArcs.includes('arc_faction')) {
+      meta.completedArcs.push('arc_faction');
+    }
+    if ((run.arcProgress?.arc_loop || 0) >= 2 && !meta.completedArcs.includes('arc_loop')) {
+      meta.completedArcs.push('arc_loop');
+    }
+    if (Object.values(run.rep || {}).some((v) => v >= 60)) grant('ach_rep_60');
+    if (run.ending?.victory) {
+      grant('ach_victory');
+      if (run.hasWeatherTruth) grant('ach_truth');
+      if (run.day <= 40) grant('ach_speedrun');
+      if ((run.ascension || 0) >= 3) grant('ach_asc_3');
+      if ((run.ascension || 0) >= 6) grant('ach_asc_6');
+      if ((run.ascension || 0) >= 10) grant('ach_asc_10');
+    }
+  }
+  if (meta.pvpWins >= 3) grant('ach_pvp_3');
+  if ((meta.totalMonsterKills || 0) >= 5) grant('ach_hunt_5');
+  if ((meta.totalShopTrades || 0) >= 5) grant('ach_shop_5');
+  if ((meta.discoveredMonsters?.length || 0) >= 8) grant('ach_bestiary_8');
+  if ((meta.vaultCash || 0) >= 200000) grant('ach_vault_200k');
+
+  return newly;
+}
+
+export function getStartingTotalCash(meta, originId) {
+  const origin = ORIGINS.find((o) => o.id === originId) || ORIGINS[0];
+  const trustBonus = (meta?.heirlooms?.hl_trust || 0) * 45000;
+  const vault = meta?.vaultCash || 0;
+  return {
+    baseCash: origin.cash,
+    trustBonus,
+    vaultCash: vault,
+    total: origin.cash + trustBonus + vault,
+  };
+}
+
+export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 }) {
+  const origin = ORIGINS.find((o) => o.id === originId) || ORIGINS[0];
+  const car = getStarterCar(carId);
+  const fLevel = Math.max(1, meta.fingerLevels[fingerId] || 1);
+  const ascLv = Math.max(0, Math.min(meta.maxAscensionUnlocked || 0, Math.floor(Number(ascension) || 0)));
+  const ascCfg = getAscensionConfig(ascLv);
+
+  const cashInfo = getStartingTotalCash(meta, origin.id);
+  const carCost = getCarPrice(car.id, origin.id, meta, 168);
+
+  let actualCar = car;
+  let actualCost = carCost;
+  if (cashInfo.total < carCost) {
+    actualCar = VEHICLE_CATALOG[0];
+    actualCost = getCarPrice(actualCar.id, origin.id, meta, 168);
+  }
+
+  // 记录本世带入的暗账老本（若在前7天中途放弃，退回此数，杜绝丢老本也杜绝套现白嫖！）
+  const usedFromVault = meta.vaultCash || 0;
+  meta.vaultCash = 0;
+
+  const cashLeft = Math.max(4000, cashInfo.total - actualCost);
+  if (!meta.ownedCars.includes(actualCar.id)) meta.ownedCars.push(actualCar.id);
+
+  const installed = Array.isArray(origin.initUpgrades) ? [...origin.initUpgrades] : [];
+  const initFood = (origin.initFood || 5) + (fingerId === 'space' && fLevel >= 2 ? 6 : 0);
+  const extraHours = (fingerId === 'chrono' && fLevel >= 3 ? 24 : 0) - ascCfg.prepHoursPenalty;
+  const startHours = Math.max(96, 168 + extraHours);
+  const freeRevives = fingerId === 'chrono' ? (fLevel >= 5 ? 3 : fLevel >= 2 ? 2 : 1) : 0;
+
+  const initArmor = actualCar.maxArmor
+    + (meta.heirlooms?.hl_armor_mem || 0) * 20
+    + getTechLevel(meta, 'tc_hull_alloy') * 35
+    + (installed.includes('bumper') ? 36 : 0);
+
+  const initRep = getTechLevel(meta, 'tc_rep_start') * 8;
+  const startItems = { it_thermite: 0, it_emp: 0, it_ap_shell: 0, it_flare: 0, it_nanokit: 0, ...(origin.initItems || {}) };
+  const bombLv = getTechLevel(meta, 'tc_bomb_pack');
+  const bombCycle = ['it_thermite', 'it_emp', 'it_ap_shell', 'it_flare', 'it_nanokit'];
+  for (let i = 0; i < bombLv; i++) {
+    const bid = bombCycle[i % bombCycle.length];
+    startItems[bid] = (startItems[bid] || 0) + 1;
+  }
+
+  const run = {
+    runId: Date.now(),
+    runNumber: meta.runs + 1,
+    ascension: ascLv,
+    endlessMode: false,
+    endlessRing: 0,
+    originId: origin.id,
+    originName: origin.name,
+    fingerId,
+    fingerLevel: fLevel,
+    carId: actualCar.id,
+    evolved: false,
+    evolvedBranch: null,
+    t3Unlocked: false,
+    stance: 'cruise',
+    phase: 'prep',
+    hoursLeft: startHours,
+    day: 1,
+    km: 0,
+    cash: cashLeft,
+    vaultWithdrawn: usedFromVault,
+    pendingVaultDeposit: 0,
+    usedCashOuts: [],
+    goldLoot: 0,
+    bioCrystals: 0,
+    techChips: 0,
+    items: startItems,
+    armedItemId: null,
+    activeCombat: null,
+    routeChoices: [],
+    lastDamageSource: null,
+    weatherId: 'clear_ice',
+    nextWeatherId: 'blizzard_spike',
+    boughtFlashDeals: [],
+    prepHustleCount: 0,
+    relics: [],
+    pendingRelicChoices: [],
+    devourKills: 0,
+    bounties: RUN_BOUNTIES_DEF.map((b) => ({ id: b.id, progress: 0, claimed: false })),
+    shopBuffs: { attack: 0, maxArmor: 0, warmth: 0, maxTrailers: 0, speedBonus: 0, fuelSave: 0 },
+    boughtShopOffers: [],
+    worldFlags: {},
+    arcProgress: { arc_meteor: 0, arc_zhou: 0, arc_grudge: 0, arc_bio: 0, arc_faction: 0, arc_loop: 0 },
+    rep: { caravan: initRep, military: initRep, survivor: initRep, syndicate: initRep },
+    huntsToday: 0,
+    huntDay: -1,
+    monsterKills: 0,
+    armor: initArmor,
+    fuel: origin.initFuel || 18,
+    food: initFood,
+    scrap: origin.initScrap || 16,
+    med: origin.initMed || 2,
+    morale: 86,
+    humanity: 0,
+    tyrantScore: 0,
+    geneBonus: 0,
+    chronoRevivesLeft: freeRevives,
+    installedUpgrades: installed,
+    trailers: [],
+    crew: [],
+    grudges: [],
+    intel: new Set(meta.intel || []),
+    usedPrepEvents: [],
+    usedOnceEvents: [],
+    usedWrecks: [],
+    usedMirrors: [],
+    recentEventIds: [],
+    scavengedDay: -1,
+    repairedDay: -1,
+    pvpDay: -1,
+    defeatedBosses: [],
+    triggeredDisasters: [],
+    prestigeEventShown: false,
+    slappedDay8: false,
+    bunkerOpenedWithCode: false,
+    auctionTrapDone: false,
+    hasWeatherTruth: false,
+    pendingEvent: null,
+    lastResultText: `你猛地惊醒在床头，距离零下六十度极寒灾变仅剩 ${168 + extraHours} 小时。\n${usedFromVault > 0 ? `【跨世暗账到账 +¥${usedFromVault.toLocaleString()}】` : ''}你刚以 ¥${actualCost.toLocaleString()} 提走原厂【${actualCar.stockName}】，手头余款 ¥${cashLeft.toLocaleString()}。趁超市还没涨价、汽修厂还能合法装柴暖与雪地胎，立刻行动！`,
+    logs: [
+      `[前七天 · 余${168 + extraHours}h] 第 ${meta.runs + 1} 世：4S店提车「${actualCar.stockName}」，激活「${getFingerName(fingerId)} Lv.${fLevel}」。`,
+    ],
+    supplyKeys: 0,
+    blackboxKeys: 0,
+    pvpWins: 0,
+    adExtraPrepUsed: false,
+    reviveUsed: false,
+    combatFlash: 0,
+    ending: null,
+  };
+
+  checkAchievements(run, meta);
+
+  if (actualCar.prestige) {
+    run.prestigeEventShown = true;
+    run.pendingEvent = buildPrestigeCarEvent(actualCar.stockName);
+  }
+  return run;
+}
+
+// 安全放弃本世（如果在前7天和平期放弃，退回你带进来的暗账老本，但清空本世套现信托，绝无刷钱漏洞！）
+export function abandonRunSafely(run, meta) {
+  if (!run || run.phase === 'ended') return;
+  if (run.phase === 'prep' && run.vaultWithdrawn > 0) {
+    meta.vaultCash = (meta.vaultCash || 0) + run.vaultWithdrawn;
+  }
+}
+
+export function getFingerName(id) {
+  return GOLDEN_FINGERS.find((f) => f.id === id)?.name || '未知金手指';
+}
+
+export function getStarterCar(carId) {
+  return VEHICLE_CATALOG.find((c) => c.id === carId) || VEHICLE_CATALOG[0];
+}
+
+export function getCrewDef(id) {
+  return CREW_CATALOG.find((c) => c.id === id);
+}
+
+export function recruitCrew(run, crewId) {
+  if (run.crew.some((c) => c.id === crewId)) return false;
+  const def = getCrewDef(crewId);
+  if (!def) return false;
+  run.crew.push({ id: crewId, name: def.name, role: def.role, bond: 25, talkedDay: -1, giftedDay: -1 });
+  return true;
+}
+
+export function talkToCrew(run, meta, crewId) {
+  const member = run.crew.find((c) => c.id === crewId);
+  const def = getCrewDef(crewId);
+  if (!member || !def) return { ok: false, msg: '车上没有该专家' };
+  const stats = computeVehicleStats(run, meta);
+  const car = getStarterCar(run.carId);
+
+  let line = def.lines.normal;
+  if (run.armor < stats.maxArmor * 0.4) line = def.lines.lowArmor;
+  else if (car.prestige) line = def.lines.prestigeCar;
+  else if (member.bond >= 70) line = def.lines.highBond;
+
+  let bonusMsg = '';
+  if (member.talkedDay !== run.day) {
+    member.talkedDay = run.day;
+    member.bond = Math.min(100, member.bond + 6);
+    run.morale = Math.min(100, run.morale + 3);
+    bonusMsg = `（好感 +6 → ${member.bond}，士气 +3）`;
+  }
+  const full = `${def.name}（${def.role}）：${line}${bonusMsg}`;
+  run.lastResultText = full;
+  pushLog(run, full);
+  return { ok: true, text: full };
+}
+
+export function giftCrew(run, meta, crewId) {
+  const member = run.crew.find((c) => c.id === crewId);
+  const def = getCrewDef(crewId);
+  if (!member || !def) return { ok: false, msg: '车上没有该专家' };
+  if (member.giftedDay === run.day) return { ok: false, msg: '今天已经送过补给，明天再来' };
+
+  const pref = def.giftPref;
+  if (pref === 'scrap') { if (run.scrap < 10) return { ok: false, msg: '废铁不足 10' }; run.scrap -= 10; }
+  else if (pref === 'food') { if (run.food < 2) return { ok: false, msg: '口粮不足 2 天' }; run.food -= 2; }
+  else if (pref === 'med') { if (run.med < 1) return { ok: false, msg: '药品不足 1' }; run.med -= 1; }
+  else if (pref === 'fuel') { if (run.fuel < 10) return { ok: false, msg: '柴油不足 10L' }; run.fuel -= 10; }
+
+  member.giftedDay = run.day;
+  const bondGain = run.fingerId === 'rebate' && run.fingerLevel >= 3 ? 36 : 22;
+  member.bond = Math.min(100, member.bond + bondGain);
+  run.morale = Math.min(100, run.morale + 10);
+
+  let rebateNote = '';
+  if (run.fingerId === 'rebate') {
+    run.goldLoot += 1;
+    rebateNote = ' 【百倍返还：额外回赠 1 块黄金！】';
+  }
+  if (crewId === 'shenqiu' && member.bond >= 75 && !run.intel.has('tower_9901')) {
+    run.intel.add('tower_9901');
+    rebateNote += ' 沈秋交出血雾实验塔密钥【9901】！';
+  }
+
+  const msg = `向【${def.name}】赠予专属补给：好感 +${bondGain}（当前 ${member.bond}），士气 +10。${rebateNote}`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function setDrivingStance(run, stanceId) {
+  if (!DRIVING_STANCES.some((s) => s.id === stanceId)) return false;
+  run.stance = stanceId;
+  return true;
+}
+
+export function hasRelic(run, relicId) {
+  return Array.isArray(run?.relics) && run.relics.includes(relicId);
+}
+
+export function offerRelicDraft(run) {
+  if (!run || run.phase !== 'highway') return false;
+  const pool = ROGUELITE_RELICS.filter((r) => !(run.relics || []).includes(r.id));
+  if (pool.length === 0) return false;
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  run.pendingRelicChoices = shuffled.slice(0, Math.min(3, shuffled.length)).map((r) => r.id);
+  return true;
+}
+
+export function chooseRelic(run, meta, relicId) {
+  if (!Array.isArray(run?.pendingRelicChoices) || !run.pendingRelicChoices.includes(relicId)) {
+    return { ok: false, msg: '无效的车魂模组选项' };
+  }
+  const rel = ROGUELITE_RELICS.find((r) => r.id === relicId);
+  if (!rel) return { ok: false, msg: '未找到该模组' };
+  if (!Array.isArray(run.relics)) run.relics = [];
+  if (!run.relics.includes(relicId)) run.relics.push(relicId);
+  run.pendingRelicChoices = [];
+  const msg = `装配传奇车魂模组【${rel.name}】（${rel.tag}）：${rel.desc}`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg, relic: rel };
+}
+
+function progressBounty(run, bountyId, delta = 1) {
+  if (!Array.isArray(run?.bounties)) return;
+  const b = run.bounties.find((x) => x.id === bountyId);
+  const def = RUN_BOUNTIES_DEF.find((d) => d.id === bountyId);
+  if (!b || !def || b.claimed) return;
+  b.progress = Math.min(def.target, (b.progress || 0) + delta);
+}
+
+export function claimRunBounty(run, meta, bountyId) {
+  if (!run || !Array.isArray(run.bounties)) return { ok: false, msg: '无可用悬赏' };
+  const b = run.bounties.find((x) => x.id === bountyId);
+  const def = RUN_BOUNTIES_DEF.find((d) => d.id === bountyId);
+  if (!b || !def) return { ok: false, msg: '未找到该悬赏' };
+  if (b.claimed) return { ok: false, msg: '该悬赏奖励已领取' };
+  if ((b.progress || 0) < def.target) return { ok: false, msg: `进度不足 (${b.progress || 0}/${def.target})` };
+
+  b.claimed = true;
+  const rw = def.reward || {};
+  if (rw.supplyKeys) meta.supplyKeys += rw.supplyKeys;
+  if (rw.blackboxKeys) meta.blackboxKeys += rw.blackboxKeys;
+  if (rw.scrap) run.scrap += rw.scrap;
+  if (rw.fuel) run.fuel += rw.fuel;
+  if (rw.goldLoot) run.goldLoot += rw.goldLoot;
+  if (rw.bioCrystals) run.bioCrystals = (run.bioCrystals || 0) + rw.bioCrystals;
+  if (rw.techChips) run.techChips = (run.techChips || 0) + rw.techChips;
+  if (rw.nano) run.items.it_nanokit = (run.items.it_nanokit || 0) + rw.nano;
+
+  const msg = `悬赏达成领奖【${def.title}】：获得 ${def.rewardText}！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function getWeatherDef(id) {
+  return HIGHWAY_WEATHERS.find((w) => w.id === id) || HIGHWAY_WEATHERS[0];
+}
+
+export function getVehicleUltimate(carId) {
+  for (const u of Object.values(VEHICLE_ULTIMATES)) {
+    if (u.cars.includes(carId)) return u;
+  }
+  return VEHICLE_ULTIMATES.ram_rush;
+}
+
+export function getOutsideTemp(run) {
+  if (run.phase === 'prep') return 16 - Math.floor(Math.max(0, 168 - run.hoursLeft) / 28);
+  const zone = getZoneForKm(run.km);
+  let temp = zone.baseTemp;
+  for (const d of DISASTER_TIMELINE) {
+    if (run.day >= d.day) temp = Math.min(temp, d.outsideTemp);
+  }
+  const asc = getAscensionConfig(run.ascension || 0);
+  const endlessCold = run.endlessMode ? (run.endlessRing || 0) * -5 : 0;
+  const wDef = getWeatherDef(run.weatherId);
+  return temp + asc.tempDelta + endlessCold + (wDef.tempDelta || 0);
+}
+
+export function getActiveSynergies(trailers) {
+  const active = [];
+  if (!Array.isArray(trailers) || trailers.length < 2) return active;
+  for (const syn of TRAILER_SYNERGIES) {
+    const [a, b] = syn.pair;
+    for (let i = 0; i < trailers.length - 1; i++) {
+      const x = trailers[i];
+      const y = trailers[i + 1];
+      if ((x === a && y === b) || (x === b && y === a)) {
+        active.push({ ...syn, pairIndex: i });
+        break;
+      }
+    }
+  }
+  return active;
+}
+
+export function getEvolutionStatus(run, meta = null) {
+  const milInstalled = (run.installedUpgrades || []).filter((id) => {
+    const up = CHASSIS_UPGRADES.find((u) => u.id === id);
+    return up && up.phase === 'highway';
+  }).length;
+  const techDisc = 1 - getTechLevel(meta, 'tc_evo_craft') * 0.1;
+  const zhouDisc = run.crew.some((c) => c.id === 'zhou') ? 0.8 : 1;
+  const scrapNeed = Math.max(15, Math.round(EVOLVE_SCRAP_COST * zhouDisc * techDisc));
+  return {
+    evolved: !!run.evolved,
+    evolvedBranch: run.evolvedBranch || null,
+    t3Unlocked: !!run.t3Unlocked,
+    milInstalled,
+    milNeed: EVOLVE_MIN_MILITARY_MODS,
+    scrapNeed,
+    canEvolve: run.phase === 'highway' && !run.evolved && milInstalled >= EVOLVE_MIN_MILITARY_MODS && run.scrap >= scrapNeed,
+  };
+}
+
+export function getT3Status(run, meta = null) {
+  const car = getStarterCar(run.carId);
+  const t3 = car.t3Upgrade;
+  if (!t3) return { available: false, unlocked: false, canUnlock: false };
+  const techDisc = 1 - getTechLevel(meta, 'tc_evo_craft') * 0.1;
+  const zhouDisc = run.crew.some((c) => c.id === 'zhou') ? 0.85 : 1;
+  const scrapNeed = Math.max(25, Math.round(t3.scrapCost * zhouDisc * techDisc));
+  const chipNeed = t3.chipCost || 0;
+  const crystalNeed = t3.crystalCost || 0;
+  const canUnlock = run.phase === 'highway'
+    && !!run.evolved
+    && !run.t3Unlocked
+    && run.scrap >= scrapNeed
+    && (run.techChips || 0) >= chipNeed
+    && (run.bioCrystals || 0) >= crystalNeed;
+  return {
+    available: true,
+    unlocked: !!run.t3Unlocked,
+    t3,
+    scrapNeed,
+    chipNeed,
+    crystalNeed,
+    canUnlock,
+  };
+}
+
+// T1 原厂民用车 → T2 专属分支重装觉醒（12车 × 2条路线 = 24种构筑！）
+export function evolveVehicle(run, meta, branchId = null) {
+  if (run.phase !== 'highway') return { ok: false, msg: '和平年代禁止私自重装爆改，需进入第 8 天末日后进行' };
+  if (run.evolved) return { ok: false, msg: '座驾已完成 T2 末日分支觉醒，请继续冲刺 T3 终极魔改！' };
+  const st = getEvolutionStatus(run, meta);
+  if (st.milInstalled < st.milNeed) {
+    return { ok: false, msg: `还需安装 ${st.milNeed - st.milInstalled} 件【末日武装改装件】` };
+  }
+  if (run.scrap < st.scrapNeed) {
+    return { ok: false, msg: `分支重装爆改需要 ${st.scrapNeed} 废铁（当前 ${run.scrap}）` };
+  }
+
+  const car = getStarterCar(run.carId);
+  const branch = (branchId && car.branches?.find((b) => b.id === branchId)) || car.branches?.[0];
+  if (!branch) return { ok: false, msg: '未找到该车型进化分支' };
+
+  run.scrap -= st.scrapNeed;
+  run.evolved = true;
+  run.evolvedBranch = branch.id;
+  progressBounty(run, 'b_evolve', 1);
+  if (!meta.evolvedCars.includes(run.carId)) meta.evolvedCars.push(run.carId);
+  if (!meta.unlockedBranches.includes(branch.id)) meta.unlockedBranches.push(branch.id);
+  const newStats = computeVehicleStats(run, meta);
+  run.armor = Math.min(newStats.maxArmor, run.armor + (branch.bonus.maxArmor || 75));
+  run.morale = Math.min(100, run.morale + 18);
+
+  const achNew = checkAchievements(run, meta);
+  const msg = `钢铁觉醒！原厂【${car.stockName}】走上分支路线【${branch.name}】（${branch.tag}）！彻底解除原厂雪地限制，现已开放 T3 终极车魂突破！${achNew.length ? `（解锁成就：${achNew.join('、')}）` : ''}`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg, branch };
+}
+
+// T2 分支重装 → T3 终极车魂核心突破！
+export function upgradeVehicleT3(run, meta) {
+  if (run.phase !== 'highway') return { ok: false, msg: '需进入末日公路后方可进行 T3 终极突破' };
+  if (!run.evolved) return { ok: false, msg: '请先完成 T2 分支重装觉醒' };
+  if (run.t3Unlocked) return { ok: false, msg: '座驾已达 T3 终极形态！' };
+  const st = getT3Status(run, meta);
+  if (!st.available) return { ok: false, msg: '当前车型暂无 T3 核心' };
+  if (run.scrap < st.scrapNeed) return { ok: false, msg: `废铁不足（需 ${st.scrapNeed}，当前 ${run.scrap}）` };
+  if ((run.techChips || 0) < st.chipNeed) return { ok: false, msg: `军工芯片不足（需 ${st.chipNeed}，当前 ${run.techChips || 0}，狩猎机械怪或黑市购买）` };
+  if ((run.bioCrystals || 0) < st.crystalNeed) return { ok: false, msg: `变异晶核不足（需 ${st.crystalNeed}，当前 ${run.bioCrystals || 0}，狩猎变异兽获得）` };
+
+  run.scrap -= st.scrapNeed;
+  run.techChips -= st.chipNeed;
+  run.bioCrystals -= st.crystalNeed;
+  run.t3Unlocked = true;
+  if (!meta.t3Cars.includes(run.carId)) meta.t3Cars.push(run.carId);
+
+  const newStats = computeVehicleStats(run, meta);
+  run.armor = Math.min(newStats.maxArmor, run.armor + 120);
+  run.morale = Math.min(100, run.morale + 25);
+
+  const achNew = checkAchievements(run, meta);
+  const msg = `T3 终极觉醒！【${st.t3.name}】融合完成，座驾晋升终极形态【${st.t3.t3Title}】！全维度战力与装甲迎来史诗级飞跃！${achNew.length ? `（解锁成就：${achNew.join('、')}）` : ''}`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function computeVehicleStats(run, meta) {
+  const car = getStarterCar(run.carId);
+  const origin = ORIGINS.find((o) => o.id === run.originId) || ORIGINS[0];
+  const stance = DRIVING_STANCES.find((s) => s.id === run.stance) || DRIVING_STANCES[1];
+  const disp = getVehicleDisplay(run);
+  const branchBonus = disp.branch?.bonus || {};
+  const t3Bonus = (run.t3Unlocked && car.t3Upgrade?.bonus) ? car.t3Upgrade.bonus : {};
+  const sb = run.shopBuffs || {};
+
+  let maxArmor = car.maxArmor
+    + (meta?.heirlooms?.hl_armor_mem || 0) * 20
+    + getTechLevel(meta, 'tc_hull_alloy') * 35
+    + (run.evolved ? (branchBonus.maxArmor || 80) : 0)
+    + (t3Bonus.maxArmor || 0)
+    + (sb.maxArmor || 0)
+    + (hasRelic(run, 'rl_blood_devour') ? (run.devourKills || 0) * 10 : 0);
+  let maxFuel = car.maxFuel
+    + (run.evolved ? (branchBonus.maxFuel || 35) : 0)
+    + (t3Bonus.maxFuel || 0);
+  let fuelBurn = car.fuelBurn
+    - getTechLevel(meta, 'tc_cryo_engine')
+    - (run.evolved ? (branchBonus.fuelSave || 0) : 0)
+    - (t3Bonus.fuelSave || 0)
+    - (sb.fuelSave || 0);
+  let warmthPower = car.baseWarmth
+    + getTechLevel(meta, 'tc_auto_weld') * 4
+    + (run.evolved ? (branchBonus.warmth || 14) : 0)
+    + (t3Bonus.warmth || 0)
+    + (sb.warmth || 0);
+  let attack = car.baseAttack
+    + (origin.initCombat || 0)
+    + (meta?.heirlooms?.hl_armor_mem || 0) * 6
+    + getTechLevel(meta, 'tc_hull_alloy') * 12
+    + ((run.rep?.military || 0) >= 60 ? 40 : 0)
+    + (run.geneBonus || 0)
+    + (run.evolved ? (branchBonus.attack || 45) : 0)
+    + (t3Bonus.attack || 0)
+    + (sb.attack || 0)
+    + (hasRelic(run, 'rl_blood_devour') ? (run.devourKills || 0) * 6 : 0);
+  let speedBonus = (car.speedBonus || 0)
+    + (origin.speedBonus || 0)
+    + getTechLevel(meta, 'tc_cryo_engine') * 3
+    + ((run.rep?.survivor || 0) >= 30 ? 4 : 0)
+    + stance.speedDelta
+    + (run.evolved ? (branchBonus.speedBonus || 4) : 0)
+    + (t3Bonus.speedBonus || 0)
+    + (sb.speedBonus || 0)
+    + (hasRelic(run, 'rl_turbo_drift') ? 6 : 0);
+  let maxTrailers = car.maxTrailers
+    + (origin.extraTrailerSlot || 0)
+    + (meta?.heirlooms?.hl_hitch_mem || 0)
+    + (run.evolved ? (branchBonus.maxTrailers || 1) : 0)
+    + (t3Bonus.maxTrailers || 0)
+    + (sb.maxTrailers || 0);
+
+  let dailyFood = (run.evolved ? (branchBonus.dailyFood || 0) : 0) + (t3Bonus.dailyFood || 0);
+  let dailyScrap = (run.evolved ? (branchBonus.dailyScrap || 0) : 0) + (t3Bonus.dailyScrap || 0);
+  let dailyHeal = getTechLevel(meta, 'tc_auto_weld') * 6 + (run.evolved ? (branchBonus.dailyHeal || 0) : 0) + (t3Bonus.dailyHeal || 0);
+  let dailyMorale = ((run.rep?.survivor || 0) >= 30 ? 4 : 0) + (run.evolved ? (branchBonus.dailyMorale || 0) : 0) + (t3Bonus.dailyMorale || 0);
+
+  const factionCounterMap = { human: 0, mutant: 0, mech: 0, eldritch: 0 };
+  const addCounter = (fList, val) => {
+    if (!Array.isArray(fList)) return;
+    for (const f of fList) {
+      if (factionCounterMap[f] !== undefined) factionCounterMap[f] += val;
+    }
+  };
+  let allCounter = (run.evolved ? (branchBonus.allCounter || 0) : 0) + (t3Bonus.allCounter || 0);
+  if (run.evolved) addCounter(branchBonus.counterFactions, 0.25);
+
+  for (const upId of run.installedUpgrades) {
+    const up = CHASSIS_UPGRADES.find((u) => u.id === upId);
+    if (!up) continue;
+    maxArmor += up.armorBonus || 0;
+    attack += up.attackBonus || 0;
+    warmthPower += up.warmthBonus || 0;
+    fuelBurn -= up.fuelSave || 0;
+    speedBonus += up.speedBonus || 0;
+    maxTrailers += up.extraTrailerSlot || 0;
+    addCounter(up.counterFactions, 0.2);
+  }
+
+  for (const trId of run.trailers) {
+    const tr = TRAILER_CATALOG.find((t) => t.id === trId);
+    if (!tr) continue;
+    const star = Math.max(1, (meta?.trailerBlueprints?.[trId]) || 1);
+    const mult = 1 + (star - 1) * 0.18;
+    maxArmor += Math.round((tr.stats.armor || 0) * mult);
+    attack += Math.round((tr.stats.attack || 0) * mult);
+    warmthPower += Math.round((tr.stats.warmth || 0) * mult);
+    fuelBurn -= tr.stats.fuelSave || 0;
+    dailyFood += tr.stats.foodPerDay || 0;
+    dailyScrap += tr.stats.scrapPerDay || 0;
+    dailyHeal += tr.stats.healPerDay || 0;
+    dailyMorale += tr.stats.moralePerDay || 0;
+    addCounter(tr.counterFactions, 0.15);
+  }
+
+  let crewSynMult = 0;
+  for (const c of run.crew) {
+    const def = getCrewDef(c.id);
+    if (!def) continue;
+    const bondFactor = 1 + (c.bond || 25) / 200;
+    attack += Math.round((def.attackBonus || 0) * bondFactor);
+    dailyHeal += def.dailyHeal || 0;
+    dailyMorale += def.dailyMorale || 0;
+    warmthPower += def.warmthBonus || 0;
+    crewSynMult += def.synergyMult || 0;
+    if (run.fingerId === 'contract' && run.fingerLevel >= 2) attack += 10;
+  }
+
+  const activeSynergies = getActiveSynergies(run.trailers);
+  const synMult = 1 + (origin.synergyBonus || 0) + crewSynMult + (run.fingerId === 'workbench' && run.fingerLevel >= 5 ? 0.35 : 0);
+  let moraleLock = run.fingerId === 'radio' && run.fingerLevel >= 5;
+  for (const syn of activeSynergies) {
+    attack += Math.round((syn.attackBonus || 0) * synMult);
+    dailyFood += syn.foodBonus || 0;
+    dailyScrap += syn.scrapBonus || 0;
+    warmthPower += syn.warmthBonus || 0;
+    if (syn.moraleLock) moraleLock = true;
+  }
+
+  if (run.fingerId === 'blackbox') attack += [0, 14, 24, 36, 50, 62][run.fingerLevel] || 14;
+  if (run.fingerId === 'swarm') attack += [0, 34, 50, 68, 90, 108][run.fingerLevel] || 34;
+  if (run.fingerId === 'workbench' && run.fingerLevel >= 2) attack = Math.round(attack * (run.fingerLevel >= 4 ? 1.3 : 1.15));
+  if (run.fingerId === 'gene') warmthPower += 12 + run.fingerLevel * 4;
+
+  const tCount = run.trailers.length;
+  // v5.0 物理逻辑 1：拖挂车厢真实牵引负重（每挂 1 节额外 +2L 油耗，靠核电舱/太阳能/引擎科技对冲）
+  fuelBurn += tCount * 2;
+
+  // v5.0 物理逻辑 2：载具货舱载重上限与超载惩罚
+  const maxCargo = (car.maxCargo || 60)
+    + tCount * 35
+    + (run.fingerId === 'space' ? run.fingerLevel * 50 : 0)
+    + (['wuling_cargo', 'bus_ark', 'rig_city'].includes(run.evolvedBranch) ? 70 : 0)
+    + (hasRelic(run, 'rl_turbo_drift') ? 60 : 0);
+  const cargoUsed = Math.round(
+    (run.food || 0) * 1.5
+    + (run.scrap || 0) * 0.5
+    + (run.med || 0) * 1.5
+    + Math.max(0, (run.fuel || 0) - maxFuel) * 0.4
+  );
+  const isOverloaded = cargoUsed > maxCargo;
+  if (isOverloaded) {
+    fuelBurn = Math.round(fuelBurn * 1.25);
+    speedBonus -= 4;
+  }
+
+  const wDef = run.phase === 'highway' ? getWeatherDef(run.weatherId) : null;
+  if (wDef) speedBonus += (wDef.speedDelta || 0);
+  const ascFuel = getAscensionConfig(run.ascension || 0).fuelMult || 1;
+  fuelBurn = Math.max(3, Math.round(fuelBurn * (1 - (origin.fuelSavePct || 0)) * stance.fuelMult * ascFuel * (wDef?.fuelMult || 1)));
+
+  // v5.0 物理逻辑 3：真实极寒热力学（原厂无柴暖五菱在 -42℃ 会真实失温结冰！）
+  const outsideTemp = getOutsideTemp(run);
+  let insideTemp = run.phase === 'prep'
+    ? 22
+    : Math.min(26, Math.round(outsideTemp + warmthPower + (run.fuel > 0 ? 18 : 0)));
+  if (run.fingerId === 'gene' && run.fingerLevel >= 5) insideTemp = Math.max(6, insideTemp);
+  if (hasRelic(run, 'rl_frost_thorns')) insideTemp = Math.max(12, insideTemp);
+
+  let stageName = disp.shortName;
+  if (tCount >= 4) stageName = '陆地移动方舟';
+  else if (tCount >= 3) stageName = '废土钢铁长龙';
+  else if (tCount >= 2) stageName = '末日公路列车';
+  else if (tCount >= 1) stageName = `${disp.shortName}·牵引编队`;
+
+  const hasLowClearanceRisk = !!car.lowGroundClearance && !run.evolved && !run.installedUpgrades.includes('snow_tires');
+
+  return {
+    maxArmor,
+    maxFuel,
+    fuelBurn,
+    outsideTemp,
+    insideTemp,
+    combatPower: Math.max(12, Math.round(attack)),
+    speedBonus,
+    maxTrailers,
+    maxCargo,
+    cargoUsed,
+    isOverloaded,
+    activeSynergies,
+    dailyFood,
+    dailyScrap,
+    dailyHeal,
+    dailyMorale,
+    moraleLock,
+    stageName,
+    hasLowClearanceRisk,
+    factionCounterMap,
+    allCounter,
+    branchBonus,
+    zone: getZoneForKm(run.km),
+  };
+}
+
+export function getScaledEnemyPower(run, rawPower) {
+  const asc = getAscensionConfig(run?.ascension || 0);
+  const endlessMult = run?.endlessMode ? (1 + (run.endlessRing || 0) * 0.24) : 1;
+  return Math.max(10, Math.round(rawPower * asc.enemyMult * endlessMult));
+}
+
+export function getFactionCounterInfo(run, meta, faction, opts = {}) {
+  const stats = computeVehicleStats(run, meta);
+  let mult = 1 + (stats.allCounter || 0);
+  const reasons = [];
+  if (stats.allCounter > 0) reasons.push(`车魂全系 +${Math.round(stats.allCounter * 100)}%`);
+  if (faction && stats.factionCounterMap?.[faction] > 0) {
+    const bonus = Math.min(0.60, stats.factionCounterMap[faction] + getTechLevel(meta, 'tc_weak_mastery') * 0.08);
+    mult += bonus;
+    reasons.push(`克制装备 +${Math.round(bonus * 100)}%`);
+  }
+  if ((run.rep?.military || 0) >= 30 && (faction === 'mech' || faction === 'human' || opts.isBoss)) {
+    mult += 0.15;
+    reasons.push('军工残部压制 +15%');
+  }
+  const bossTech = getTechLevel(meta, 'tc_boss_slayer');
+  if (bossTech > 0 && opts.isBoss) {
+    mult += bossTech * 0.10;
+    reasons.push(`巨兽火控 +${bossTech * 10}%`);
+  }
+  if (opts.monsterId) {
+    const mastery = getMonsterMasteryBonus(meta, opts.monsterId);
+    if (mastery.bonus > 0) {
+      mult += mastery.bonus;
+      reasons.push(mastery.label);
+    }
+  }
+  const armed = run.armedItemId ? TACTICAL_ITEMS.find((it) => it.id === run.armedItemId) : null;
+  if (armed && (run.items?.[armed.id] || 0) > 0 && !armed.isInstant) {
+    const itMult = (faction && armed.counter === faction) ? (armed.powerMult - 1) : (armed.otherMult - 1);
+    mult += itMult;
+    reasons.push(`${armed.name} +${Math.round(itMult * 100)}%`);
+  }
+  return {
+    mult,
+    bonusPct: Math.round((mult - 1) * 100),
+    effectivePower: Math.round(stats.combatPower * mult),
+    reasons,
+    armedItem: armed,
+  };
+}
+
+export function scaleSupply(run, baseAmount) {
+  let mult = 1;
+  const origin = ORIGINS.find((o) => o.id === run.originId);
+  if (origin?.supplyBonus) mult += origin.supplyBonus;
+  if (run.fingerId === 'space') {
+    mult += [0, 0.25, 0.4, 0.55, 0.7, 0.85][run.fingerLevel] || 0.25;
+  }
+  return Math.max(1, Math.round(baseAmount * mult));
+}
+
+export function resolveCombat(run, meta, rawEnemyPower, enemyName, opts = {}) {
+  const stats = computeVehicleStats(run, meta);
+  const faction = opts.faction || null;
+  const counterInfo = getFactionCounterInfo(run, meta, faction, opts);
+
+  let enemyPower = getScaledEnemyPower(run, rawEnemyPower);
+  if (run.fingerId === 'radio' && run.fingerLevel >= 3) enemyPower = Math.round(enemyPower * 0.85);
+  if (run.fingerId === 'swarm' && run.fingerLevel >= 3 && !opts.isBoss) enemyPower = Math.round(enemyPower * 0.78);
+
+  let myPower = counterInfo.effectivePower;
+  if (run.fingerId === 'gene' && run.fingerLevel >= 4 && (opts.isBoss || run.km >= 600)) myPower = Math.round(myPower * 1.25);
+
+  // 消耗已装填的战术炸弹/道具
+  let usedBomb = null;
+  if (counterInfo.armedItem && (run.items?.[counterInfo.armedItem.id] || 0) > 0) {
+    usedBomb = counterInfo.armedItem;
+    run.items[usedBomb.id] -= 1;
+    run.armedItemId = null;
+  }
+
+  const ascCfg = getAscensionConfig(run.ascension || 0);
+  const ratio = myPower / Math.max(1, enemyPower);
+  const minChance = ratio < 0.5 ? 0.02 : 0.06;
+  const winChance = Math.max(minChance, Math.min(0.97, 0.5 + (ratio - 1) * 0.92));
+  const won = Math.random() < winChance;
+  let dmg = won
+    ? Math.max(0, Math.round((enemyPower / Math.max(1, myPower)) * 13 * (ascCfg.dmgMult || 1)) - (run.fingerId === 'swarm' ? 6 : 0))
+    : Math.max(16, Math.round(((enemyPower - myPower * 0.5) * 0.55 + 16) * (ascCfg.dmgMult || 1)));
+  if (run.installedUpgrades.includes('reactive_armor')) dmg = Math.round(dmg * 0.75);
+  if ((run.rep?.survivor || 0) >= 60) dmg = Math.round(dmg * 0.80);
+  const bossTech = getTechLevel(meta, 'tc_boss_slayer');
+  if (opts.isBoss && bossTech > 0) dmg = Math.round(dmg * Math.max(0.65, 1 - bossTech * 0.06));
+  if (usedBomb && usedBomb.counter === faction) dmg = Math.round(dmg * 0.65);
+  if (!won && run.fingerId === 'chrono' && run.fingerLevel >= 4 && Math.random() < 0.5) dmg = 0;
+
+  run.combatFlash = 1;
+  const beats = [];
+  if (usedBomb) {
+    beats.push(`【先手投弹 · ${usedBomb.name}】刺眼爆闪撕裂风雪！针对弱点瞬间重创「${enemyName}」（我方实战战力飙升至 ${myPower}）！`);
+  } else if (counterInfo.bonusPct > 0) {
+    beats.push(`【弱点压制】${counterInfo.reasons.join(' + ')} 生效！实战战力拉升至 ${myPower}（敌方 ${enemyPower}）！`);
+  } else if (run.fingerId === 'swarm') {
+    beats.push('【第一回合·先手】车顶蜂群弹舱弹开，微型无人机俯冲点爆敌方探照灯与火控雷达。');
+  } else if (run.crew.some((c) => c.id === 'chenmo')) {
+    beats.push('【第一回合·狙击】陈默在车顶寒风中扣动扳机，一发穿甲狙击弹提前打哑敌方核心单位。');
+  } else {
+    beats.push(`【第一回合·接敌】雷达锁定「${enemyName}」（战力 ${enemyPower}），你挂低速挡拉响战斗警报。`);
+  }
+
+  if (run.installedUpgrades.includes('flamethrower') && faction === 'mutant') beats.push('【第二回合·烈焰焚雪】高压铝热喷火阵列狂喷二十米火浪，变异兽群在焦臭雪雾中哀嚎溃散！');
+  else if (run.installedUpgrades.includes('rail_cannon') && faction === 'mech') beats.push('【第二回合·电磁穿甲】车载电磁脉冲炮拖出幽蓝电弧，直接熔穿失控机甲主控核！');
+  else if (run.installedUpgrades.includes('searchlight') && faction === 'eldritch') beats.push('【第二回合·破雾强光】高能紫外强光穿透暗红血雾，寒渊怪谈在强光中寸寸瓦解！');
+  else if (run.installedUpgrades.includes('turret')) beats.push('【第二回合·对轰】车顶双联重机枪喷出火舌，金属弹壳在雪地里滚出刺耳长鸣！');
+  else if (run.installedUpgrades.includes('plow')) beats.push('【第二回合·冲撞】你踩死油门，破冰重型撞角带着千钧之势硬生生劈进敌方阵型！');
+  else beats.push(`【第二回合·交火】双方在零下冰面上高速贴身换火（我方实战 ${myPower} vs 敌方 ${enemyPower}）。`);
+
+  if (won) {
+    run.armor = Math.max(1, run.armor - dmg);
+    const synHit = stats.activeSynergies[0];
+    if (synHit) beats.push(`【第三回合·终结】车厢羁绊「${synHit.name}」满载爆发，敌方防线瞬间土崩瓦解！`);
+    else beats.push(`【第三回合·凯旋】彻底击溃「${enemyName}」${dmg > 0 ? `（车身擦伤 -${dmg}）` : '（完美零伤碾压！）'}。`);
+
+    if (run.fingerId === 'gene') {
+      const gAdd = [0, 6, 9, 12, 14, 18][run.fingerLevel] || 6;
+      run.geneBonus += gAdd;
+      if (run.fingerLevel >= 2) run.armor = Math.min(stats.maxArmor, run.armor + 15);
+      if (run.fingerLevel >= 3) run.goldLoot += 1;
+      beats.push(`【基因吞噬】吸收战利因子，本世战力永久 +${gAdd}！`);
+    }
+    if (run.fingerId === 'contract') {
+      run.scrap += 12;
+      run.goldLoot += 1;
+      beats.push('【末日契约】收编残兵打黑工，额外榨出废铁 +12、黄金 +1！');
+    }
+    if (run.fingerId === 'workbench' && run.fingerLevel >= 3) run.scrap += 14;
+  } else {
+    beats.push(`【第三回合·受挫】敌方火力密集，护甲被撕开缺口${dmg > 0 ? `（-${dmg}）` : '（时间锚点表惊险规避损甲！）'}，被迫倒车脱离！`);
+  }
+
+  return { won, dmg, winChance, log: beats.join('\n') };
+}
+
+export function getWinChancePreview(run, meta, enemyPower, faction = null, opts = {}) {
+  const scaled = getScaledEnemyPower(run, enemyPower);
+  const c = getFactionCounterInfo(run, meta, faction, opts);
+  const ratio = c.effectivePower / Math.max(1, scaled);
+  const minChance = ratio < 0.5 ? 2 : 6;
+  return Math.round(Math.max(minChance, Math.min(97, (0.5 + (ratio - 1) * 0.92) * 100)));
+}
+
+// ==========================================
+// v3.0 战术道具、区域狩猎、废土五大特种商店
+// ==========================================
+export function armTacticalItem(run, itemId) {
+  if (run.armedItemId === itemId) {
+    run.armedItemId = null;
+    return { ok: true, armed: null, msg: '已卸下战术道具' };
+  }
+  const it = TACTICAL_ITEMS.find((i) => i.id === itemId);
+  if (!it || it.isInstant) return { ok: false, msg: '该物品非战斗投掷道具' };
+  if ((run.items?.[itemId] || 0) <= 0) return { ok: false, msg: `背包中没有【${it.name}】，可去废土军火黑市购买` };
+  run.armedItemId = itemId;
+  return { ok: true, armed: itemId, msg: `已装填【${it.name}】，下一场战斗自动首轮投放！` };
+}
+
+export function useNanoRepairKit(run, meta) {
+  if (run.phase !== 'highway') return { ok: false, msg: '仅限公路受损时使用' };
+  if ((run.items?.it_nanokit || 0) <= 0) return { ok: false, msg: '没有军用纳米速修贴片（流浪商队可买）' };
+  const stats = computeVehicleStats(run, meta);
+  run.items.it_nanokit -= 1;
+  const gain = Math.min(stats.maxArmor - run.armor, 90);
+  run.armor += gain;
+  run.morale = Math.min(100, run.morale + 15);
+  const msg = `启动【军用纳米速修贴片】：车甲瞬间恢复 +${gain}（${run.armor}/${stats.maxArmor}），士气 +15！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function getZoneMonsters(km) {
+  const z = getZoneForKm(km);
+  return MONSTER_CATALOG.filter((m) => m.zone === z.index);
+}
+
+// ==========================================
+// v5.0 深度多回合战术车战系统（敌方意图预告 × 主炮/撞击打断/护盾减伤/战术投弹/撤退！）
+// ==========================================
+function rollEnemyIntent(enemyAtk, faction, turn, isBoss, currentShield = 0) {
+  const mod = (turn + (isBoss ? 1 : 0)) % 3;
+  if (mod === 0) {
+    const heavyDmg = Math.round(enemyAtk * 1.6);
+    return { type: 'heavy', dmg: heavyDmg, label: `蓄力重击 · 预计 ${heavyDmg} 伤（撞击可打断 / 护盾减伤65%）` };
+  }
+  if (faction === 'mech' && mod === 2 && currentShield <= 0) {
+    const shieldVal = Math.round(enemyAtk * 0.9);
+    return { type: 'shield', dmg: Math.round(enemyAtk * 0.72), shield: shieldVal, label: `能量护盾 +${shieldVal} & 压制射击 ${Math.round(enemyAtk * 0.72)} 伤` };
+  }
+  if (faction === 'eldritch' && mod === 2) {
+    return { type: 'frost', dmg: Math.round(enemyAtk * 0.85), moraleHit: 10, label: `寒渊冻气 · ${Math.round(enemyAtk * 0.85)} 伤 + 士气 -10` };
+  }
+  return { type: 'attack', dmg: enemyAtk, label: `常规火力打击 · 预计 ${enemyAtk} 伤` };
+}
+
+export function startTacticalCombat(run, meta, cfg) {
+  const scaledPow = getScaledEnemyPower(run, cfg.power);
+  const ascCfg = getAscensionConfig(run.ascension || 0);
+  const enemyMaxHp = Math.max(45, Math.round(scaledPow * (cfg.isBoss ? 2.85 : 1.95)));
+  const enemyAtk = Math.max(10, Math.round(scaledPow * (cfg.isBoss ? 0.35 : 0.27) * (ascCfg.dmgMult || 1)));
+  const initShield = cfg.faction === 'mech' ? Math.round(enemyMaxHp * 0.16) : 0;
+  const initOverdrive = Math.min(100, (run.weatherId === 'emp_fog' ? 30 : 0) + (hasRelic(run, 'rl_storm_cap') ? 45 : 0));
+
+  run.activeCombat = {
+    title: cfg.title || cfg.enemyName,
+    enemyName: cfg.enemyName,
+    faction: cfg.faction || 'human',
+    isBoss: !!cfg.isBoss,
+    monsterId: cfg.monsterId || null,
+    banner: cfg.banner || SCENE_ASSETS.evRaider,
+    enemyPower: scaledPow,
+    enemyMaxHp,
+    enemyHp: enemyMaxHp,
+    enemyShield: initShield,
+    enemyAtk,
+    turn: 1,
+    overdrive: initOverdrive,
+    statuses: { burn: 0, shock: 0, exposed: 0 },
+    phase2Triggered: false,
+    intent: rollEnemyIntent(enemyAtk, cfg.faction || 'human', 1, !!cfg.isBoss, initShield),
+    rewards: cfg.rewards || {},
+    bossZoneId: cfg.bossZoneId || null,
+    endlessRing: cfg.endlessRing || 0,
+    logs: [
+      `【接敌】遭遇【${cfg.enemyName}】（战力 ${scaledPow}｜耐久 ${enemyMaxHp}${initShield > 0 ? `｜护盾 ${initShield}` : ''}）！${initOverdrive > 0 ? '【极光磁暴天气：开局过载充能 +30%！】' : '观察下回合意图，善用打断破绽与 100% 座驾绝技！'}`,
+    ],
+  };
+  return { ok: true, combat: run.activeCombat };
+}
+
+function finalizeTacticalVictory(run, meta, c) {
+  run.activeCombat = null;
+  const gains = [];
+  const rw = c.rewards || {};
+  const wDef = getWeatherDef(run.weatherId);
+  const weatherLootMult = wDef.lootMult || 1;
+  if (c.monsterId) {
+    run.monsterKills = (run.monsterKills || 0) + 1;
+    meta.totalMonsterKills = (meta.totalMonsterKills || 0) + 1;
+    if (!meta.discoveredMonsters.includes(c.monsterId)) meta.discoveredMonsters.push(c.monsterId);
+    meta.monsterKillCounts[c.monsterId] = (meta.monsterKillCounts[c.monsterId] || 0) + 1;
+    const radarLv = getTechLevel(meta, 'tc_loot_radar');
+    if (radarLv > 0 && Math.random() < radarLv * 0.22) {
+      if (Math.random() < 0.5) { run.bioCrystals = (run.bioCrystals || 0) + 1; gains.push('扫描仪晶核+1'); }
+      else { run.techChips = (run.techChips || 0) + 1; gains.push('扫描仪芯片+1'); }
+    }
+  }
+  const bonusBio = (run.evolvedBranch === 'amb_reaper' && c.faction === 'mutant') ? 2 : 0;
+  if (rw.bioCrystals || bonusBio) {
+    const g = Math.round(((rw.bioCrystals || 0) + bonusBio) * (run.weatherId === 'blood_moon' ? 2 : 1));
+    run.bioCrystals = (run.bioCrystals || 0) + g;
+    gains.push(`变异晶核+${g}`);
+  }
+  if (rw.techChips) {
+    const g = Math.round(rw.techChips * (weatherLootMult > 1 ? weatherLootMult : 1));
+    run.techChips = (run.techChips || 0) + g;
+    gains.push(`军工芯片+${g}`);
+  }
+  if (rw.goldLoot) {
+    const g = Math.round(rw.goldLoot * (run.weatherId === 'blood_moon' ? 1.5 : 1)) + (run.crew.some((m) => m.id === 'afei') ? 1 : 0);
+    run.goldLoot += g;
+    gains.push(`黄金+${g}`);
+  }
+  if (rw.scrap) {
+    const g = Math.round(rw.scrap * (run.weatherId === 'emp_fog' ? 1.5 : 1));
+    run.scrap += g;
+    gains.push(`废铁+${g}`);
+  }
+  if (rw.fuel) { run.fuel += rw.fuel; gains.push(`柴油+${rw.fuel}L`); }
+  if (rw.food) { run.food += rw.food; gains.push(`口粮+${rw.food}`); }
+  if (rw.supplyKeys) { meta.supplyKeys += rw.supplyKeys; gains.push(`空投钥匙+${rw.supplyKeys}`); }
+  if (rw.blackboxKeys) { meta.blackboxKeys += rw.blackboxKeys; gains.push(`绝密黑盒+${rw.blackboxKeys}`); }
+  if (rw.bp) { meta.blueprintPts = (meta.blueprintPts || 0) + rw.bp; gains.push(`蓝图点+${rw.bp}`); }
+  if (rw.km) { run.km += rw.km; gains.push(`推进+${rw.km}km`); }
+  if (c.bossZoneId && !run.defeatedBosses.includes(c.bossZoneId)) {
+    run.defeatedBosses.push(c.bossZoneId);
+    offerRelicDraft(run);
+  }
+  if (c.endlessRing && c.endlessRing > (run.endlessRing || 0)) {
+    run.endlessRing = c.endlessRing;
+    offerRelicDraft(run);
+  }
+  if (hasRelic(run, 'rl_furnace_burn')) { run.scrap += 12; gains.push('熔炉废铁+12'); }
+  if (hasRelic(run, 'rl_smuggler_net')) { run.goldLoot += 2; gains.push('走私黄金+2'); }
+  if (hasRelic(run, 'rl_blood_devour')) {
+    run.devourKills = (run.devourKills || 0) + 1;
+    gains.push(`吞噬成长(累计+${run.devourKills * 6}攻)`);
+  }
+  if (hasRelic(run, 'rl_blackbox_luck') && c.isBoss) {
+    run.bioCrystals = (run.bioCrystals || 0) + 1;
+    run.techChips = (run.techChips || 0) + 1;
+    meta.supplyKeys += 1;
+    gains.push('黑匣奇遇(晶核/芯片/钥匙+1)');
+  }
+
+  if (run.fingerId === 'gene') {
+    const gAdd = [0, 6, 9, 12, 14, 18][run.fingerLevel] || 6;
+    run.geneBonus += gAdd;
+    gains.push(`基因战力+${gAdd}`);
+  }
+  if (run.fingerId === 'contract') { run.scrap += 12; run.goldLoot += 1; gains.push('契约废铁+12/金+1'); }
+
+  const weatherTag = weatherLootMult > 1 ? `【${wDef.name}爆率加成】` : '';
+  const msg = `战术大捷！历经 ${c.turn} 回合彻底击毁【${c.enemyName}】！${weatherTag}收获：${gains.join('、') || '平安过关'}！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  checkMilestoneUnlocks(meta);
+  checkAchievements(run, meta);
+  syncMetaFromRun(run, meta);
+  return { ok: true, ended: true, won: true, msg };
+}
+
+export function executeCombatTurn(run, meta, actionType, itemId = null) {
+  const c = run.activeCombat;
+  if (!c) return { ok: false, msg: '当前不在战术战斗中' };
+  if (!c.statuses) c.statuses = { burn: 0, shock: 0, exposed: 0 };
+  if (typeof c.overdrive !== 'number') c.overdrive = 0;
+
+  const stats = computeVehicleStats(run, meta);
+  const cInfo = getFactionCounterInfo(run, meta, c.faction, { isBoss: c.isBoss, monsterId: c.monsterId });
+  const baseStrike = Math.max(12, Math.round(cInfo.effectivePower * (0.58 + Math.random() * 0.16)));
+  const shockMult = hasRelic(run, 'rl_storm_cap') ? 0.50 : 0.30;
+  const vulnMult = 1 + (c.statuses.shock > 0 ? shockMult : 0) + (c.statuses.exposed > 0 ? 0.35 : 0);
+
+  let dmgToEnemy = 0;
+  let ignoreShield = false;
+  let stunnedEnemy = false;
+  let dmgReduceMult = 1;
+  let playerNote = '';
+  let odGain = 0;
+  let feedbackTag = '';
+
+  if (actionType === 'flee') {
+    if (run.fuel < 6) return { ok: false, msg: '拉烟脱战至少需要 6L 柴油' };
+    run.fuel -= 6;
+    const isAgile = ['supercar', 'porsche'].includes(run.carId) || run.stance === 'stealth';
+    const glancing = isAgile ? 0 : Math.round(c.intent.dmg * 0.35);
+    run.armor = Math.max(0, run.armor - glancing);
+    if (glancing > 0) run.lastDamageSource = 'combat';
+    if (c.isBoss) run.km = Math.max(0, run.km - 20);
+    run.activeCombat = null;
+    const msg = `拉烟急退脱离【${c.enemyName}】！（耗油 6L${glancing > 0 ? `，被流弹擦伤 -${glancing}甲` : '，极速/隐蔽完美零伤脱战！'}）`;
+    run.lastResultText = msg;
+    pushLog(run, msg);
+    checkDefeat(run, meta);
+    return { ok: true, ended: true, won: false, fled: true, msg };
+  }
+
+  if (actionType === 'ult') {
+    if (c.overdrive < 100) return { ok: false, msg: `过载充能尚未满 100%（当前 ${c.overdrive}%）` };
+    c.overdrive = 0;
+    progressBounty(run, 'b_ult', 1);
+    const ult = getVehicleUltimate(run.carId);
+    if (hasRelic(run, 'rl_ammo_bay')) {
+      const counterId = c.faction === 'mutant' ? 'it_thermite' : c.faction === 'mech' ? 'it_emp' : c.faction === 'eldritch' ? 'it_flare' : 'it_ap_shell';
+      run.items[counterId] = (run.items[counterId] || 0) + 1;
+    }
+    feedbackTag = '绝技爆发!';
+    if (ult.id === 'ram_rush') {
+      dmgToEnemy = Math.round(baseStrike * 2.1 * vulnMult);
+      ignoreShield = true;
+      stunnedEnemy = true;
+      playerNote = `释放座驾绝技【${ult.name}】！无视护盾穿透 ${dmgToEnemy} 巨额伤害，并强制眩晕敌方！`;
+    } else if (ult.id === 'fortress_pulse') {
+      const heal = Math.min(stats.maxArmor - run.armor, Math.round(stats.maxArmor * 0.32));
+      run.armor += heal;
+      run.morale = Math.min(100, run.morale + 15);
+      dmgToEnemy = Math.round(baseStrike * 1.45 * vulnMult);
+      dmgReduceMult = 0.5;
+      playerNote = `释放座驾绝技【${ult.name}】！瞬间焊修 +${heal}甲、士气+15，压制齐射 ${dmgToEnemy} 伤！`;
+    } else if (ult.id === 'drift_barrage') {
+      dmgToEnemy = Math.round(baseStrike * 2.4 * vulnMult);
+      dmgReduceMult = 0;
+      playerNote = `释放座驾绝技【${ult.name}】！极速漂移双暴击 ${dmgToEnemy} 伤，本回合 100% 闪避反击！`;
+    } else if (ult.id === 'emp_storm') {
+      c.enemyShield = 0;
+      c.statuses.shock = Math.max(c.statuses.shock, 3);
+      dmgToEnemy = Math.round(baseStrike * 1.8 * vulnMult);
+      playerNote = `释放座驾绝技【${ult.name}】！瞬间清盾并附加 3 回合【感电易伤+30%】，轰出 ${dmgToEnemy} 伤！`;
+    } else {
+      c.statuses.burn = Math.max(c.statuses.burn, 3);
+      dmgToEnemy = Math.round(baseStrike * 2.5 * vulnMult);
+      playerNote = `释放座驾绝技【${ult.name}】！双联重炮灭绝齐射 ${dmgToEnemy} 伤，并附加 3 回合【灼烧】！`;
+    }
+  } else if (actionType === 'item') {
+    const it = TACTICAL_ITEMS.find((i) => i.id === itemId);
+    if (!it || (run.items?.[itemId] || 0) <= 0) return { ok: false, msg: '没有该战术道具' };
+    if (it.isInstant) {
+      return useNanoRepairKit(run, meta);
+    }
+    run.items[itemId] -= 1;
+    odGain = 20;
+    const isCounter = it.counter === c.faction;
+    dmgToEnemy = Math.round(baseStrike * (isCounter ? 1.55 : 1.05) * vulnMult);
+    c.enemyShield = 0;
+    if (itemId === 'it_thermite') c.statuses.burn = Math.max(c.statuses.burn, 3);
+    if (itemId === 'it_emp') c.statuses.shock = Math.max(c.statuses.shock, 3);
+    if (!c.isBoss || c.intent.type === 'heavy') {
+      stunnedEnemy = true;
+      playerNote = `投掷【${it.name}】${isCounter ? '触发弱点暴击！' : '！'}清盾并造成 ${dmgToEnemy} 伤害，${c.isBoss ? '精准炸断 Boss 蓄力重击！' : '敌方本回合瘫痪！'}`;
+    } else {
+      dmgReduceMult = 0.6;
+      playerNote = `投掷【${it.name}】${isCounter ? '弱点破防！' : '！'}清盾并造成 ${dmgToEnemy} 伤害，压制 Boss 火力 -40%！`;
+    }
+  } else if (actionType === 'ram') {
+    if (run.fuel < 4) return { ok: false, msg: '破冰全速冲撞需要 4L 柴油' };
+    run.fuel -= 4;
+    dmgToEnemy = Math.round(baseStrike * 1.55 * vulnMult);
+    c.enemyShield = Math.max(0, c.enemyShield - Math.round(dmgToEnemy * 0.8));
+    const hasPlow = run.installedUpgrades.includes('plow') || run.installedUpgrades.includes('bumper') || run.crew.some((m) => m.id === 'zhou');
+    const recoil = hasPlow ? 0 : 7;
+    if (recoil > 0) run.armor = Math.max(1, run.armor - recoil);
+    if (c.intent.type === 'heavy') {
+      stunnedEnemy = true;
+      c.statuses.exposed = Math.max(c.statuses.exposed, 2);
+      progressBounty(run, 'b_interrupt', 1);
+      feedbackTag = '精准打断 · 破绽!';
+      if (hasRelic(run, 'rl_vamp_ram')) {
+        run.fuel += 4;
+        run.armor = Math.min(stats.maxArmor, run.armor + 18);
+        odGain = 50;
+        playerNote = `【嗜血冲撞打断！】返还4L油、回甲+18、充能+50%，造成 ${dmgToEnemy} 伤害并挂【破绽+35%】！`;
+      } else {
+        odGain = 40;
+        playerNote = `全速破冰冲撞（-4L油）造成 ${dmgToEnemy} 伤害，【精准打断重击】并打出 2 回合【破绽+35%易伤】！(充能+40%)`;
+      }
+    } else {
+      odGain = 28;
+      feedbackTag = `冲撞 -${dmgToEnemy}`;
+      playerNote = `全速冲撞造成 ${dmgToEnemy} 爆发伤害！${recoil > 0 ? `(反震 -${recoil}甲)` : '(零反震!)'}`;
+    }
+  } else if (actionType === 'brace') {
+    dmgReduceMult = 0.35;
+    const hasZhou = run.crew.some((m) => m.id === 'zhou');
+    odGain = hasZhou ? 40 : 25;
+    const healAmt = Math.min(stats.maxArmor - run.armor, 10 + (hasZhou ? 6 : 0));
+    run.armor += healAmt;
+    run.morale = Math.min(100, run.morale + 4);
+    dmgToEnemy = Math.round(baseStrike * 0.38 * vulnMult);
+    feedbackTag = `护盾减伤65% +${healAmt}甲`;
+    playerNote = `护盾规避（减伤65%），紧急焊修 +${healAmt}甲，副炮反击 ${dmgToEnemy} 伤！（充能+${odGain}%）`;
+  } else {
+    // 'fire' 主炮齐射
+    odGain = 25;
+    const critChance = (run.crew.some((m) => m.id === 'chenmo') ? 0.34 : 0) + (hasRelic(run, 'rl_crit_core') ? 0.28 : 0);
+    const isCrit = critChance > 0 && Math.random() < critChance;
+    const crit = isCrit ? 1.6 : 1;
+    let extraDouble = 0;
+    if (hasRelic(run, 'rl_double_tap') && Math.random() < 0.35) {
+      extraDouble = Math.round(baseStrike * 0.55 * vulnMult);
+    }
+    dmgToEnemy = Math.round(baseStrike * crit * vulnMult) + extraDouble;
+    feedbackTag = isCrit ? `暴击 -${dmgToEnemy}!` : extraDouble > 0 ? `连射 -${dmgToEnemy}!` : `命中 -${dmgToEnemy}`;
+    const statusTags = [];
+    if (run.installedUpgrades.includes('flamethrower')) { c.statuses.burn = Math.max(c.statuses.burn, 2); statusTags.push('灼烧'); }
+    if (run.installedUpgrades.includes('rail_cannon') || run.crew.some((m) => m.id === 'shenqiu')) { c.statuses.shock = Math.max(c.statuses.shock, 2); statusTags.push('感电'); }
+    playerNote = `主炮齐射${isCrit ? '（致命暴击!）' : ''}${extraDouble > 0 ? '（副炮连射!）' : ''}，命中 ${dmgToEnemy} 伤${vulnMult > 1 ? `（易伤×${vulnMult.toFixed(2)}）` : ''}${statusTags.length ? `［附加${statusTags.join('/')}］` : ''}！`;
+  }
+
+  c.overdrive = Math.min(100, c.overdrive + odGain);
+  c.lastHitFeedback = { text: feedbackTag || `-${dmgToEnemy}`, kind: stunnedEnemy ? 'interrupt' : actionType, seq: (c.lastHitFeedback?.seq || 0) + 1 };
+  if (hasRelic(run, 'rl_furnace_burn')) {
+    c.statuses.burn = Math.max(c.statuses.burn, 1);
+  }
+
+  // 结算对敌护盾与生命伤害
+  let rem = dmgToEnemy;
+  if (c.enemyShield > 0 && !ignoreShield) {
+    const abs = Math.min(c.enemyShield, rem);
+    c.enemyShield -= abs;
+    rem -= abs;
+  }
+  c.enemyHp = Math.max(0, c.enemyHp - rem);
+  run.combatFlash = 1;
+  c.logs.unshift(`[第${c.turn}回合·我方] ${playerNote}`);
+  if (c.logs.length > 8) c.logs.length = 8;
+
+  if (c.enemyHp <= 0) {
+    return finalizeTacticalVictory(run, meta, c);
+  }
+
+  // v6.0 灼烧持续伤害结算
+  if (c.statuses.burn > 0) {
+    const burnDmg = Math.max(8, Math.round(c.enemyMaxHp * 0.08));
+    c.enemyHp = Math.max(0, c.enemyHp - burnDmg);
+    c.statuses.burn -= 1;
+    c.logs.unshift(`[灼烧效果] 敌方底盘高温燃烧，受到 ${burnDmg} 点真实伤害！`);
+    if (c.enemyHp <= 0) return finalizeTacticalVictory(run, meta, c);
+  }
+  if (c.statuses.shock > 0) c.statuses.shock -= 1;
+  if (c.statuses.exposed > 0) c.statuses.exposed -= 1;
+
+  // v6.0 强敌 / 守关 Boss 半血二阶段狂暴！
+  let forceHeavyNext = false;
+  if (c.isBoss && !c.phase2Triggered && c.enemyHp <= c.enemyMaxHp * 0.5) {
+    c.phase2Triggered = true;
+    const p2Shield = Math.round(c.enemyMaxHp * 0.14);
+    c.enemyShield += p2Shield;
+    c.enemyAtk = Math.round(c.enemyAtk * 1.12);
+    forceHeavyNext = true;
+    c.logs.unshift(`【Boss 二阶段狂暴！】${c.enemyName} 展开应急护盾 +${p2Shield} 并开始蓄力毁灭重击！`);
+  }
+
+  // 敌方回合结算
+  const turboDodge = hasRelic(run, 'rl_turbo_drift') && c.turn % 3 === 0;
+  if (stunnedEnemy) {
+    c.logs.unshift(`[第${c.turn}回合·敌方] 敌方处于眩晕/打断状态，本回合零输出！`);
+  } else if (dmgReduceMult === 0 || turboDodge) {
+    c.logs.unshift(`[第${c.turn}回合·敌方] 敌方火力全部落空，极速漂移完美零伤闪避！`);
+  } else {
+    let inDmg = c.intent.dmg;
+    if (run.installedUpgrades.includes('reactive_armor')) inDmg = Math.round(inDmg * 0.75);
+    if ((run.rep?.survivor || 0) >= 60) inDmg = Math.round(inDmg * 0.8);
+    const bossTech = getTechLevel(meta, 'tc_boss_slayer');
+    if (c.isBoss && bossTech > 0) inDmg = Math.round(inDmg * Math.max(0.65, 1 - bossTech * 0.06));
+    inDmg = Math.max(2, Math.round(inDmg * dmgReduceMult));
+
+    run.armor = Math.max(0, run.armor - inDmg);
+    run.lastDamageSource = 'combat';
+    let extraNote = '';
+    if (actionType === 'brace' && hasRelic(run, 'rl_frost_thorns')) {
+      const refl = Math.max(6, Math.round(c.intent.dmg * 0.45));
+      c.enemyHp = Math.max(0, c.enemyHp - refl);
+      extraNote += `，反伤护盾回敬 ${refl} 伤`;
+      if (c.enemyHp <= 0) return finalizeTacticalVictory(run, meta, c);
+    }
+    if (c.intent.type === 'shield' && c.intent.shield) {
+      c.enemyShield += c.intent.shield;
+      extraNote += `，并升起 ${c.intent.shield} 护盾`;
+    }
+    if (c.intent.type === 'frost' && c.intent.moraleHit) {
+      const mHit = stats.moraleLock ? 0 : Math.round(c.intent.moraleHit * dmgReduceMult);
+      run.morale = Math.max(0, run.morale - mHit);
+      if (mHit > 0) extraNote += `，寒渊冻气侵蚀士气 -${mHit}`;
+    }
+    c.logs.unshift(`[第${c.turn}回合·敌方] 承受 ${inDmg} 点车甲损伤${extraNote}！`);
+  }
+
+  // 纳米群模组 + 乘员苏婉战中自动急救被动
+  if (run.armor > 0 && run.armor < stats.maxArmor * 0.55 && hasRelic(run, 'rl_nano_swarm')) {
+    const nHeal = Math.min(stats.maxArmor - run.armor, Math.max(10, Math.round(stats.maxArmor * 0.1)));
+    if (nHeal > 0) {
+      run.armor += nHeal;
+      c.logs.unshift(`[模组·纳米修复群] 自动焊修回复 +${nHeal} 车甲！`);
+    }
+  }
+
+  // 乘员苏婉战中自动急救被动
+  if (run.armor > 0 && run.armor < stats.maxArmor * 0.6 && run.crew.some((m) => m.id === 'suwan')) {
+    const suHeal = Math.min(stats.maxArmor - run.armor, 8);
+    if (suHeal > 0) {
+      run.armor += suHeal;
+      c.logs.unshift(`[乘员协战·苏婉] 紧急包扎焊修，回复 +${suHeal} 车甲！`);
+    }
+  }
+
+  if (checkDefeat(run, meta)) {
+    run.activeCombat = null;
+    return { ok: true, ended: true, won: false, msg: '座驾在激战中被彻底击穿！' };
+  }
+
+  c.turn += 1;
+  if (forceHeavyNext) {
+    const heavyDmg = Math.round(c.enemyAtk * 1.65);
+    c.intent = { type: 'heavy', dmg: heavyDmg, label: `【二阶段毁灭蓄力】预计 ${heavyDmg} 伤（撞击可打断 / 护盾减伤65%）` };
+  } else {
+    c.intent = rollEnemyIntent(c.enemyAtk, c.faction, c.turn, c.isBoss, c.enemyShield);
+  }
+  return { ok: true, ended: false, combat: c };
+}
+
+export function autoResolveCombat(run, meta) {
+  let guard = 0;
+  let last = { ok: false, msg: '无进行中战斗' };
+  while (run.activeCombat && run.phase === 'highway' && guard < 30) {
+    guard++;
+    const c = run.activeCombat;
+    const stats = computeVehicleStats(run, meta);
+    if (run.armor < stats.maxArmor * 0.32 && (run.items?.it_nanokit || 0) > 0) {
+      last = executeCombatTurn(run, meta, 'item', 'it_nanokit');
+    } else if ((c.overdrive || 0) >= 100) {
+      last = executeCombatTurn(run, meta, 'ult');
+    } else if (c.intent.type === 'heavy' && run.fuel >= 10) {
+      last = executeCombatTurn(run, meta, 'ram');
+    } else if (c.intent.type === 'heavy') {
+      last = executeCombatTurn(run, meta, 'brace');
+    } else {
+      last = executeCombatTurn(run, meta, 'fire');
+    }
+  }
+  return last;
+}
+
+export function startMonsterHunt(run, meta, monsterId) {
+  if (run.phase !== 'highway' || run.pendingEvent || run.activeCombat) return { ok: false, msg: '请在公路空闲状态发起狩猎' };
+  const limit = getDailyHuntLimit(meta);
+  if (run.huntDay !== run.day) { run.huntDay = run.day; run.huntsToday = 0; }
+  if (run.huntsToday >= limit) return { ok: false, msg: `本路段悬赏猎物已清剿完毕（今日限 ${limit} 次狩猎），踩油门推进后再猎！` };
+  if (run.fuel < 5) return { ok: false, msg: '出击围猎需要至少 5L 柴油' };
+  const mon = MONSTER_CATALOG.find((m) => m.id === monsterId);
+  if (!mon) return { ok: false, msg: '未找到该目标' };
+
+  run.fuel -= 5;
+  run.huntsToday += 1;
+  return startTacticalCombat(run, meta, {
+    title: `【悬赏围猎】${mon.name}${mon.elite ? '（精英）' : ''}`,
+    enemyName: mon.name,
+    faction: mon.faction,
+    isBoss: !!mon.elite,
+    monsterId: mon.id,
+    banner: mon.banner,
+    power: mon.power,
+    rewards: mon.loot,
+  });
+}
+
+export function getHighwayOfferCost(run, meta, shopId, offer) {
+  let mult = 1;
+  if ((run.rep?.caravan || 0) >= 30) mult -= 0.20;
+  if ((run.rep?.military || 0) >= 30 && (shopId === 'shop_arms' || shopId === 'shop_garage')) mult -= 0.15;
+  mult -= getTechLevel(meta, 'tc_shop_vip') * 0.06;
+  const wDef = getWeatherDef(run.weatherId);
+  if (wDef.shopDisc) mult -= wDef.shopDisc;
+  if (hasRelic(run, 'rl_smuggler_net')) mult -= 0.25;
+  mult = Math.max(0.35, mult);
+  return Math.max(1, Math.round(offer.cost * mult));
+}
+
+// v6.0 车载战术工作台：战地手搓克制弹药、纳米贴片与废料炼油！
+export function craftTacticalRecipe(run, meta, recipeId) {
+  if (run.phase !== 'highway' || run.pendingEvent || run.activeCombat) {
+    return { ok: false, msg: '请在公路空闲状态使用车载工作台' };
+  }
+  const rec = CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (!rec) return { ok: false, msg: '无效配方' };
+  const labels = { scrap: '废铁', techChips: '军工芯片', bioCrystals: '变异晶核' };
+  const discMult = hasRelic(run, 'rl_smuggler_net') ? 0.75 : 1;
+  const finalCosts = {};
+  for (const [k, need] of Object.entries(rec.cost || {})) {
+    const cVal = Math.max(1, Math.round(need * discMult));
+    finalCosts[k] = cVal;
+    if ((run[k] || 0) < cVal) return { ok: false, msg: `${labels[k] || k}不足（需 ${cVal}，当前 ${run[k] || 0}）` };
+  }
+  for (const [k, cVal] of Object.entries(finalCosts)) {
+    run[k] -= cVal;
+  }
+  const stats = computeVehicleStats(run, meta);
+  if (rec.giveItem) {
+    run.items[rec.giveItem.id] = (run.items[rec.giveItem.id] || 0) + rec.giveItem.qty;
+  }
+  if (rec.giveRes?.fuel) {
+    run.fuel = Math.min(stats.maxFuel + 140, run.fuel + rec.giveRes.fuel);
+  }
+  progressBounty(run, 'b_craft', 1);
+  const msg = `车载工作台打造完成：【${rec.name}】！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function buyHighwayShopOffer(run, meta, shopId, offerId) {
+  if (run.phase !== 'highway' || run.pendingEvent) return { ok: false, msg: '进入第 8 天末日公路空闲状态方可交易' };
+  const shop = HIGHWAY_SHOPS.find((s) => s.id === shopId);
+  const offer = shop?.offers?.find((o) => o.id === offerId);
+  if (!offer) return { ok: false, msg: '未找到该商路商品' };
+  if (offer.oncePerRun && run.boughtShopOffers.includes(offer.id)) {
+    return { ok: false, msg: '该限量改装/情报本世已购买过' };
+  }
+
+  const finalCost = getHighwayOfferCost(run, meta, shopId, offer);
+  const labels = { scrap: '废铁', goldLoot: '黄金', med: '药品', bioCrystals: '变异晶核', techChips: '军工芯片' };
+  const curAmt = Number(run[offer.costType] || 0);
+  if (curAmt < finalCost) {
+    return { ok: false, msg: `${labels[offer.costType] || offer.costType}不足（需 ${finalCost}，当前 ${curAmt}）` };
+  }
+
+  run[offer.costType] = curAmt - finalCost;
+  if (offer.oncePerRun) run.boughtShopOffers.push(offer.id);
+
+  const stats = computeVehicleStats(run, meta);
+  if (offer.giveItem) {
+    run.items[offer.giveItem.id] = (run.items[offer.giveItem.id] || 0) + offer.giveItem.qty;
+  }
+  if (offer.give) {
+    if (offer.give.fuel) run.fuel = Math.min(stats.maxFuel + 140, run.fuel + offer.give.fuel);
+    if (offer.give.food) run.food += offer.give.food;
+    if (offer.give.scrap) run.scrap += offer.give.scrap;
+    if (offer.give.med) run.med += offer.give.med;
+    if (offer.give.morale) run.morale = Math.min(100, run.morale + offer.give.morale);
+    if (offer.give.techChips) run.techChips = (run.techChips || 0) + offer.give.techChips;
+    if (offer.give.bioCrystals) run.bioCrystals = (run.bioCrystals || 0) + offer.give.bioCrystals;
+  }
+  if (offer.permBuff) {
+    for (const [k, v] of Object.entries(offer.permBuff)) {
+      if (k === 'healNow') run.armor += v;
+      else run.shopBuffs[k] = (run.shopBuffs[k] || 0) + v;
+    }
+    const post = computeVehicleStats(run, meta);
+    run.armor = Math.min(post.maxArmor, run.armor);
+  }
+  if (offer.fullRepair) {
+    run.armor = stats.maxArmor;
+    run.morale = Math.min(100, run.morale + 15);
+  }
+  if (offer.giveMeta) {
+    if (offer.giveMeta.supplyKeys) meta.supplyKeys += offer.giveMeta.supplyKeys;
+    if (offer.giveMeta.blackboxKeys) meta.blackboxKeys += offer.giveMeta.blackboxKeys;
+  }
+  if (offer.giveTrust) {
+    const synMult = (run.rep?.syndicate || 0) >= 30 ? 1.35 : 1;
+    run.pendingVaultDeposit = (run.pendingVaultDeposit || 0) + Math.round(offer.giveTrust * synMult);
+  }
+  if (offer.giveIntel) {
+    run.intel.add(offer.giveIntel);
+    if (!meta.intel.includes(offer.giveIntel)) meta.intel.push(offer.giveIntel);
+  }
+  // 商盟崇拜级回赠柴油 + 每次交易微涨商盟声望
+  let perkNote = '';
+  if (run.rep) run.rep.caravan = Math.min(100, (run.rep.caravan || 0) + 2);
+  if ((run.rep?.caravan || 0) >= 60) {
+    run.fuel = Math.min(stats.maxFuel + 140, run.fuel + 5);
+    perkNote = '（商盟崇拜回赠 +5L 柴油）';
+  }
+
+  meta.totalShopTrades = (meta.totalShopTrades || 0) + 1;
+  const achNew = checkAchievements(run, meta);
+  const msg = `在【${shop.name}】成交「${offer.name}」（消耗 ${finalCost} ${labels[offer.costType]}）！${perkNote}${achNew.length ? `（解锁成就：${achNew.join('、')}）` : ''}`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function challengeLeaderboardNpc(run, meta, npcId) {
+  if (run.phase !== 'highway' || run.pendingEvent) return { ok: false, msg: '请在公路空闲状态发起挑战' };
+  if (run.pvpDay === run.day) return { ok: false, msg: '今天已经发起过一次榜单约战，推进一天后再战！' };
+  const npc = LEADERBOARD_NPCS.find((n) => n.id === npcId);
+  if (!npc) return { ok: false, msg: '未找到该车队' };
+  if (run.fuel < 8) return { ok: false, msg: '发起约战至少需要 8L 柴油' };
+
+  run.pvpDay = run.day;
+  run.fuel -= 8;
+  const win = resolveCombat(run, meta, npc.power, `榜单强敌「${npc.name}」`);
+  if (win.won) {
+    const firstWin = !meta.defeatedLeaderboardIds.includes(npc.id);
+    if (firstWin) meta.defeatedLeaderboardIds.push(npc.id);
+    run.pvpWins += 1;
+    meta.pvpWins += 1;
+    run.goldLoot += npc.lootGold;
+    run.scrap += npc.lootScrap;
+    if (firstWin) meta.supplyKeys += 1;
+    const msg = `${win.log}\n挑战成功！缴获黄金 +${npc.lootGold}、废铁 +${npc.lootScrap}${firstWin ? '，首胜额外奖励【军用空投钥匙 +1】！' : '。'}`;
+    run.lastResultText = msg;
+    pushLog(run, msg);
+    checkMilestoneUnlocks(meta);
+    checkAchievements(run, meta);
+    syncMetaFromRun(run, meta);
+    return { ok: true, won: true, msg };
+  }
+  run.armor = Math.max(0, run.armor - win.dmg);
+  const msg = `${win.log}\n挑战失利，车甲受损 -${win.dmg}。`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  checkDefeat(run, meta);
+  return { ok: true, won: false, msg };
+}
+
+export function settleGrudge(run, meta, grudgeIdx) {
+  if (run.phase !== 'highway' || run.pendingEvent) return { ok: false, msg: '进入第 8 天末日后方可雷达锁定清算旧账' };
+  const g = run.grudges[grudgeIdx];
+  if (!g || g.cleared) return { ok: false, msg: '该笔旧账已清算' };
+  const win = resolveCombat(run, meta, g.power || 40, `旧仇「${g.name}」的车队`);
+  if (win.won) {
+    g.cleared = true;
+    run.goldLoot += 2;
+    run.scrap += 20;
+    run.morale = Math.min(100, run.morale + 15);
+    if (run.fingerId === 'contract' && run.fingerLevel >= 3) meta.supplyKeys += 1;
+    const msg = `${win.log}\n风水轮流转！旧账一笔勾销，缴获黄金 +2、废铁 +20，士气 +15！`;
+    run.lastResultText = msg;
+    pushLog(run, msg);
+    return { ok: true, msg };
+  }
+  run.armor = Math.max(0, run.armor - win.dmg);
+  const msg = `${win.log}\n对方今非昔比，暂退一步车甲 -${win.dmg}，改强车再来清算！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  checkDefeat(run, meta);
+  return { ok: true, msg };
+}
+
+// ==========================================
+// 第一幕：前 7 天各大超市（带恐慌物价递增）、4S 店买正常原厂车、限次变现、防刷信托
+// ==========================================
+export function buyPrepMarketItem(run, meta, marketId, itemId) {
+  if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '当前无法购物' };
+  const market = PREP_MARKETS.find((m) => m.id === marketId);
+  const item = market?.items?.find((i) => i.id === itemId);
+  if (!item) return { ok: false, msg: '未找到商品' };
+
+  const disc = getShopDiscount(run, meta);
+  const news = getPrepNews(run.hoursLeft);
+  const asc = getAscensionConfig(run.ascension || 0);
+  const cost = Math.max(500, Math.round(item.cost * (1 - disc) * news.priceMult * asc.priceMult));
+  if (run.cash < cost) return { ok: false, msg: `现金不足 ¥${cost.toLocaleString()}（当前物价 ${news.priceMult}x），可去金融街变现` };
+
+  run.cash -= cost;
+  const stats = computeVehicleStats(run, meta);
+  const gains = [];
+  if (item.food) { const g = scaleSupply(run, item.food); run.food += g; gains.push(`口粮 +${g}天`); }
+  if (item.fuel) { const g = scaleSupply(run, item.fuel); run.fuel = Math.min(stats.maxFuel + 140, run.fuel + g); gains.push(`柴油 +${g}L`); }
+  if (item.scrap) { const g = scaleSupply(run, item.scrap); run.scrap += g; gains.push(`废铁 +${g}`); }
+  if (item.med) { run.med += item.med; gains.push(`药品 +${item.med}`); }
+  if (item.morale) { run.morale = Math.min(100, run.morale + item.morale); gains.push(`士气 +${item.morale}`); }
+
+  run.hoursLeft = Math.max(0, run.hoursLeft - (item.hours || 4));
+  run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
+  const msg = `在【${market.name}】购入「${item.name}」（-¥${cost.toLocaleString()}）：${gains.join('、')}。`;
+  run.lastResultText = msg;
+  pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
+
+  if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
+  maybeTriggerPrepEvent(run);
+  return { ok: true, transitioned: false, msg };
+}
+
+// v6.0 前七天每日限时捡漏 + 急单货运赚外快 + 第8天生存体检条
+export function getTodayFlashDeal(run) {
+  if (!run || run.phase !== 'prep') return null;
+  const dayIdx = Math.max(1, Math.min(7, run.day || 1));
+  const deal = PREP_FLASH_DEALS.find((d) => d.day === dayIdx) || PREP_FLASH_DEALS[0];
+  const bought = Array.isArray(run.boughtFlashDeals) && run.boughtFlashDeals.includes(deal.id);
+  return { ...deal, bought };
+}
+
+export function buyPrepFlashDeal(run, meta) {
+  if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '请先处理当前弹窗事件' };
+  const deal = getTodayFlashDeal(run);
+  if (!deal) return { ok: false, msg: '今日无限时捡漏' };
+  if (deal.bought) return { ok: false, msg: '今日限时捡漏已抢购完毕，明天刷新新货！' };
+  const disc = getShopDiscount(run, meta);
+  const cost = Math.max(500, Math.round(deal.cost * (1 - disc)));
+  if (run.cash < cost) return { ok: false, msg: `现金不足 ¥${cost.toLocaleString()}` };
+
+  run.cash -= cost;
+  if (!Array.isArray(run.boughtFlashDeals)) run.boughtFlashDeals = [];
+  run.boughtFlashDeals.push(deal.id);
+  const stats = computeVehicleStats(run, meta);
+  const notes = [];
+  if (deal.grantUpgrade) {
+    if (!run.installedUpgrades.includes(deal.grantUpgrade)) {
+      run.installedUpgrades.push(deal.grantUpgrade);
+      notes.push('直接装好【驻车柴暖】');
+    } else {
+      run.scrap += 36;
+      notes.push('已装柴暖折换废铁+36');
+    }
+  }
+  if (deal.give) {
+    if (deal.give.food) { run.food += deal.give.food; notes.push(`口粮+${deal.give.food}`); }
+    if (deal.give.fuel) { run.fuel = Math.min(stats.maxFuel + 140, run.fuel + deal.give.fuel); notes.push(`柴油+${deal.give.fuel}L`); }
+    if (deal.give.scrap) { run.scrap += deal.give.scrap; notes.push(`废铁+${deal.give.scrap}`); }
+    if (deal.give.med) { run.med += deal.give.med; notes.push(`药品+${deal.give.med}`); }
+    if (deal.give.morale) { run.morale = Math.min(100, run.morale + deal.give.morale); notes.push(`士气+${deal.give.morale}`); }
+    if (deal.give.goldLoot) { run.goldLoot += deal.give.goldLoot; notes.push(`黄金+${deal.give.goldLoot}`); }
+  }
+  if (deal.giveItems) {
+    for (const [itId, qty] of Object.entries(deal.giveItems)) {
+      run.items[itId] = (run.items[itId] || 0) + qty;
+    }
+    notes.push('战术弹药箱入库');
+  }
+
+  run.hoursLeft = Math.max(0, run.hoursLeft - (deal.hours || 3));
+  run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
+  const msg = `抢到${deal.title}（-¥${cost.toLocaleString()}）：${notes.join('、')}！`;
+  run.lastResultText = msg;
+  pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
+  if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
+  return { ok: true, msg };
+}
+
+export function doPrepHustle(run, meta) {
+  if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '当前无法接单跑货运' };
+  const maxHustles = 3;
+  const used = run.prepHustleCount || 0;
+  if (used >= maxHustles) return { ok: false, msg: '前七天紧急货运急单已跑满 3 次，快去抢物资吧！' };
+  if (run.hoursLeft < 10) return { ok: false, msg: '剩余不足 10 小时，来不及跑急单了！' };
+
+  const stats = computeVehicleStats(run, meta);
+  const earn = Math.round(9500 + stats.maxCargo * 75 + (run.day || 1) * 1200);
+  run.prepHustleCount = used + 1;
+  run.cash += earn;
+  run.hoursLeft = Math.max(0, run.hoursLeft - 10);
+  run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
+  const msg = `趁全城抢购潮跑了一趟 10 小时紧急包车货运（运力 ${stats.maxCargo}），净赚现金 +¥${earn.toLocaleString()}！（剩余急单 ${maxHustles - run.prepHustleCount} 次）`;
+  run.lastResultText = msg;
+  pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
+  if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
+  maybeTriggerPrepEvent(run);
+  return { ok: true, msg };
+}
+
+export function getPrepReadiness(run, meta) {
+  const stats = computeVehicleStats(run, meta);
+  const car = getStarterCar(run.carId);
+  const hasWarmth = run.installedUpgrades.includes('heater') || car.baseWarmth >= 38;
+  const hasFood = run.food >= 10;
+  const hasFuel = run.fuel >= 45;
+  const noOverload = !stats.isOverloaded;
+  const score = [hasWarmth, hasFood, hasFuel, noOverload].filter(Boolean).length;
+  return { hasWarmth, hasFood, hasFuel, noOverload, score, total: 4 };
+}
+
+export function buyOrUpgradeVehicle(run, meta, targetCarId) {
+  if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '只能在灾变前七天去 4S 店换车' };
+  if (run.carId === targetCarId) return { ok: false, msg: '你已经开着这台车了' };
+  const target = getStarterCar(targetCarId);
+  const oldCar = getStarterCar(run.carId);
+
+  const buyPrice = getCarPrice(target.id, run.originId, meta, run.hoursLeft);
+  const tradeIn = Math.round(getCarPrice(oldCar.id, run.originId, meta, 168) * 0.8);
+  const netCost = Math.max(0, buyPrice - tradeIn);
+
+  if (run.cash < netCost) {
+    return { ok: false, msg: `旧车折价 ¥${tradeIn.toLocaleString()} 后仍差 ¥${(netCost - run.cash).toLocaleString()}（可在金融街存暗账留给下一世！）` };
+  }
+
+  run.cash -= netCost;
+  run.carId = target.id;
+  run.evolved = false;
+  run.evolvedBranch = null;
+  run.t3Unlocked = false;
+  run.hoursLeft = Math.max(0, run.hoursLeft - 8);
+  const newStats = computeVehicleStats(run, meta);
+  run.armor = newStats.maxArmor;
+  if (!meta.ownedCars.includes(target.id)) meta.ownedCars.push(target.id);
+  checkAchievements(run, meta);
+
+  const msg = `4S 店交车成功！旧车抵扣 ¥${tradeIn.toLocaleString()}，补差 ¥${netCost.toLocaleString()} 提走原厂【${target.stockName}】！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+
+  if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
+  if (target.prestige && !run.prestigeEventShown) {
+    run.prestigeEventShown = true;
+    run.pendingEvent = buildPrestigeCarEvent(target.stockName);
+  }
+  return { ok: true, transitioned: false, msg };
+}
+
+// 严密限次变现（每世每项限 1 次，彻底封堵无限刷钱）
+export function executeCashOut(run, meta, cashOutId) {
+  if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '只能在灾变前银行正常时变现' };
+  const opt = CASH_OUT_OPTIONS.find((c) => c.id === cashOutId);
+  if (!opt) return { ok: false, msg: '无效变现渠道' };
+  if (run.usedCashOuts.includes(cashOutId)) return { ok: false, msg: '该渠道额度本世已全部套空！' };
+
+  const gain = opt.gain + (opt.demoBonus && run.originId === 'demolition' ? opt.demoBonus : 0);
+  run.usedCashOuts.push(cashOutId);
+  run.cash += gain;
+  run.hoursLeft = Math.max(0, run.hoursLeft - opt.hours);
+  run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
+  const msg = `完成【${opt.name}】，到账现金 +¥${gain.toLocaleString()}！（该渠道本世额度已用尽）`;
+  run.lastResultText = msg;
+  pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
+
+  if (run.hoursLeft <= 0) return transitionToDay8(run, meta);
+  maybeTriggerPrepEvent(run);
+  return { ok: true, transitioned: false, msg };
+}
+
+// 防 SL 刷钱设计：存入本世离岸信托，必须真正熬进末日并完成结算才汇入 meta.vaultCash！
+export function depositCashToVault(run, meta, amount) {
+  if (run.phase !== 'prep') return { ok: false, msg: '只能在灾变前银行正常时操作离岸信托' };
+  const amt = Math.min(run.cash, Math.max(0, Math.floor(amount)));
+  if (amt <= 0) return { ok: false, msg: '手头没有可存入的现金' };
+  run.cash -= amt;
+  run.pendingVaultDeposit = (run.pendingVaultDeposit || 0) + amt;
+  const msg = `已将 ¥${amt.toLocaleString()} 写入本世【跨世离岸信托】（累计托管 ¥${run.pendingVaultDeposit.toLocaleString()}），进入第 8 天末日并完成本世结算后将 100% 汇入下一世暗账！`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function doPrepAction(run, meta, actionType) {
+  if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '当前无法执行筹备行动' };
+  if (actionType === 'buy_food') return buyPrepMarketItem(run, meta, 'supermarket', 'sm_bulk');
+  if (actionType === 'buy_fuel') return buyPrepMarketItem(run, meta, 'gas_hardware', 'gh_fuel_l');
+  if (actionType === 'buy_scrap') return buyPrepMarketItem(run, meta, 'gas_hardware', 'gh_scrap_l');
+  if (actionType === 'buy_med') return buyPrepMarketItem(run, meta, 'pharmacy', 'ph_pro');
+  if (actionType === 'cash_out') return executeCashOut(run, meta, 'co_credit');
+  if (actionType === 'skip_to_day8') {
+    run.hoursLeft = 0;
+    return transitionToDay8(run, meta);
+  }
+  return { ok: false, msg: '未知筹备行动' };
+}
+
+function maybeTriggerPrepEvent(run) {
+  const available = PREP_EVENTS.filter((e) => !run.usedPrepEvents.includes(e.id));
+  const triggerRate = run.originId === 'demolition' ? 0.65 : 0.42;
+  if (available.length > 0 && Math.random() < triggerRate) {
+    const ev = available[0];
+    run.usedPrepEvents.push(ev.id);
+    run.pendingEvent = ev;
+  }
+}
+
+export function transitionToDay8(run, meta) {
+  run.phase = 'highway';
+  run.hoursLeft = 0;
+  run.day = 8;
+  run.weatherId = 'blizzard_spike';
+  run.nextWeatherId = 'clear_ice';
+  offerRelicDraft(run);
+  // 未花完的余钱按 30% 自动转入本世托管信托（结算时一并汇入下世）
+  if (run.cash > 0) {
+    run.pendingVaultDeposit = (run.pendingVaultDeposit || 0) + Math.round(run.cash * 0.3);
+  }
+  run.cash = 0;
+  run.triggeredDisasters.push(8);
+  run.pendingEvent = buildDay8ClimaxEvent(run);
+  run.lastResultText = '全城电网彻底瘫痪，气温断崖跌破 -42℃！货币沦为废纸，现已解锁末日武装焊装、拖挂车厢、多回合战术车战与三岔路探索！';
+  pushLog(run, '[第 8 天] 全城断电！零下四十度极寒降临，正式驶入第一战区「冰封死城高架」！');
+  run.routeChoices = generateRouteChoices(run, meta);
+  checkAchievements(run, meta);
+  syncMetaFromRun(run, meta);
+  return { ok: true, transitioned: true, msg: run.lastResultText };
+}
+
+export function addExtraPrepHours(run) {
+  if (run.phase !== 'prep' || run.adExtraPrepUsed) return false;
+  run.adExtraPrepUsed = true;
+  run.hoursLeft += 24;
+  run.lastResultText = '额外争取出 24 小时筹备窗口！趁暴雪未落，继续扫超市或去 4S 店看车。';
+  pushLog(run, '[激励补给] 额外争取到 24 小时筹备时间。');
+  return true;
+}
+
+// ==========================================
+// 严格区分和平合法改装 vs 末日武装改装
+// ==========================================
+export function installChassisUpgrade(run, meta, upgradeId) {
+  const up = CHASSIS_UPGRADES.find((u) => u.id === upgradeId);
+  if (!up) return { ok: false, msg: '未找到该部件' };
+  if (run.installedUpgrades.includes(upgradeId)) return { ok: false, msg: '已安装该部件' };
+
+  if (run.phase === 'prep' && up.phase === 'highway') {
+    return { ok: false, msg: '和平年代严禁私装军用重武器与防爆重甲！进入第 8 天末日后可用废铁焊装！' };
+  }
+
+  const origin = ORIGINS.find((o) => o.id === run.originId);
+  const wbDiscount = run.fingerId === 'workbench' ? ([0, 0.25, 0.3, 0.35, 0.35, 0.4][run.fingerLevel] || 0.25) : 0;
+  const zhouDisc = run.crew.some((c) => c.id === 'zhou') ? 0.1 : 0;
+
+  if (run.phase === 'prep') {
+    const cashCost = Math.round(up.prepCostCash * (1 - (origin?.carDiscount || 0)) * (1 - wbDiscount - zhouDisc));
+    if (run.cash < cashCost) return { ok: false, msg: `现金不足 ¥${cashCost.toLocaleString()}` };
+    run.cash -= cashCost;
+    run.hoursLeft = Math.max(0, run.hoursLeft - 6);
+    run.installedUpgrades.push(upgradeId);
+    run.armor += up.armorBonus || 0;
+    const msg = `正规汽修厂合法加装完成：【${up.name}】（花费 ¥${cashCost.toLocaleString()}）。`;
+    run.lastResultText = msg;
+    pushLog(run, msg);
+    if (run.hoursLeft <= 0) transitionToDay8(run, meta);
+    return { ok: true, msg };
+  } else {
+    const scrapCost = Math.max(6, Math.round(up.scrapCost * (1 - wbDiscount - zhouDisc)));
+    if (run.scrap < scrapCost) return { ok: false, msg: `废铁不足 ${scrapCost}` };
+    run.scrap -= scrapCost;
+    run.installedUpgrades.push(upgradeId);
+    run.armor += up.armorBonus || 0;
+    const evoSt = getEvolutionStatus(run);
+    const evoHint = (!run.evolved && evoSt.milInstalled >= evoSt.milNeed)
+      ? ' 已满足【全车末日重装进化】武装条件！'
+      : '';
+    const msg = `末日公路现场焊装【${up.name}】（耗废铁 ${scrapCost}）。${evoHint}`;
+    run.lastResultText = msg;
+    pushLog(run, msg);
+    return { ok: true, msg };
+  }
+}
+
+export function attachTrailer(run, meta, trailerId) {
+  if (run.phase !== 'highway') {
+    return { ok: false, msg: '和平年代交警禁止拖挂武装/工业功能车厢上路！进入第 8 天末日后即可焊装挂接！' };
+  }
+  const tr = TRAILER_CATALOG.find((t) => t.id === trailerId);
+  if (!tr) return { ok: false, msg: '未找到车厢蓝图' };
+  if (!(meta.trailerBlueprints[trailerId] > 0)) return { ok: false, msg: '尚未解锁该车厢蓝图，去撬空投箱抽取' };
+  if (run.trailers.includes(trailerId)) return { ok: false, msg: '该功能车厢已在编组中' };
+
+  const stats = computeVehicleStats(run, meta);
+  if (run.trailers.length >= stats.maxTrailers) {
+    return { ok: false, msg: `牵引挂钩已满（上限 ${stats.maxTrailers} 节），请安装「合规重型拖车方口」或完成「全车末日爆改」扩容` };
+  }
+  const wbDiscount = run.fingerId === 'workbench' ? 0.25 : 0;
+  const scrapCost = Math.max(10, Math.round(tr.buildScrap * (1 - wbDiscount)));
+  if (run.scrap < scrapCost) return { ok: false, msg: `制造车厢需要 ${scrapCost} 废铁（当前 ${run.scrap}）` };
+
+  run.scrap -= scrapCost;
+  run.trailers.push(trailerId);
+  const newStats = computeVehicleStats(run, meta);
+  run.armor = Math.min(newStats.maxArmor, run.armor + (tr.stats.armor || 22));
+  const achNew = checkAchievements(run, meta);
+  const synCount = newStats.activeSynergies.length;
+  const msg = `挂接锁定：【${tr.name}】（当前 ${run.trailers.length} 节编队，形态：${newStats.stageName}${synCount > 0 ? `，已激活 ${synCount} 组相邻羁绊！` : ''}）${achNew.length ? `｜成就：${achNew.join('、')}` : ''}`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function moveTrailerOrder(run, meta, index, delta) {
+  const target = index + delta;
+  if (index < 0 || index >= run.trailers.length || target < 0 || target >= run.trailers.length) return { ok: false };
+  const copy = [...run.trailers];
+  const tmp = copy[index];
+  copy[index] = copy[target];
+  copy[target] = tmp;
+  run.trailers = copy;
+  checkAchievements(run, meta);
+  const stats = computeVehicleStats(run, meta);
+  return { ok: true, synergies: stats.activeSynergies };
+}
+
+// ==========================================
+// v5.0 分支公路路线图生成器（每推进一天提供 3 条差异化战术路线节点！）
+// ==========================================
+export function generateRouteChoices(run, meta) {
+  if (!run || run.phase !== 'highway') return [];
+  const z = getZoneForKm(run.km);
+  const mons = getZoneMonsters(run.km);
+  const eliteMon = mons.find((m) => m.elite) || mons[0];
+  const nextBoss = HIGHWAY_ZONES.find((hz) => run.km + 38 >= hz.bossKm && !run.defeatedBosses.includes(hz.id));
+
+  const nodes = [];
+  if (nextBoss) {
+    nodes.push({
+      id: 'boss_gate',
+      kind: 'boss',
+      title: `强闯封锁线 · ${nextBoss.bossName}`,
+      tag: '战区守关Boss',
+      kmDelta: 22,
+      fuelMult: 1.0,
+      desc: `直面 ${nextBoss.short} 守关强敌（基础战力 ${nextBoss.bossPower}），击破即可进入下一战区！`,
+    });
+  } else {
+    nodes.push({
+      id: 'express',
+      kind: 'express',
+      title: '暴雪高速主干道',
+      tag: '极速推进 +32km',
+      kmDelta: 10,
+      fuelMult: 1.0,
+      desc: '路面较宽可高速南下，高概率触发 6 大连贯故事链与公路奇遇。',
+    });
+  }
+
+  if (run.day % 4 === 0) {
+    nodes.push({
+      id: 'signal_tower',
+      kind: 'signal',
+      title: '旧世气象信号塔 · 截取空投',
+      tag: '随机秘宝 · 芯片/钥匙',
+      kmDelta: -2,
+      fuelMult: 1.0,
+      desc: '接入残存卫星基站破解空投信标：稳定获得废铁/芯片，高概率截获【军用空投钥匙】或【战术炸弹】！',
+    });
+  } else {
+    nodes.push({
+      id: 'salvage',
+      kind: 'salvage',
+      title: '废弃油库与服务区废墟',
+      tag: '稳健补给 · 油/铁/粮',
+      kmDelta: -5,
+      fuelMult: 0.9,
+      desc: '略微放慢推进速度，稳定搜获防冻柴油、特种废铁或冷库口粮，适合补资源。',
+    });
+  }
+
+  if (run.day % 3 !== 1 && eliteMon) {
+    nodes.push({
+      id: 'hazard',
+      kind: 'hazard',
+      title: `高危猎区 · ${eliteMon.name}`,
+      tag: '精英回合战 · 1.5倍掉率',
+      kmDelta: 2,
+      fuelMult: 1.1,
+      monsterId: eliteMon.id,
+      desc: `主动切入高危巢穴迎战精英怪，获胜必得 1.5 倍晶核/芯片/黄金！`,
+    });
+  } else {
+    nodes.push({
+      id: 'oasis',
+      kind: 'oasis',
+      title: '商队避风驿站',
+      tag: '避风暖车 · 回甲回士气',
+      kmDelta: -7,
+      fuelMult: 0.85,
+      desc: '借背风集装箱休整暖车，本回合免受失温，回复 +16 车甲与 +12 士气！',
+    });
+  }
+  return nodes;
+}
+
+export function chooseRouteNode(run, meta, nodeIndex = 0) {
+  if (run.phase !== 'highway' || run.pendingEvent || run.activeCombat) {
+    return { ok: false, msg: '请先处理当前事件或战术战斗' };
+  }
+  if (!Array.isArray(run.routeChoices) || run.routeChoices.length === 0) {
+    run.routeChoices = generateRouteChoices(run, meta);
+  }
+  const node = run.routeChoices[nodeIndex] || run.routeChoices[0];
+  return driveForward(run, meta, node);
+}
+
+// ==========================================
+// 第二幕：五大 1000km 战区公路推进（支持路线节点、货舱超载、真实失温与死亡原因统计）
+// ==========================================
+export function driveForward(run, meta, routeNode = null) {
+  if (run.phase !== 'highway' || run.pendingEvent || run.activeCombat) return { ok: false, msg: '请先处理当前车窗事件或战斗' };
+
+  const prevZone = getZoneForKm(run.km);
+  const stats = computeVehicleStats(run, meta);
+  const burn = Math.max(2, Math.round(stats.fuelBurn * (routeNode?.fuelMult || 1)));
+
+  let outOfFuelPenalty = false;
+  if (run.fuel >= burn) run.fuel -= burn;
+  else { run.fuel = 0; outOfFuelPenalty = true; }
+
+  let fingerNote = '';
+  if (run.fingerId === 'rebate' && Math.random() < ([0, 0.38, 0.48, 0.58, 0.68, 0.85][run.fingerLevel] || 0.38)) {
+    run.fuel += Math.round(burn * 1.5);
+    run.food += 2;
+    if (run.fingerLevel >= 4) run.morale = Math.min(100, run.morale + 10);
+    fingerNote = ' 【百倍返还暴击：油箱与口粮反增不减！】';
+  }
+  if (run.fingerId === 'swarm' && run.fingerLevel >= 5) { run.scrap += 8; run.fuel += 5; }
+  if (run.fingerId === 'contract' && run.fingerLevel >= 5) { run.scrap += 15; run.fuel += 8; }
+  if (run.fingerId === 'radio' && run.fingerLevel >= 2) { run.fuel += 5; run.food += 1; }
+  if (run.fingerId === 'blackbox' && run.fingerLevel >= 5 && run.day % 6 === 0) {
+    meta.supplyKeys += 1;
+    fingerNote += ' 【全知黑匣：截获隐藏空投钥匙 +1】';
+  }
+
+  const foodNeed = 1 + (run.crew.length >= 3 ? 1 : 0);
+  if (run.food >= foodNeed) run.food -= foodNeed;
+  else {
+    run.food = 0;
+    const doctorMod = run.originId === 'doctor' ? 0.7 : 1;
+    if (!(run.fingerId === 'contract' && run.fingerLevel >= 4)) {
+      run.morale = Math.max(0, run.morale - Math.round(16 * doctorMod));
+    }
+    run.armor = Math.max(0, run.armor - 12);
+    run.lastDamageSource = 'starve';
+  }
+
+  // 原厂低趴超跑深雪托底逻辑
+  let quirkNote = '';
+  if (stats.hasLowClearanceRisk) {
+    run.armor = Math.max(0, run.armor - 8);
+    quirkNote = ' 【原厂低趴警告】超跑底盘在深雪中托底刮伤 -8甲。';
+  }
+  if (stats.isOverloaded) {
+    quirkNote += ` 【货舱超载 ${stats.cargoUsed}/${stats.maxCargo}】油耗 +25%、车速下降！`;
+  }
+
+  run.day += 1;
+  const kmGain = outOfFuelPenalty
+    ? 8
+    : Math.max(10, 18 + stats.speedBonus + (routeNode?.kmDelta || 0) + Math.floor(Math.random() * 10) + Math.min(10, run.trailers.length * 2));
+  run.km += kmGain;
+  meta.totalKm += kmGain;
+
+  let routeNote = '';
+  if (routeNode?.kind === 'salvage') {
+    const fG = scaleSupply(run, 14);
+    const sG = scaleSupply(run, 16);
+    run.fuel = Math.min(stats.maxFuel + 120, run.fuel + fG);
+    run.scrap += sG;
+    run.food += 2;
+    routeNote = ` 【废墟服务区】稳定搜获柴油 +${fG}L、废铁 +${sG}、口粮 +2！`;
+  } else if (routeNode?.kind === 'oasis') {
+    run.armor = Math.min(stats.maxArmor, run.armor + 18);
+    run.morale = Math.min(100, run.morale + 14);
+    routeNote = ' 【商队避风驿站】背风暖车修整，车甲 +18、士气 +14，本回合免疫失温！';
+  } else if (routeNode?.kind === 'signal') {
+    const roll = Math.random();
+    if (roll < 0.35) {
+      meta.supplyKeys += 1;
+      run.scrap += 14;
+      routeNote = ' 【气象信号塔】成功破解空投坐标！截获【军用空投钥匙 +1】与废铁 +14！';
+    } else if (roll < 0.7) {
+      run.techChips = (run.techChips || 0) + 1;
+      run.items.it_emp = (run.items.it_emp || 0) + 1;
+      routeNote = ' 【气象信号塔】拆解通讯主控台：获得【军工芯片 +1】与【EMP 脉冲雷 ×1】！';
+    } else {
+      run.goldLoot += 2;
+      run.items.it_nanokit = (run.items.it_nanokit || 0) + 1;
+      routeNote = ' 【气象信号塔】翻出防辐射应急箱：获得【黄金 +2】与【纳米速修贴片 ×1】！';
+    }
+  }
+
+  // v6.0 推进天气预报：明日天气变为今日生效天气，并预告后天天气！
+  run.weatherId = run.nextWeatherId || 'clear_ice';
+  const nextPool = HIGHWAY_WEATHERS.filter((w) => w.id !== run.weatherId);
+  run.nextWeatherId = nextPool[Math.floor(Math.random() * nextPool.length)].id;
+
+  const newZone = getZoneForKm(run.km);
+  let zoneNote = '';
+  if (newZone.id !== prevZone.id) {
+    zoneNote = ` 【驶入新战区：${newZone.name}！】`;
+    if (run.fingerId === 'appraiser' && run.fingerLevel >= 5) run.goldLoot += 3;
+  }
+
+  const goldSenseLv = meta?.heirlooms?.hl_gold_sense || 0;
+  if (goldSenseLv > 0 && Math.random() < 0.24 * goldSenseLv) run.goldLoot += 1;
+  if (run.crew.some((c) => c.id === 'afei') && Math.random() < 0.25) run.goldLoot += 1;
+  if ((stats.branchBonus?.goldBonus || 0) > 0 && Math.random() < 0.38) run.goldLoot += stats.branchBonus.goldBonus;
+  if (run.carId === 'armored_van' && Math.random() < 0.22) run.goldLoot += 1;
+
+  if (stats.dailyFood > 0) run.food += stats.dailyFood;
+  if (stats.dailyScrap > 0) run.scrap += stats.dailyScrap;
+  if (stats.dailyHeal > 0) run.armor = Math.min(stats.maxArmor, run.armor + stats.dailyHeal);
+  if (stats.dailyMorale > 0) run.morale = Math.min(100, run.morale + stats.dailyMorale);
+  if (run.fingerId === 'workbench') run.armor = Math.min(stats.maxArmor, run.armor + (run.fingerLevel >= 2 ? 10 : 6));
+  if (run.fingerId === 'space' && run.fingerLevel >= 5) { run.food += 2; run.fuel += 6; }
+  if (stats.moraleLock) run.morale = Math.max(78, run.morale);
+
+  let coldNote = '';
+  const postStats = computeVehicleStats(run, meta);
+  const dmgReduce = run.fingerId === 'blackbox' && run.fingerLevel >= 4 ? 0.75 : 1;
+  if (postStats.insideTemp < 0 && routeNode?.kind !== 'oasis') {
+    const frostDmg = Math.round(Math.min(36, Math.abs(postStats.insideTemp) * 1.15 + (outOfFuelPenalty ? 12 : 0)) * dmgReduce);
+    run.armor = Math.max(0, run.armor - Math.round(frostDmg * 0.55));
+    run.morale = Math.max(0, run.morale - Math.round(frostDmg * 0.45));
+    run.lastDamageSource = 'frost';
+    coldNote = ` 车内严重失温(${postStats.insideTemp}℃)，冻伤 -${frostDmg}，请尽快装柴暖/保暖车厢！`;
+  }
+
+  let disasterNote = '';
+  for (const d of DISASTER_TIMELINE) {
+    if (run.day >= d.day && !run.triggeredDisasters.includes(d.day)) {
+      run.triggeredDisasters.push(d.day);
+      disasterNote = ` 【天灾警报：${d.name} (${d.outsideTemp}℃)】`;
+      if (d.day === 20 && !run.installedUpgrades.includes('heater') && run.carId !== 'crawler') {
+        run.armor = Math.max(0, run.armor - Math.round(22 * dmgReduce));
+        run.lastDamageSource = 'frost';
+      }
+      if (d.day === 30 && !run.installedUpgrades.includes('armor_plate') && run.carId !== 'crawler' && !(run.fingerId === 'workbench' && run.fingerLevel >= 4)) {
+        run.armor = Math.max(0, run.armor - Math.round(24 * dmgReduce));
+      }
+      if (d.day === 55 && !run.installedUpgrades.includes('emp_shield')) {
+        run.fuel = Math.max(0, run.fuel - 14);
+      }
+    }
+  }
+
+  if (!run.endlessMode && run.km >= TARGET_SANCTUARY_KM) {
+    finishRun(run, meta, true);
+    return { ok: true, ended: true };
+  }
+
+  if (checkDefeat(run, meta)) return { ok: true, ended: true };
+
+  const newlyUnlocked = checkMilestoneUnlocks(meta);
+  const newlyAch = checkAchievements(run, meta);
+  const unlockNote = newlyUnlocked.length ? ` 解锁新金手指：【${newlyUnlocked.join('、')}】！` : '';
+  const achNote = newlyAch.length ? ` 达成成就：【${newlyAch.join('、')}】！` : '';
+
+  const targetText = run.endlessMode ? `无尽极夜 · 环带 ${run.endlessRing + 1}` : `${TARGET_SANCTUARY_KM}km · ${newZone.short}`;
+  run.lastResultText = `第 ${run.day} 天 · 推进 +${kmGain}km（${run.km}/${targetText}）。${outOfFuelPenalty ? '燃油耗尽低速滑行！' : `耗油 ${burn}L。`}${routeNote}${zoneNote}${quirkNote}${coldNote}${disasterNote}${fingerNote}${unlockNote}${achNote}`;
+  pushLog(run, run.lastResultText);
+
+  // 物理锁：战区守关 Boss 与无尽环带霸主绝不允许被“避风驿站/废墟”绕过！
+  const blockingBoss = HIGHWAY_ZONES.find((z) => run.km >= z.bossKm && !run.defeatedBosses.includes(z.id));
+  const nextEndlessRing = run.endlessMode ? (run.endlessRing || 0) + 1 : 0;
+  const blockingEndless = run.endlessMode && run.km >= 1000 + nextEndlessRing * 250;
+
+  if (blockingEndless) {
+    run.km = 1000 + nextEndlessRing * 250;
+    run.pendingEvent = buildEndlessRingBoss(nextEndlessRing);
+  } else if (blockingBoss) {
+    run.km = Math.min(run.km, blockingBoss.bossKm);
+    run.pendingEvent = buildZoneBossEvent(blockingBoss);
+  } else if (routeNode?.kind === 'hazard' && routeNode.monsterId) {
+    const mon = MONSTER_CATALOG.find((m) => m.id === routeNode.monsterId);
+    if (mon) {
+      const boostedLoot = {};
+      for (const [k, v] of Object.entries(mon.loot || {})) {
+        boostedLoot[k] = Math.max(1, Math.round(v * 1.5));
+      }
+      startTacticalCombat(run, meta, {
+        title: `【高危猎区 · 1.5倍掉率】${mon.name}`,
+        enemyName: mon.name,
+        faction: mon.faction,
+        isBoss: true,
+        monsterId: mon.id,
+        banner: mon.banner,
+        power: mon.power,
+        rewards: boostedLoot,
+      });
+    }
+  } else if (routeNode?.kind !== 'oasis') {
+    pickNextHighwayEvent(run, meta);
+  }
+
+  run.routeChoices = generateRouteChoices(run, meta);
+  syncMetaFromRun(run, meta);
+  return { ok: true, ended: false };
+}
+
+function buildEndlessRingBoss(ring) {
+  const facIds = ['mutant', 'mech', 'eldritch', 'human'];
+  const facId = facIds[(ring - 1) % facIds.length];
+  const fac = MONSTER_FACTIONS[facId];
+  const basePower = 380 + ring * 85;
+  return {
+    id: `endless_boss_${ring}`,
+    isBoss: true,
+    faction: facId,
+    enemyPower: basePower,
+    title: `【无尽极夜 · 第 ${ring} 环带霸主】极渊主宰体`,
+    speaker: `深渊环带 ${ring} · ${1000 + ring * 250}km ｜ ${fac.name}`,
+    banner: facId === 'mech' ? SCENE_ASSETS.monMech : facId === 'mutant' ? SCENE_ASSETS.monMutant : facId === 'eldritch' ? SCENE_ASSETS.monEldritch : SCENE_ASSETS.monBoss,
+    text: `赤道之外的极夜深渊没有终点！第 ${ring} 环带霸主率领灭世潮汐拦截在冻土裂谷中央（弱点：${fac.weaknessText}）。击败它可获得海量跨世蓝图积分与绝密黑盒！`,
+    choices: [
+      {
+        label: `全火突破第 ${ring} 环带霸主！（基础战力 ${basePower}）`,
+        tag: '深渊死战 · 爆黑盒与蓝图点',
+        combatNeed: basePower,
+        faction: facId,
+        effect: (s, helpers) => {
+          const win = helpers.resolveCombat(s, basePower, `极夜第 ${ring} 环带霸主`, { faction: facId, isBoss: true });
+          if (win.won) {
+            s.endlessRing = ring;
+            s.goldLoot += 6 + ring * 2;
+            s.bioCrystals = (s.bioCrystals || 0) + 4;
+            s.techChips = (s.techChips || 0) + 4;
+            s.blackboxKeys += 1;
+            s.fuel += 35;
+            s.km += 30;
+            if (helpers.grantBP) helpers.grantBP(4 + ring * 2);
+            return `${win.log}\n第 ${ring} 环带霸主灰飞烟灭！获得【跨世蓝图积分 +${4 + ring * 2}】、【绝密黑盒 +1】、黄金 +${6 + ring * 2}、芯片 +4、晶核 +4、柴油 +35L！`;
+          }
+          s.armor = Math.max(0, s.armor - win.dmg);
+          return `${win.log}\n深渊霸主火力毁天灭地，车甲 -${win.dmg}，被迫暂退！`;
+        },
+      },
+      {
+        label: '拉烟急退 30km 整备后再冲',
+        tag: '战略后撤',
+        effect: (s) => {
+          s.km = Math.max(1000, s.km - 30);
+          s.fuel = Math.max(0, s.fuel - 8);
+          return '你撤回冰坡重新检查装甲与战术炸弹。回撤 30km，柴油 -8L。';
+        },
+      },
+    ],
+  };
+}
+
+function pickNextHighwayEvent(run, meta) {
+  // 无尽极夜每 250km 触发深渊环带 Boss
+  if (run.endlessMode) {
+    const nextRing = (run.endlessRing || 0) + 1;
+    if (run.km >= 1000 + nextRing * 250) {
+      run.pendingEvent = buildEndlessRingBoss(nextRing);
+      return;
+    }
+  }
+
+  for (const z of HIGHWAY_ZONES) {
+    if (run.km >= z.bossKm && !run.defeatedBosses.includes(z.id)) {
+      run.pendingEvent = buildZoneBossEvent(z);
+      return;
+    }
+  }
+
+  const wreck = WRECK_NOTES.find((w) => run.km >= w.km && !run.usedWrecks.includes(w.km));
+  if (wreck) {
+    run.usedWrecks.push(wreck.km);
+    run.pendingEvent = buildWreckEvent(wreck);
+    return;
+  }
+
+  // v4.0 6 条跨章连贯故事链优先调度（非孤立事件，强前后因果！）
+  const arcEv = getNextStoryArcEvent(run, meta);
+  if (arcEv) {
+    run.pendingEvent = arcEv;
+    return;
+  }
+
+  const stanceEv = HIGHWAY_EVENTS.find((e) => e.onlyStance === run.stance && !run.recentEventIds.includes(e.id));
+  if (stanceEv && Math.random() < 0.24) {
+    recordRecentEvent(run, stanceEv.id);
+    run.pendingEvent = stanceEv;
+    return;
+  }
+
+  const mirrorChance = run.stance === 'dominant' ? 0.52 : run.stance === 'stealth' ? 0.18 : 0.34;
+  const mirror = PLAYER_MIRRORS.find(
+    (m) => run.km >= m.kmRange[0] && run.km <= m.kmRange[1] && !run.usedMirrors.includes(m.id)
+  );
+  if (mirror && Math.random() < mirrorChance) {
+    run.usedMirrors.push(mirror.id);
+    run.pendingEvent = buildMirrorEncounterEvent(mirror);
+    return;
+  }
+
+  const onceReady = HIGHWAY_EVENTS.filter((e) => e.once && !run.usedOnceEvents.includes(e.id) && (!e.minKm || run.km >= e.minKm));
+  if (onceReady.length > 0 && Math.random() < 0.52) {
+    const pick = onceReady[0];
+    run.usedOnceEvents.push(pick.id);
+    recordRecentEvent(run, pick.id);
+    run.pendingEvent = pick;
+    return;
+  }
+
+  // v5.0 公路自然遭遇当前战区四大谱系怪物（26%概率直接进入多回合战术车战！）
+  const zoneMonsters = getZoneMonsters(run.km);
+  if (zoneMonsters.length > 0 && Math.random() < 0.26) {
+    const freshMons = zoneMonsters.filter((m) => !run.recentEventIds.includes(`mon_${m.id}`));
+    const monPool = freshMons.length > 0 ? freshMons : zoneMonsters;
+    const pickedMon = monPool[Math.floor(Math.random() * monPool.length)];
+    recordRecentEvent(run, `mon_${pickedMon.id}`);
+    startTacticalCombat(run, meta, {
+      title: `【荒野遭遇战】${pickedMon.name}${pickedMon.elite ? '（精英）' : ''}`,
+      enemyName: pickedMon.name,
+      faction: pickedMon.faction,
+      isBoss: !!pickedMon.elite,
+      monsterId: pickedMon.id,
+      banner: pickedMon.banner,
+      power: pickedMon.power,
+      rewards: pickedMon.loot,
+    });
+    return;
+  }
+
+  // 防连续重复筛选
+  let pool = HIGHWAY_EVENTS.filter((e) => !e.once && !e.onlyStance && (!e.minKm || run.km >= e.minKm));
+  const freshPool = pool.filter((e) => !run.recentEventIds.includes(e.id));
+  if (freshPool.length > 0) pool = freshPool;
+
+  let chosen = pool[Math.floor(Math.random() * pool.length)];
+  if (run.fingerId === 'radio' && Math.random() < 0.35) {
+    const special = pool.filter((e) => e.id === 'hw_airdrop_crash' || e.id === 'hw_auction_fair');
+    if (special.length > 0) chosen = special[Math.floor(Math.random() * special.length)];
+  }
+  recordRecentEvent(run, chosen.id);
+  run.pendingEvent = chosen;
+}
+
+function recordRecentEvent(run, id) {
+  if (!Array.isArray(run.recentEventIds)) run.recentEventIds = [];
+  run.recentEventIds.push(id);
+  if (run.recentEventIds.length > 4) run.recentEventIds.shift();
+}
+
+export function scavengeStop(run, meta) {
+  if (run.phase !== 'highway' || run.pendingEvent) return { ok: false, msg: '请先处理当前事件' };
+  if (run.scavengedDay === run.day) return { ok: false, msg: '这片路边废墟今天已经搜空，踩油门推进到下一路段再搜！' };
+  if (run.fuel < 4) return { ok: false, msg: '柴油不足 4L，无法拐下主路搜刮废墟' };
+  const stats = computeVehicleStats(run, meta);
+  run.scavengedDay = run.day;
+  run.fuel = Math.max(0, run.fuel - 4);
+  const roll = Math.random();
+  let msg = '';
+  if (roll < 0.34) {
+    const scrapGain = scaleSupply(run, 18);
+    const fuelGain = scaleSupply(run, 14);
+    run.scrap += scrapGain;
+    run.fuel = Math.min(stats.maxFuel + 120, run.fuel + fuelGain);
+    msg = `翻遍路边废弃货运站，拆出成捆钢板与防冻柴油：废铁 +${scrapGain}，柴油 +${fuelGain}L。`;
+  } else if (roll < 0.58) {
+    const foodGain = scaleSupply(run, 5);
+    run.food += foodGain;
+    run.scrap += 10;
+    msg = `撬开积雪掩埋的快递冷链仓，翻出几箱自热米饭和电瓶：口粮 +${foodGain}，废铁 +10。`;
+  } else if (roll < 0.78) {
+    const goldGain = 2 + (meta?.heirlooms?.hl_gold_sense || 0) + (run.fingerId === 'appraiser' ? 1 : 0);
+    run.goldLoot += goldGain;
+    msg = `在倒塌金店废墟下刨出 ${goldGain} 块黄金金条（黑匣子结算折算成下世买豪车资金！）。`;
+  } else if (roll < 0.90) {
+    run.supplyKeys += 1;
+    meta.supplyKeys += 1;
+    msg = '在雪沟里发现一只未开封的军用空投箱信号锁：获得【军用空投钥匙 +1】！';
+  } else {
+    const dmg = run.fingerId === 'swarm' && run.fingerLevel >= 4 ? 0 : (run.fingerId === 'swarm' ? 5 : 16);
+    run.armor = Math.max(0, run.armor - dmg);
+    run.scrap += 14;
+    msg = `搜刮时触发暴徒绊雷，抢出 14 废铁疾驰撤离${dmg > 0 ? `（车甲 -${dmg}）` : '（蜂群护航零伤！）'}。`;
+  }
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  checkAchievements(run, meta);
+  checkDefeat(run, meta);
+  syncMetaFromRun(run, meta);
+  return { ok: true, msg };
+}
+
+export function campRepair(run, meta) {
+  if (run.phase !== 'highway' || run.pendingEvent) return { ok: false, msg: '请先处理当前事件' };
+  if (run.repairedDay === run.day) return { ok: false, msg: '今天已经停车焊修整备过，继续向南推进后再修！' };
+  const stats = computeVehicleStats(run, meta);
+  if (run.scrap < 10 && run.med < 1) return { ok: false, msg: '至少需要 10 废铁修甲，或 1 份药品安抚休整' };
+  const parts = [];
+  if (run.scrap >= 10 && run.armor < stats.maxArmor) {
+    run.scrap -= 10;
+    const gain = Math.min(stats.maxArmor - run.armor, 44);
+    run.armor += gain;
+    parts.push(`消耗 10 废铁焊补车甲 +${gain}`);
+  }
+  if (run.med >= 1 && run.morale < 96) {
+    run.med -= 1;
+    run.morale = Math.min(100, run.morale + 24);
+    parts.push('分发急救药与热汤，士气 +24');
+  }
+  if (parts.length === 0) return { ok: false, msg: '车甲和士气都很健康，直接踩油门推进！' };
+  run.repairedDay = run.day;
+  const msg = `停车整备完毕：${parts.join('；')}。`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg };
+}
+
+export function chooseEventOption(run, meta, choiceIndex) {
+  const ev = run.pendingEvent;
+  if (!ev) return { ok: false, msg: '没有待处理事件' };
+  const choice = ev.choices[choiceIndex];
+  if (!choice) return { ok: false, msg: '无效选项' };
+
+  if (choice.costCash && run.cash < choice.costCash) return { ok: false, msg: `现金不足 ¥${choice.costCash.toLocaleString()}` };
+  if (choice.check && !choice.check(run)) return { ok: false, msg: choice.failText || '条件不足' };
+
+  const prevSupplyKeys = run.supplyKeys;
+  const prevBlackboxKeys = run.blackboxKeys;
+
+  const helpers = {
+    resolveCombat: (s, power, name, opts) => {
+      const res = resolveCombat(s, meta, power, name, { ...opts, monsterId: ev.monsterId });
+      if (!res.won && res.dmg > 0) s.lastDamageSource = 'combat';
+      return res;
+    },
+    startTacticalCombat: (s, cfg) => startTacticalCombat(s, meta, cfg),
+    scaleSupply: (s, amt) => scaleSupply(s, amt),
+    recruitCrew: (s, id) => recruitCrew(s, id),
+    grantBP: (amt) => { meta.blueprintPts = (meta.blueprintPts || 0) + amt; },
+    recordMonsterKill: (monsterId) => {
+      run.monsterKills = (run.monsterKills || 0) + 1;
+      meta.totalMonsterKills = (meta.totalMonsterKills || 0) + 1;
+      if (monsterId) {
+        if (!meta.discoveredMonsters.includes(monsterId)) meta.discoveredMonsters.push(monsterId);
+        meta.monsterKillCounts[monsterId] = (meta.monsterKillCounts[monsterId] || 0) + 1;
+      }
+      const radarLv = getTechLevel(meta, 'tc_loot_radar');
+      if (radarLv > 0 && Math.random() < radarLv * 0.2) {
+        if (Math.random() < 0.5) run.bioCrystals = (run.bioCrystals || 0) + 1;
+        else run.techChips = (run.techChips || 0) + 1;
+      }
+    },
+  };
+
+  const text = choice.effect(run, helpers);
+  run.pendingEvent = null;
+  run.armedItemId = null;
+  run.lastResultText = text;
+  pushLog(run, text);
+
+  const deltaSupply = run.supplyKeys - prevSupplyKeys;
+  const deltaBB = run.blackboxKeys - prevBlackboxKeys;
+  if (deltaSupply > 0) meta.supplyKeys += deltaSupply;
+  if (deltaBB > 0) meta.blackboxKeys += deltaBB;
+
+  for (const code of run.intel) {
+    if (!meta.intel.includes(code)) meta.intel.push(code);
+  }
+
+  checkMilestoneUnlocks(meta);
+  checkAchievements(run, meta);
+  checkDefeat(run, meta);
+  syncMetaFromRun(run, meta);
+  return { ok: true, text };
+}
+
+export function checkDefeat(run, meta) {
+  if (run.phase === 'ended') return true;
+  if (run.armor <= 0 || run.morale <= 0) {
+    if (run.chronoRevivesLeft > 0) {
+      const stats = computeVehicleStats(run, meta);
+      run.chronoRevivesLeft -= 1;
+      run.armor = Math.round(stats.maxArmor * 0.75);
+      run.morale = Math.max(70, run.morale);
+      run.fuel = Math.max(25, run.fuel);
+      if (run.fingerId === 'chrono' && run.fingerLevel >= 2) run.geneBonus += 30;
+      const msg = `【时间锚点表倒转！】濒死瞬间指针逆行三分钟，车甲恢复至 75%（剩余免费回溯 ${run.chronoRevivesLeft} 次）！`;
+      run.lastResultText = msg;
+      pushLog(run, msg);
+      return false;
+    }
+    finishRun(run, meta, false);
+    return true;
+  }
+  return false;
+}
+
+export function reviveRun(run, meta) {
+  if (run.phase !== 'ended' || run.ending?.victory || run.reviveUsed) return false;
+  const stats = computeVehicleStats(run, meta);
+  run.reviveUsed = true;
+  run.phase = 'highway';
+  run.ending = null;
+  run.armor = Math.max(50, Math.round(stats.maxArmor * 0.65));
+  run.morale = Math.max(65, run.morale);
+  run.fuel = Math.max(28, run.fuel);
+  run.food = Math.max(5, run.food);
+  run.lastResultText = '紧急备用核电池点火成功！车甲与暖气瞬间拉回安全线，重返末日公路！';
+  pushLog(run, '[绝境重启] 备用电源点火，重返末日公路。');
+  return true;
+}
+
+// v4.0 通关 1000km 赤道方舟后，可一键开启「无尽极夜远征 (1000km → ∞)」！
+export function enterEndlessMode(run, meta) {
+  if (run.phase !== 'ended' || !run.ending?.victory || run.endlessMode) {
+    return { ok: false, msg: '仅限首次通关 1000km 赤道方舟时开启无尽极夜远征' };
+  }
+  const stats = computeVehicleStats(run, meta);
+  run.endlessMode = true;
+  run.endlessRing = 0;
+  run.phase = 'highway';
+  run.ending = null;
+  run.armor = stats.maxArmor;
+  run.fuel = Math.min(stats.maxFuel + 120, run.fuel + 45);
+  run.food += 10;
+  run.morale = 100;
+  run.lastResultText = '你婉拒了安稳的方舟席位，轰鸣冲破赤道巨门驶入【无尽极夜深渊】！每推进 250km 将遭遇更恐怖的深渊环带霸主，争夺全服最高里程纪录与海量蓝图积分！';
+  pushLog(run, '[无尽远征] 冲破 1000km 赤道方舟，正式开启无尽极夜远征！');
+  return { ok: true, msg: run.lastResultText };
+}
+
+function resolveEndingDescriptor(run, victory) {
+  if (victory || run.endlessMode) {
+    const endlessNote = run.endlessMode ? `（无尽极夜远征最终挺进至 ${run.km}km · 深渊第 ${run.endlessRing} 环带！）` : '';
+    if (run.hasWeatherTruth) return { id: 'end_ark_truth', title: '真结局 · 拆穿气象阴谋的新世之主', grade: 'S+', desc: `第 ${run.day} 天，你携血雾观测塔的气象武器铁证与停机密钥轰鸣驶入南方赤道方舟！高空冷核幕后黑手被当众拉下神坛，你成为重启人类春天的真正缔造者！${endlessNote}` };
+    if ((run.rep?.military || 0) >= 60) return { id: 'end_ark_military', title: '铁血元帅 · 旧世军工总司令', grade: 'S+', desc: `第 ${run.day} 天，旧世军工残部全军列阵鸣炮相迎！你凭借无可匹敌的战功接管了赤道方舟防卫总署，成为极寒纪元最高军事统帅！${endlessNote}` };
+    if ((run.rep?.caravan || 0) >= 60) return { id: 'end_ark_merchant', title: '冰原巨贾 · 北方铁道商盟大亨', grade: 'S', desc: `第 ${run.day} 天，北方铁道商盟为你铺开十里商路红毯！从前七天超市扫货到执掌全冰原贸易命脉，你书写了末日最辉煌的商业神话！${endlessNote}` };
+    if (run.trailers.length >= 3) return { id: 'end_ark_train', title: '钢铁长龙 · 赤道方舟执政官', grade: 'S', desc: `第 ${run.day} 天，你的 ${run.trailers.length} 节陆地公路列车碾碎最后一道冰墙驶入赤道巨门！方舟议会全体起立致敬，推举你为新纪元陆地总督。${endlessNote}` };
+    if (run.carId === 'supercar') return { id: 'end_ark_supercar', title: '极速神话 · 暴雪超跑传奇', grade: 'S', desc: `第 ${run.day} 天，你驾驶爆改宽体兰博超跑撕裂千公里风雪冲进赤道方舟！荒野电台从此流传着“零下七十度超跑漂移”的不朽传说。${endlessNote}` };
+    if ((run.humanity || 0) >= 4 || (run.rep?.survivor || 0) >= 60) return { id: 'end_ark_saint', title: '寒夜灯塔 · 幸存者庇护圣人', grade: 'S', desc: `第 ${run.day} 天，无数沿途被你救下的难民与专家随你车队一同穿过赤道大门，你的车灯成了整个极寒纪元的希望象征。${endlessNote}` };
+    if ((run.tyrantScore || 0) >= 2 || run.pvpWins >= 3) return { id: 'end_ark_tyrant', title: '铁血军阀 · 公路收税霸主', grade: 'S', desc: `第 ${run.day} 天，沿途所有掠夺者车队早已被你碾成废铁。你用绝对火力接管了赤道方舟外围防线，令整片冰原臣服。${endlessNote}` };
+    return { id: 'end_ark_solo', title: '孤胆破冰 · 幸存者传奇', grade: 'A', desc: `第 ${run.day} 天，你靠着顽强意志与精准囤货熬过千公里风雪，成为第一批抵达赤道一号热能方舟的活传奇。${endlessNote}` };
+  }
+  if (run.morale <= 0) {
+    return { id: 'end_dead_mutiny', title: '众叛亲离 · 雪夜夺车惨案', grade: 'C', desc: `断粮与酷寒击穿了心理底线，车队在 ${run.km}km 处的风雪夜彻底崩溃。失去意识前，你死死按下黑匣子转世回传键……` };
+  }
+  const z = getZoneForKm(run.km);
+  const map = {
+    z1_city:  { id: 'end_dead_city',   title: '折戟死城 · 冻僵的高架桥', grade: 'C' },
+    z2_bridge:{ id: 'end_dead_bridge', title: '血染冰桥 · 倒在掠夺者炮口', grade: 'B' },
+    z3_acid:  { id: 'end_dead_acid',   title: '蚀骨酸雪 · 熔穿的底盘', grade: 'B' },
+    z4_blood: { id: 'end_dead_blood',  title: '迷失血雾 · 冻土幽灵车', grade: 'A' },
+    z5_gate:  { id: 'end_dead_gate',   title: '咫尺天涯 · 倒在方舟灯火前', grade: 'A' },
+  };
+  const pick = map[z.id] || map.z1_city;
+  return { ...pick, desc: `第 ${run.day} 天，你的座驾在 ${z.name}（${run.km}km 处）彻底报废。零下极寒涌入车厢，但行车黑匣子已把本世全部托管信托与黄金凭证传回七天前！` };
+}
+
+function finishRun(run, meta, victory) {
+  run.phase = 'ended';
+  run.pendingEvent = null;
+  const alreadySettledOnce = !!run.settledBaseVictory;
+  if (!alreadySettledOnce) meta.runs += 1;
+  meta.bestKm = Math.max(meta.bestKm, run.km);
+  meta.bestDay = Math.max(meta.bestDay, run.day);
+  if (victory && (meta.bestSpeedrunDays === 0 || run.day < meta.bestSpeedrunDays)) {
+    meta.bestSpeedrunDays = run.day;
+  }
+
+  const asc = getAscensionConfig(run.ascension || 0);
+  let unlockedNextAsc = false;
+  if (victory) {
+    run.settledBaseVictory = true;
+    if ((run.ascension || 0) > (meta.bestAscensionCleared ?? -1)) {
+      meta.bestAscensionCleared = run.ascension || 0;
+    }
+    if ((run.ascension || 0) >= (meta.maxAscensionUnlocked || 0) && (meta.maxAscensionUnlocked || 0) < 10) {
+      meta.maxAscensionUnlocked = (meta.maxAscensionUnlocked || 0) + 1;
+      unlockedNextAsc = true;
+    }
+  }
+
+  const descObj = resolveEndingDescriptor(run, victory);
+  if (!meta.unlockedEndings.includes(descObj.id)) meta.unlockedEndings.push(descObj.id);
+
+  const origin = ORIGINS.find((o) => o.id === run.originId);
+  const appraiserMult = run.fingerId === 'appraiser' && run.fingerLevel >= 3 ? 0.35 : 0;
+  const techYield = getTechLevel(meta, 'tc_trust_yield') * 0.14;
+  const mult = 1 + (origin?.inheritanceBonus || 0) + (meta.heirlooms?.hl_gold_sense || 0) * 0.15 + appraiserMult + techYield;
+  const chronoMult = run.fingerId === 'chrono' && run.fingerLevel >= 5 ? 1.5 : 1;
+  const goldVal = (run.rep?.syndicate || 0) >= 60 ? Math.round(2800 * 1.3) : 2800;
+
+  const extraKm = alreadySettledOnce ? Math.max(0, run.km - TARGET_SANCTUARY_KM) : run.km;
+  const rawCash = (alreadySettledOnce ? 0 : 12000) + extraKm * 65 + (run.goldLoot || 0) * goldVal + (victory && !alreadySettledOnce ? 60000 : 0);
+  const rewardInheritanceCash = Math.round(rawCash * mult * chronoMult * asc.rewardMult);
+  const trustSettled = Math.round((run.pendingVaultDeposit || 0) * (1 + techYield));
+  run.pendingVaultDeposit = 0;
+
+  const rewardReincarnationPts = Math.round(((alreadySettledOnce ? 0 : 1) + Math.floor(extraKm / 140) + (victory && !alreadySettledOnce ? 4 : 0)) * chronoMult * Math.sqrt(asc.rewardMult));
+  const rewardBlueprintPts = Math.round((Math.floor(extraKm / 200) + (victory && !alreadySettledOnce ? asc.bpBonus : 0) + Math.floor((run.monsterKills || 0) / 3)) * Math.sqrt(asc.rewardMult));
+  const rewardSupplyKeys = (alreadySettledOnce ? 0 : 1) + Math.floor(extraKm / 180) + (victory && !alreadySettledOnce ? 3 : 0) + (meta.heirlooms?.hl_key_vault || 0) + (run.fingerId === 'blackbox' && run.fingerLevel >= 2 ? 1 : 0);
+  const rewardBlackboxKeys = (victory && !alreadySettledOnce) || extraKm >= 420 ? 1 : 0;
+
+  meta.vaultCash = (meta.vaultCash || 0) + trustSettled + rewardInheritanceCash;
+  meta.reincarnationPts = (meta.reincarnationPts || 0) + rewardReincarnationPts;
+  meta.blueprintPts = (meta.blueprintPts || 0) + rewardBlueprintPts;
+  meta.supplyKeys += rewardSupplyKeys;
+  meta.blackboxKeys += rewardBlackboxKeys;
+
+  run.ending = {
+    ...descObj,
+    victory: victory || run.endlessMode,
+    canEnterEndless: victory && !run.endlessMode,
+    unlockedNextAsc,
+    newMaxAsc: meta.maxAscensionUnlocked,
+    trustSettled,
+    rewardInheritanceCash,
+    rewardReincarnationPts,
+    rewardBlueprintPts,
+    rewardSupplyKeys,
+    rewardBlackboxKeys,
+    doubled: false,
+  };
+
+  checkMilestoneUnlocks(meta);
+  checkAchievements(run, meta);
+  syncMetaFromRun(run, meta);
+}
+
+export function doubleEndingRewards(run, meta) {
+  if (run.phase !== 'ended' || !run.ending || run.ending.doubled) return false;
+  run.ending.doubled = true;
+  meta.vaultCash = (meta.vaultCash || 0) + run.ending.rewardInheritanceCash;
+  meta.reincarnationPts = (meta.reincarnationPts || 0) + run.ending.rewardReincarnationPts;
+  meta.supplyKeys += run.ending.rewardSupplyKeys;
+  meta.blackboxKeys += run.ending.rewardBlackboxKeys;
+  return true;
+}
+
+function syncMetaFromRun(run, meta) {
+  meta.bestKm = Math.max(meta.bestKm, run.km);
+  meta.bestDay = Math.max(meta.bestDay, run.day);
+  for (const code of run.intel) {
+    if (!meta.intel.includes(code)) meta.intel.push(code);
+  }
+}
+
+function pushLog(run, line) {
+  run.logs.unshift(line);
+  if (run.logs.length > 50) run.logs.length = 50;
+}
+
+export function rollGacha(meta, poolId, count = 1) {
+  const pool = GACHA_POOLS[poolId];
+  if (!pool) return { ok: false, msg: '无效卡池' };
+  const keyField = pool.keyType === 'blackboxKey' ? 'blackboxKeys' : 'supplyKeys';
+  if ((meta[keyField] || 0) < count) return { ok: false, msg: `钥匙不足（需要 ${count} 把，当前 ${meta[keyField] || 0} 把）` };
+  meta[keyField] -= count;
+  const results = [];
+  for (let i = 0; i < count; i++) results.push(rollSingle(meta, pool));
+  return { ok: true, results };
+}
+
+function rollSingle(meta, pool) {
+  const isBB = pool.id === 'blackbox';
+  const pKey = isBB ? 'blackboxPurple' : 'supplyPurple';
+  const gKey = isBB ? 'blackboxGold' : 'supplyGold';
+
+  meta.pity[pKey] = (meta.pity[pKey] || 0) + 1;
+  meta.pity[gKey] = (meta.pity[gKey] || 0) + 1;
+
+  let rarity = 'blue';
+  if (meta.pity[gKey] >= pool.hardPityGold) rarity = isBB ? 'red' : (Math.random() < 0.25 ? 'red' : 'gold');
+  else if (meta.pity[pKey] >= pool.softPityPurple) rarity = rollRarityFromTable(pool.rates, true);
+  else rarity = rollRarityFromTable(pool.rates, false);
+
+  if (rarity === 'gold' || rarity === 'red') { meta.pity[gKey] = 0; meta.pity[pKey] = 0; }
+  else if (rarity === 'purple') { meta.pity[pKey] = 0; }
+
+  return grantGachaDrop(meta, pool.id, rarity);
+}
+
+function rollRarityFromTable(rates, minPurple) {
+  const r = Math.random();
+  let acc = 0;
+  for (const item of rates) {
+    acc += item.prob;
+    if (r <= acc) return minPurple && item.rarity === 'blue' ? 'purple' : item.rarity;
+  }
+  return minPurple ? 'purple' : rates[rates.length - 1].rarity;
+}
+
+function grantGachaDrop(meta, poolId, rarity) {
+  if (poolId === 'blackbox' && rarity === 'red') {
+    const redFingers = GOLDEN_FINGERS.filter((f) => f.rarity === 'red');
+    const pick = redFingers[Math.floor(Math.random() * redFingers.length)];
+    const curLv = meta.fingerLevels[pick.id] || 0;
+    if (curLv === 0) {
+      meta.fingerLevels[pick.id] = 1;
+      return { rarity: 'red', type: 'finger', id: pick.id, name: `神话金手指 · ${pick.name}`, isNew: true, detail: pick.tagline };
+    }
+    if (curLv < 5) {
+      meta.fingerLevels[pick.id] = curLv + 1;
+      return { rarity: 'red', type: 'finger', id: pick.id, name: `金手指升阶 · ${pick.name}`, isNew: false, detail: `升阶至 Lv.${curLv + 1}！` };
+    }
+    meta.supplyKeys += 3;
+    return { rarity: 'red', type: 'keys', name: '满阶折算 · 空投钥匙 ×3', isNew: false, detail: '已满阶，返还 3 把空投钥匙' };
+  }
+
+  const candidates = TRAILER_CATALOG.filter((t) => t.rarity === rarity);
+  const fallbackPool = candidates.length > 0 ? candidates : TRAILER_CATALOG;
+  const pick = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+  const curStar = meta.trailerBlueprints[pick.id] || 0;
+  if (curStar === 0) {
+    meta.trailerBlueprints[pick.id] = 1;
+    return { rarity: pick.rarity, type: 'trailer', id: pick.id, imageUrl: pick.imageUrl, name: `${pick.name} 蓝图`, isNew: true, detail: `解锁 1星 车厢蓝图：${pick.desc}` };
+  }
+  meta.trailerShards[pick.id] = (meta.trailerShards[pick.id] || 0) + 1;
+  const need = curStar * 2;
+  if (meta.trailerShards[pick.id] >= need && curStar < 5) {
+    meta.trailerShards[pick.id] -= need;
+    meta.trailerBlueprints[pick.id] = curStar + 1;
+    return { rarity: pick.rarity, type: 'trailer', id: pick.id, imageUrl: pick.imageUrl, name: `${pick.name} 升星`, isNew: false, detail: `升至 ${curStar + 1}星！全属性 +18%！` };
+  }
+  return { rarity: pick.rarity, type: 'trailer', id: pick.id, imageUrl: pick.imageUrl, name: `${pick.name} 碎片`, isNew: false, detail: `碎片进度 ${meta.trailerShards[pick.id]}/${need}（满自动升 ${curStar + 1}星）` };
+}

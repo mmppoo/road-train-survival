@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#080c12" />
+  <title>这车我改定了 · 极寒前七天</title>
+  <link rel="stylesheet" href="./styles/cockpit.css?v=70" />
+</head>
+<body>
+  <div id="appShell">
+    <header class="top-strip">
+      <div class="brand-pill" id="brandPill">
+        <span>这车我改定了</span>
+        <span class="brand-badge">v7.0</span>
+      </div>
+      <div class="top-tools">
+        <button id="btnHome" class="ios-icon-btn hidden" title="返回封面" aria-label="返回封面"></button>
+        <button id="btnGuide" class="ios-icon-btn" title="玩法指南" aria-label="玩法指南"></button>
+        <button id="btnSettings" class="ios-icon-btn" title="系统设置" aria-label="系统设置"></button>
+      </div>
+    </header>
+
+    <!-- 封面主屏 / 3步极速开局向导 -->
+    <div id="startView"></div>
+
+    <!-- 车载中控台主界面 -->
+    <div id="cockpitView" class="hidden">
+      <div id="hudBar" class="hud-bar"></div>
+      <div class="viewport-wrap">
+        <img id="viewportArtImg" class="viewport-art-img" src="./assets/images/car_wuling_stock.jpg" alt="当前载具与战区实绘" />
+        <div class="viewport-scrim"></div>
+        <canvas id="vehicleCanvas"></canvas>
+        <div id="viewportTopLeft" class="viewport-top-left"></div>
+        <button id="btnToggleView" class="v-view-toggle">切换战区实景</button>
+        <div id="viewportBadges" class="viewport-badges"></div>
+      </div>
+      <div id="terminalBody" class="terminal-body"></div>
+      <div id="bottomTabs" class="bottom-tabs"></div>
+    </div>
+
+    <!-- iOS 底部抽屉弹窗层（设置 / 指南 / 遗产 / 科技 / 结算 / 激励视频） -->
+    <div id="modalLayer" class="modal-backdrop hidden"></div>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=70"></script>
+</body>
+</html>
