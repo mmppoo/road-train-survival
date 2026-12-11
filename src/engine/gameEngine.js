@@ -2924,7 +2924,9 @@ function pickNextHighwayEvent(run, meta) {
     return;
   }
 
-  const onceReady = HIGHWAY_EVENTS.filter((e) => e.once && !run.usedOnceEvents.includes(e.id) && (!e.minKm || run.km >= e.minKm));
+  // 新主线的局里，血雾气象塔由第七章演，旧的随机塔事件不再出
+  const onceReady = HIGHWAY_EVENTS.filter((e) => e.once && !run.usedOnceEvents.includes(e.id) && (!e.minKm || run.km >= e.minKm)
+    && !(e.id === 'hw_weather_tower' && run.arcProgress?.arc_main !== undefined));
   if (onceReady.length > 0 && Math.random() < 0.52) {
     const pick = onceReady[0];
     run.usedOnceEvents.push(pick.id);
@@ -3283,8 +3285,8 @@ export function enterEndlessMode(run, meta) {
   return { ok: true, msg: run.lastResultText };
 }
 
-function resolveEndingDescriptor(run, victory, meta) {
-  if (victory && !run.endlessMode) {
+function resolveEndingDescriptor(run, victory, meta, legacyOnly = false) {
+  if (victory && !run.endlessMode && !legacyOnly) {
     const story = resolveStoryEnding(run, meta);
     if (story) return story;
   }
@@ -3345,6 +3347,12 @@ function finishRun(run, meta, victory) {
     meta.lastDeath = deathRecord(run);
   }
   if (!meta.unlockedEndings.includes(descObj.id)) meta.unlockedEndings.push(descObj.id);
+  // 主线结局之外，这一局符合的旧结局作为「称号」一并解锁，图鉴里照样能集齐
+  if (String(descObj.id).startsWith('end_story_')) {
+    const legacy = resolveEndingDescriptor(run, victory, meta, true);
+    descObj.legacyTitle = legacy.title;
+    if (!meta.unlockedEndings.includes(legacy.id)) meta.unlockedEndings.push(legacy.id);
+  }
 
   const origin = ORIGINS.find((o) => o.id === run.originId);
   const appraiserMult = run.fingerId === 'appraiser' && run.fingerLevel >= 3 ? 0.35 : 0;

@@ -187,6 +187,8 @@ function buildCh1(run) {
           setStage(s, 2);
           s.food = Math.max(0, (s.food || 0) - 2);
           s.humanity = (s.humanity || 0) + (two ? 1 : 2);
+          s.armor = (s.armor || 0) + 20;
+          s.scrap = (s.scrap || 0) + 8;
           s.morale = Math.min(100, (s.morale || 50) + 8);
           addRep(s, 'survivor', two ? 6 : 10);
           flags(s).m_family = two ? 'gave' : 'aboard';
@@ -195,8 +197,8 @@ function buildCh1(run) {
             ['锚点·深圳陈工（三周目）', '冷眼', '@林清 三张嘴，三份口粮。到第三战区他就知道了。'],
           ]);
           return two
-            ? '男人叫周立，妻子叫阿琴，孩子叫豆豆，五岁。你把羽绒服裹在豆豆身上，画了一张去南边救助站的路线图。周立攥着那张纸，问你叫什么名字。你没说。'
-            : '男人叫周立，是个电工；妻子叫阿琴；孩子叫豆豆，五岁。豆豆上车第一件事，是把冻僵的手贴在出风口上，然后看着你，没有哭。';
+            ? '男人叫周立，妻子叫阿琴，孩子叫豆豆，五岁。你把羽绒服裹在豆豆身上，画了一张去南边救助站的路线图。周立攥着那张纸，问你叫什么名字。你没说。临走前他帮你把车把和挡泥板重新紧了一遍。'
+            : '男人叫周立，是个电工；妻子叫阿琴；孩子叫豆豆，五岁。豆豆上车第一件事，是把冻僵的手贴在出风口上，然后看着你，没有哭。周立没闲着，当晚就帮你把车上松了的线路和挡板重新固定了一遍。';
         },
       },
       {
@@ -206,9 +208,11 @@ function buildCh1(run) {
           setStage(s, 2);
           flags(s).m_list_photo = true;
           s.techChips = (s.techChips || 0) + 1;
+          s.scrap = (s.scrap || 0) + 14;
+          s.armor = (s.armor || 0) + 12;
           addRep(s, 'military', 4);
           channel(s, [['短波情报员', '突发', '有人在北郊货运站拍到了零号专列的名单封皮。签发人一栏，写的是方舟议会撤离委员会——温叙。']]);
-          return '名单封皮上印着：方舟议会·第一批撤离序列。签发人：温叙。这个名字你前世在广播里听过很多次，声音很温和。你把照片存进了黑匣子。';
+          return '名单封皮上印着：方舟议会·第一批撤离序列。签发人：温叙。这个名字你前世在广播里听过很多次，声音很温和。你把照片存进了黑匣子，又趁乱从站台边拆了几块防护钢板。';
         },
       },
       {
@@ -217,8 +221,9 @@ function buildCh1(run) {
         effect: (s) => {
           setStage(s, 2);
           flags(s).m_family = 'left';
-          s.fuel = (s.fuel || 0) + 14;
-          s.scrap = (s.scrap || 0) + 12;
+          s.fuel = (s.fuel || 0) + 18;
+          s.scrap = (s.scrap || 0) + 20;
+          s.armor = (s.armor || 0) + 10;
           return '专列为了提速，沿途抛掉了成箱的备用柴油和配件。你一路捡，一路没有回头看那一家人。';
         },
       },
@@ -239,7 +244,7 @@ function buildCh2(run) {
     speaker: '第一战区 · 郊区气象雷达站',
     banner: SCENE_ASSETS.signalTower,
     text: join(
-      '全城断电第三天，郊外那座半塌的气象雷达站居然还在发信号。',
+      '全城断电第三天，郊外那座半塌的气象雷达站居然还在发信号。机房外堆着成箱没拆封的军用配件。',
       '主控台底下接着一组军用蓄电池，屏幕上一行字反复滚动：北极冷核工程·人工诱导降温·第二阶段·运行中。',
       '你一走进机房，内袋里的黑匣子就开始发烫。它的红灯和雷达的脉冲同频闪烁，一下，一下。',
       f.m_vow === 'truth' ? '你立誓要弄明白的东西，就在眼前。' : '',
@@ -255,7 +260,9 @@ function buildCh2(run) {
           flags(s).m_core_data = true;
           flags(s).meteor_trace = true;
           s.techChips = (s.techChips || 0) + 2;
-          s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 10;
+          s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 14;
+          s.armor = (s.armor || 0) + 20;
+          s.scrap = (s.scrap || 0) + 10;
           addRep(s, 'military', 8);
           news(s, '有锚点从北郊气象站拷走了「冷核工程」的运行日志。');
           channel(s, [
@@ -272,7 +279,9 @@ function buildCh2(run) {
           setStage(s, 3);
           flags(s).m_sold_data = true;
           s.goldLoot = (s.goldLoot || 0) + 2;
-          s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 10;
+          s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 14;
+          s.armor = (s.armor || 0) + 20;
+          s.scrap = (s.scrap || 0) + 10;
           addRep(s, 'syndicate', 12);
           channel(s, [['黑市鸦爷', '暗网', '好东西我收了。冰桥上有辆押运车，到时候我的人在那儿等这位朋友，一起发财。']]);
           return '鸦爷的声音沙哑又客气：「小兄弟，东西我收了，金子放你车底了。冰桥上有辆押运车，到时候我的人会在那儿等你。」你没问他怎么知道你的车在哪。';
@@ -285,7 +294,9 @@ function buildCh2(run) {
           setStage(s, 3);
           flags(s).m_hid_trace = true;
           s.scrap = (s.scrap || 0) + 10;
-          s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 10;
+          s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 14;
+          s.armor = (s.armor || 0) + 20;
+          s.scrap = (s.scrap || 0) + 10;
           s.morale = Math.min(100, (s.morale || 50) + 6);
           return '天线砸进雪里，黑匣子的红灯跟着暗了下去。前世你被人一路追到血雾边上，也许追你的，就是这个信号。';
         },
@@ -658,7 +669,7 @@ function buildCh6(run) {
 // ==========================================
 function buildCh7(run, meta) {
   const f = flags(run);
-  const key = !!f.m_key;
+  const key = !!f.m_key || !!run.intel?.has?.('tower_9901');
   const n = lifeNo(meta);
   const wall = n > 1
     ? `最下面几行，是你自己的笔迹。一共 ${n - 1} 行，最后一行的日期，是你上一次死去的那一天。`
@@ -765,7 +776,7 @@ function buildCh7(run, meta) {
     text: join(
       '血雾在塔周围散开一圈，像是被什么东西推开的。诱导塔比你想的矮，通体是没有接缝的白色，塔顶一圈天线还在转。',
       '塔门口伏着一群被冻在雾里的东西，雾一动，它们也跟着动。',
-      key ? (f.m_key === 'wall' || f.m_key === 'buried' ? '沈秋的笔记上圈出了维修通道的位置。' : '沈秋画给你的维修通道，就在塔基背面。') : '',
+      !key ? '' : !f.m_key ? '路碑上那个逃亡研究员留下的密钥，你一直记着：9901。' : f.m_key === 'wall' || f.m_key === 'buried' ? '沈秋的笔记上圈出了维修通道的位置。' : '沈秋画给你的维修通道，就在塔基背面。',
       '你绕到侧面的观察窗往里看。主控室的墙上写满了字，是同一句话，一遍一遍：「关停失败。回溯。」',
       wall,
       '你身上的两只黑匣子同时发出蜂鸣。',
@@ -801,7 +812,7 @@ function buildCh8(run) {
       text: join(
         '第三号检查站的岗亭里开着暖气。温叙比你想的年轻，穿一件干净的灰色大衣，桌上摆着一杯还在冒热气的茶。',
         '「东西呢？」他说，「你的名字我已经加上了。车上的人——」他看了一眼你的后视镜，「名单上没有。」',
-        f.m_family === 'aboard' ? '豆豆趴在车窗上朝岗亭里看，哈出的气把玻璃糊了一小片。' : '',
+        f.m_family === 'aboard' && f.m_side_done !== 'family_stayed' ? '豆豆趴在车窗上朝岗亭里看，哈出的气把玻璃糊了一小片。' : '',
       ),
       choices: [
         {
@@ -912,7 +923,8 @@ function buildCh9(run, meta) {
     ? '门外的雪地上已经聚了上万人，都是听了你那一个半小时的广播，一路走来的。'
     : '门外的雪地上稀稀拉拉坐着几百个人，大多已经不会动了。';
   const choices = [];
-  if (f.m_evidence || f.m_list_leaked || f.m_wen === 'captured') {
+  const evidence = f.m_evidence || run.hasWeatherTruth;
+  if (evidence || f.m_list_leaked || f.m_wen === 'captured') {
     choices.push({
       label: '把你带来的一切接上方舟的公共广播',
       tag: '结局 · 开门',
@@ -964,10 +976,10 @@ function buildCh9(run, meta) {
       crowd,
       f.m_shutdown ? '天比前几天亮了一些。冷核停了，寒潮还在，但不会再更冷了。' : '',
       f.m_tower_skip || f.m_tower_failed ? '北边的天还是暗红色的。那座塔还在转，你没能碰它。' : '',
-      f.m_evidence ? '你手里有冷核的全部日志，和那面墙的照片。' : '',
+      f.m_evidence ? '你手里有冷核的全部日志，和那面墙的照片。' : run.hasWeatherTruth ? '你手里有冷核的罪证。' : '',
       f.m_wen === 'captured' ? '温叙被绑在你的后座上，一路没说话。' : '',
       hasCrew(run, 'zhou') ? '老周把手搭在你的椅背上：「到了。」' : '',
-      f.m_family === 'aboard' ? '豆豆醒了，指着那道门问：「我们能进去吗？」' : '',
+      f.m_family === 'aboard' && f.m_side_done !== 'family_stayed' ? '豆豆醒了，指着那道门问：「我们能进去吗？」' : '',
       '门边的扩音器在一个一个念名字。',
       '这一次，你选哪条路走到底？',
     ),
@@ -989,8 +1001,8 @@ function pickSideLine(run) {
   return 'aqing'; // 车上没人可牵挂的，就由短波里另一个锚点陪你走
 
 }
-// 支线三幕的位置：[战区, 位置, 最晚到哪个战区的哪个位置]。放在主线较空的第三、四、五战区，免得被守关和主线挤掉
-const SIDE_SPOTS = [[3, 0.35, 3, 0.95], [4, 0.45], [5, 0.3, 5, 0.55]];
+// 支线三幕的位置：[战区, 位置, 最晚到哪个战区的哪个位置]。实测第五战区只剩三次事件（第八、九章和终局守关），所以支线放在第三、四战区
+const SIDE_SPOTS = [[3, 0.3, 3, 0.7], [3, 0.72, 4, 0.4], [4, 0.4, 5, 0.1]];
 function sideWindow(spot) {
   const at = zoneSpot(spot[0], spot[1]);
   return { minKm: at.minKm, endKm: spot[2] ? zoneSpot(spot[2], spot[3]).minKm : at.endKm };
@@ -1003,19 +1015,19 @@ function sideZhou(run, n) {
       title: '老周的电话', speaker: '公路上 · 老年机突然有了一格信号', banner: SCENE_ASSETS.zoneBridge,
       text: join(
         '老周那台老年机突然有了一格信号。是他闺女小禾。',
-        '「爸，我跟着医院的转运车队在南边，赤道门北边一个临时营地。腿上的刀口冻裂了……你别来，这边路断了。」',
+        '「爸，我跟着医院的转运车队在南边，血雾那边一个临时营地。腿上的刀口冻裂了……你别来，这边路断了。」',
         '电话断了。老周把手机攥了很久，屏幕早就黑了。',
       ),
       choices: [
         { label: '「我们绕过去接她。」', tag: '许诺', effect: (s) => { flags(s).m_side_promise = true; s.morale = Math.min(100, (s.morale || 50) + 10); bond(s, 'zhou', 10); return '老周没说谢谢。那天晚上他把车上所有的焊缝又补了一遍，补到凌晨三点。'; } },
-        { label: '「先顾眼前，到了门口再说。」', tag: '先顾眼前', effect: (s) => { bond(s, 'zhou', -5); s.scrap = (s.scrap || 0) + 8; return '老周点了点头，说「也是」。他把手机揣回兜里，再也没拿出来过。'; } },
+        { label: '「先顾眼前，到了血雾那边再说。」', tag: '先顾眼前', effect: (s) => { bond(s, 'zhou', -5); s.scrap = (s.scrap || 0) + 8; return '老周点了点头，说「也是」。他把手机揣回兜里，再也没拿出来过。'; } },
       ],
     };
   }
   if (n === 2) {
     return {
-      title: '抗生素', speaker: '第四战区 · 血雾边上的地下药市', banner: SCENE_ASSETS.shopBio,
-      text: join('小禾的刀口要是感染，等不到赤道门。', '血雾边上的地下药市里，一盒头孢开价三块金子。卖药的人看了一眼老周花白的头发，又加了一句：「不还价。」'),
+      title: '抗生素', speaker: run.km < 600 ? '第三战区 · 酸雨区地下药市' : '第四战区 · 血雾边上的地下药市', banner: SCENE_ASSETS.shopBio,
+      text: join('小禾的刀口要是感染，等不到血雾那边。', '路边的地下药市里，一盒头孢开价三块金子。卖药的人看了一眼老周花白的头发，又加了一句：「不还价。」'),
       choices: [
         { label: '用车上的药品换（药品 -2）', tag: '药品 -2', check: (s) => (s.med || 0) >= 2, failText: '药品不足 2', effect: (s) => { s.med -= 2; flags(s).m_side_med = true; return '你把两盒药放在柜台上，换回一盒头孢。老周把它装进贴身的口袋，拍了拍。'; } },
         { label: '付三块金子', tag: '黄金 -3', check: (s) => (s.goldLoot || 0) >= 3, failText: '黄金不足 3', effect: (s) => { s.goldLoot -= 3; flags(s).m_side_med = true; return '你把金子推过去。老周在旁边说：「记账上，到了地方我还你。」你说好。'; } },
@@ -1025,7 +1037,7 @@ function sideZhou(run, n) {
   }
   const ok = f.m_side_promise || f.m_side_med;
   return {
-    title: ok ? '营地' : '空营地', speaker: '第五战区 · 赤道门北 · 临时医疗营地', banner: SCENE_ASSETS.oasisCamp,
+    title: ok ? '营地' : '空营地', speaker: '第四战区 · 血雾边缘 · 临时医疗营地', banner: SCENE_ASSETS.oasisCamp,
     text: ok
       ? join('营地比你想的小，十几顶帐篷围着一台柴油发电机。', '老周还没下车就喊了一声小禾的名字。一顶帐篷的门帘掀开，一个拄着拐的姑娘愣在那里。', f.m_side_med ? '头孢来得正好，刀口刚开始红肿。' : '')
       : join('营地已经空了。帐篷被风撕成了布条，发电机冻在雪里。', '一根帐篷杆上用铁丝绑着一张纸，是小禾的字：「爸，我们往南走了。你别来找。」'),
@@ -1063,7 +1075,7 @@ function sideSuwan(run, n) {
     };
   }
   return {
-    title: '名字', speaker: '第五战区 · 赤道门北 · 临时营地', banner: SCENE_ASSETS.oasisCamp,
+    title: '名字', speaker: '第四战区 · 血雾边缘 · 临时营地', banner: SCENE_ASSETS.oasisCamp,
     text: f.m_baby ? '客车在一处营地停下了，那家人决定在这里等春天。临走前，母亲抱着孩子来找苏婉，说想请她给孩子起个名字。' : '一处营地里，有人认出了苏婉——市立医院的苏医生。他们求她留下来，营地里有三十几个冻伤的人。',
     choices: f.m_baby
       ? [{ label: '让苏婉起', tag: '起名', effect: (s) => { flags(s).m_side_done = 'named'; s.morale = Math.min(100, (s.morale || 50) + 15); bond(s, 'suwan', 10); return '苏婉想了很久，说：「叫春生吧。」'; } }]
@@ -1097,7 +1109,7 @@ function sideFamily(run, n) {
     };
   }
   return {
-    title: '下车', speaker: '第五战区 · 赤道门北 · 幸存者营地', banner: SCENE_ASSETS.oasisCamp,
+    title: '下车', speaker: '第四战区 · 血雾边缘 · 幸存者营地', banner: SCENE_ASSETS.oasisCamp,
     text: '路过一个幸存者营地，周立在人群里看见了他哥。营地有柴油发电机，有几十号人。周立站在车门口，回头看了看你，又看了看门的方向。',
     choices: [
       { label: '「留下吧。门那边，我替你们去看。」', tag: '他们留下', effect: (s) => { flags(s).m_side_done = 'family_stayed'; s.food = (s.food || 0) + 2; s.morale = Math.min(100, (s.morale || 50) + 8); return '豆豆把车窗上那幅画用手指描了一遍，跟你说再见。周立塞给你一个用电线缠的小太阳，说是豆豆让他做的。'; } },
@@ -1124,24 +1136,24 @@ function sideAqing(run, n) {
   }
   if (n === 2) {
     return {
-      title: '陷在冻土里', speaker: '第四战区 · 血雾禁区', banner: SCENE_ASSETS.zoneBlood,
+      title: run.km < 600 ? '陷在酸雪里' : '陷在冻土里', speaker: run.km < 600 ? '第三战区 · 酸雨重工废墟' : '第四战区 · 血雾禁区', banner: run.km < 600 ? SCENE_ASSETS.zoneAcid : SCENE_ASSETS.zoneBlood,
       text: join(
-        f.m_aqing === 'together' ? '阿青的路况停了四个小时。再切进来的时候，她的声音有点抖：「我陷进冻土裂缝里了。血雾太浓，上一次我就是死在这儿的。车厢里的保温撑不过今晚。」' : '公共频道里，一个熟悉的女声在挨个呼叫：「有没有人在血雾这一段？冷链车陷了，车上是胰岛素，谁来拉一把，货分一半。」',
+        f.m_aqing === 'together' ? (run.km < 600 ? '阿青的路况停了四个小时。再切进来的时候，她的声音有点抖：「我陷进去了。酸雪在吃轮胎，车厢里的保温撑不过今晚。上一次我撑过了这儿，死在后面的血雾里——这一次连血雾都到不了。」' : '阿青的路况停了四个小时。再切进来的时候，她的声音有点抖：「我陷进冻土裂缝里了。血雾太浓，上一次我就是死在这儿的。车厢里的保温撑不过今晚。」') : '公共频道里，一个熟悉的女声在挨个呼叫：「有没有人在附近？冷链车陷了，车上是胰岛素，谁来拉一把，货分一半。」',
         `她的位置离你${f.m_aqing === 'together' ? '十二' : '二十七'}公里，要往回开。`,
       ),
       choices: [
-        { label: '掉头去拉她（柴油 -15L，车甲受损）', tag: '回去', check: (s) => (s.fuel || 0) >= 15, failText: '柴油不足 15L', effect: (s) => { flags(s).m_aqing_saved = true; s.fuel -= 15; s.armor = Math.max(1, (s.armor || 0) - 15); s.humanity = (s.humanity || 0) + 1; channel(s, [['锚点·阿青（二周目）', '平安', '冷链车出来了。谢谢那位掉头回来的。']]); return '你们用了三个小时把冷链车拖出冻土裂缝。阿青从驾驶室跳下来，第一件事是去看车厢的温度计。然后她蹲在雪地里，很久没站起来。「上一次，没有人回来。」'; } },
+        { label: '掉头去拉她（柴油 -15L，车甲受损）', tag: '回去', check: (s) => (s.fuel || 0) >= 15, failText: '柴油不足 15L', effect: (s) => { flags(s).m_aqing_saved = true; s.fuel -= 15; s.armor = Math.max(1, (s.armor || 0) - 15); s.humanity = (s.humanity || 0) + 1; channel(s, [['锚点·阿青（二周目）', '平安', '冷链车出来了。谢谢那位掉头回来的。']]); return (s.km < 600 ? '你们用了三个小时把冷链车拖出酸雪坑，两辆车的轮胎都被吃掉了一层。' : '你们用了三个小时把冷链车拖出冻土裂缝。') + '阿青从驾驶室跳下来，第一件事是去看车厢的温度计。然后她蹲在雪地里，很久没站起来。「上一次，没有人回来。」'; } },
         { label: '在频道里给她报最近的营地坐标，继续往前', tag: '报个坐标', effect: (s) => { flags(s).m_aqing_saved = false; return '你报完坐标，她说了声谢谢。那天晚上，公共频道里一直没再听见她的声音。'; } },
       ],
     };
   }
   return {
-    title: f.m_aqing_saved ? '阿青的本子' : '冷链车', speaker: '第五战区 · 赤道门北', banner: SCENE_ASSETS.zoneGate,
+    title: f.m_aqing_saved ? '阿青的本子' : '冷链车', speaker: '第四战区 · 血雾边缘', banner: SCENE_ASSETS.zoneBlood,
     text: f.m_aqing_saved
-      ? '快到门口了。阿青把一个写满字的本子塞进你的车窗：「上一次我死之前记的。哪段路有埋伏、哪个营地的人不能信，都在里面。」她想了想，又说：「上一次我在门口远远看见过你。你一个人，车灯是黑的。这一次别那样。」'
+      ? '进血雾之前，阿青把一个写满字的本子塞进你的车窗：「上一次我死之前记的。哪段路有埋伏、哪个营地的人不能信，都在里面。」她想了想，又说：「上一次我在门口远远看见过你。你一个人，车灯是黑的。这一次别那样。」'
       : '路边停着那辆冷链车，车门开着，驾驶室里没有人。车厢里的胰岛素整整齐齐码着，保温层还是好的。挡风玻璃上用口红写着一行字：「谁用得着谁拿走。」',
     choices: f.m_aqing_saved
-      ? [{ label: '收下本子', tag: '一个锚点的经验', effect: (s) => { flags(s).m_side_done = 'aqing_alive'; s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 15; s.shopBuffs.maxArmor = (s.shopBuffs.maxArmor || 0) + 15; return '本子的最后一页写着：「第二次。还没死。」字迹很新。'; } }]
+      ? [{ label: '收下本子', tag: '一个锚点的经验', effect: (s) => { flags(s).m_side_done = 'aqing_alive'; s.shopBuffs.attack = (s.shopBuffs.attack || 0) + 15; s.shopBuffs.maxArmor = (s.shopBuffs.maxArmor || 0) + 15; return '本子的最后一页写着：「第二次。过了血雾，还没死。」字迹很新。'; } }]
       : [{ label: '拿走两箱，留下其余的', tag: '药品 +3', effect: (s) => { flags(s).m_side_done = 'aqing_gone'; s.med = (s.med || 0) + 3; return '你在挡风玻璃上那行字底下，写了一句：「拿了两箱。」你不知道她还会不会回来看。'; } }],
   };
 }
@@ -1227,29 +1239,32 @@ export function getNextMainStory(run, meta) {
   if (run.phase === 'prep') return stage(run) === 0 ? buildPrologue(run, meta) : null;
   if (run.phase !== 'highway' || run.endlessMode) return null;
   if (stage(run) === 0) return buildPrologue(run, meta);
+  // 主线和支线同时到点时，谁的期限先到先演谁（都没到期限时主线优先）
+  const cands = [];
   const next = MAIN[stage(run)];
-  if (next && run.km >= next.at.minKm && run.km < next.at.endKm) return next.build(run, meta);
+  if (next && run.km >= next.at.minKm && run.km < next.at.endKm) cands.push({ end: next.at.endKm, main: true, build: () => next.build(run, meta) });
   const n = sideStage(run) + 1;
   const spot = SIDE_SPOTS[n - 1];
   if (spot) {
     const at = sideWindow(spot);
-    if (run.km >= at.minKm && run.km < at.endKm) {
-      const ev = buildSide(run, n);
-      if (ev) return ev;
-    }
+    if (run.km >= at.minKm && run.km < at.endKm) cands.push({ end: at.endKm, main: false, build: () => buildSide(run, n) });
+  }
+  cands.sort((a, b) => a.end - b.end || (b.main ? 1 : 0) - (a.main ? 1 : 0));
+  for (const c of cands) {
+    const ev = c.build();
+    if (ev) return ev;
   }
   return null;
 }
 
 /** 旧故事链里被主线取代的几条，开了新主线的局不再出。 */
 export const REPLACED_ARCS = new Set(['arc_meteor', 'arc_arkzero', 'arc_zhou', 'arc_loop']);
-/** 新主线的局里，旧故事链只放行一条（第一条触发的那条）和前任复仇线，免得在六条线之间来回跳。 */
+/** 新主线的局里，旧故事链只放行前任复仇线（它接着前七天的恩怨），其余旧链不出。 */
 export function allowOldArc(run, arcId) {
   if (!run?.arcProgress || run.arcProgress.arc_main === undefined) return true;
   if (REPLACED_ARCS.has(arcId)) return false;
-  if (arcId === 'arc_grudge') return true;
-  const f = flags(run);
-  return !f.m_extra_arc || f.m_extra_arc === arcId;
+  // 实测放行一条旧链时，它几乎总是只演了第一幕就因过期断掉，开了头不收尾不如不出；新局里只留前任复仇线
+  return arcId === 'arc_grudge';
 }
 // 旧故事链（storyArcs.js）前几幕的里程门槛，后面几幕的门槛在 SAGA_CHAPTER_SEEDS 里
 const OLD_GATES = { arc_bio: [115, 490, 835], arc_faction: [155, 540, 775], arc_smuggler: [200, 515, 725] };
@@ -1285,13 +1300,13 @@ function crewEpilogue(run, mode) {
   if (f.m_shenqiu_dead) out.push('化工厂锅炉房背风的地方，有一块插着胸牌的雪坟。');
   else if (hasCrew(run, 'shenqiu')) out.push(f.m_key === 'shenqiu_doubt' ? '沈秋后来跟你说，那天晚上你问得对。' : '沈秋把那支烟一直留着，没再点过。');
   if (hasCrew(run, 'suwan')) out.push(pick3({ in: '苏婉在门里的医务室值夜班，二十四小时有人排队。', back: '苏婉跟着车队往回走，领头那辆车上挂着红十字。', apart: '苏婉在门外支了一顶帐篷，挂着红十字。她没有回头看那道门。' }));
-  else if (f.m_side_done === 'stayed') out.push('苏婉留在了门北的营地。听说那里冻伤的人，后来都活了。');
+  else if (f.m_side_done === 'stayed') out.push('苏婉留在了血雾边上的营地。听说那里冻伤的人，后来都活了。');
   if (f.m_side_done === 'named') out.push(f.m_baby_saved ? '春生在你车上退的烧。满月那天，她母亲给苏婉送来一碗面，也给你留了一碗。' : '春生满月那天，客车上的人给苏婉送来一碗面。');
   if (hasCrew(run, 'chenmo')) out.push('陈默还是不怎么说话。他把狙击枪拆了，零件一件一件送给了孩子们当玩具。');
   if (hasCrew(run, 'afei')) out.push('阿飞把一辈子攒的防空洞坐标全贴在了公告板上，一分钱没要。');
   if (f.m_family === 'aboard') {
     if (f.m_side_done === 'family_stayed') {
-      out.push('门北的营地里，有一扇窗户上贴着一个电线缠的小太阳。');
+      out.push('血雾边上的营地里，有一扇窗户上贴着一个电线缠的小太阳。');
       if (f.m_zhouli_work) out.push('营地那台发电机是周立接的线，营地的灯从来没灭过。');
     } else {
       if (f.m_aqin_saved === false) out.push('阿琴的咳嗽落下了病根。周立说，能活着就好。');
@@ -1331,7 +1346,7 @@ export function resolveStoryEnding(run, meta) {
   const kept = {
     people: e !== 'inside' && (f.m_family === 'aboard' || f.m_bridge === 'saved' || f.m_list_leaked),
     self: e === 'inside' || e === 'queue',
-    truth: f.m_evidence || f.m_shutdown,
+    truth: f.m_evidence || run.hasWeatherTruth || f.m_shutdown,
   }[f.m_vow];
   const vowEnd = vow ? `${vow}${kept ? '你做到了。' : '你没有做到。'}` : '';
   const bodies = {
@@ -1339,7 +1354,7 @@ export function resolveStoryEnding(run, meta) {
       grade: 'S+',
       text: join(
         `第 ${run.day} 天。`,
-        f.m_evidence ? '冷核的日志在方舟的每一块屏幕上滚了三遍。签批人一栏，每一页都是同一个名字。' : '',
+        f.m_evidence || run.hasWeatherTruth ? '冷核的日志在方舟的每一块屏幕上滚了三遍。签批人一栏，每一页都是同一个名字。' : '',
         f.m_list_leaked ? '门外上万人一起念那份名单，念到一半，门里也有人跟着念。' : '',
         f.m_wen === 'captured' ? '温叙被带上扩音塔。他没有辩解，只说了一句：「三千二百个，是算过的。」' : '',
         '第三遍放完的时候，闸门里先是安静，然后有人从里面把门推开了。不是议会下的令——是门里的人自己推的。',
@@ -1402,7 +1417,7 @@ export function resolveStoryEnding(run, meta) {
 export function storyDeathNote(run) {
   const f = run.worldFlags || {};
   if (run.arcProgress?.arc_main === undefined) return '';
-  if (f.m_family === 'aboard') return '黑匣子亮起来之前，你最后听见的是豆豆在后座叫你的声音。下一次，你会早一点到北郊货运站。';
+  if (f.m_family === 'aboard' && f.m_side_done !== 'family_stayed') return '黑匣子亮起来之前，你最后听见的是豆豆在后座叫你的声音。下一次，你会早一点到北郊货运站。';
   if (f.m_bridge === 'passed') return '你想起冰桥南段那个雪坑里的人。下一次，你会停车。';
   if (f.m_core_data && !f.m_evidence) return '冷核的日志还在黑匣子里。下一次，你会把它带到门口。';
   return '黑匣子在你断气前亮了一下。七天前的出租屋里，暖气片还烫手。';

@@ -4233,6 +4233,7 @@ function renderEndingModal() {
       <h3 class="modal-title">${e.title}</h3>
       <p class="event-text" style="text-align:left">${e.desc}</p>
       ${Array.isArray(e.epilogue) && e.epilogue.length ? `<div class="ending-epilogue">${e.epilogue.map((t) => `<p>${t}</p>`).join('')}</div>` : ''}
+      ${e.legacyTitle ? `<div class="radio-feed" style="text-align:left;margin-bottom:8px">• 同时获得称号：<strong style="color:#fde68a">${e.legacyTitle}</strong></div>` : ''}
       <div class="radio-feed" style="text-align:left;margin-bottom:12px">
         • 本世战绩：灾变 ${run.ascension || 0} 级 ｜ 第 ${run.day} 天 ｜ ${run.km}km ｜ 猎杀怪物 ${run.monsterKills || 0} 只<br/>
         ${e.unlockedNextAsc ? `• <strong style="color:#fda4af">新难度解锁：已开启【灾变 ${e.newMaxAsc} 级】！</strong><br/>` : ''}
