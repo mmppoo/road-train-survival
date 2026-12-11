@@ -8,9 +8,18 @@ export const GAME_TITLE = '这车我改定了';
 export const GAME_SUBTITLE = '极寒前七天 · 12车双分支进化 × 四大怪群 × 废土商路';
 
 export const SCENE_ASSETS = {
+  homeHero: './assets/images/bg_home_cover_hero.jpg',
   prepGarage: './assets/images/bg_garage_prep.jpg',
   highwayBlizzard: './assets/images/bg_highway_blizzard.jpg',
-  supermarket: './assets/images/bg_supermarket.jpg',
+  supermarket: './assets/images/loc_supermarket_scene.jpg',
+  hospital: './assets/images/loc_hospital_scene.jpg',
+  garageMod: './assets/images/loc_garage_mod_scene.jpg',
+  freight: './assets/images/loc_freight_station.jpg',
+  workbench: './assets/images/loc_workbench_scene.jpg',
+  signalTower: './assets/images/loc_signal_tower.jpg',
+  oasisCamp: './assets/images/loc_oasis_camp.jpg',
+  salvageDepot: './assets/images/loc_salvage_depot.jpg',
+  relicForge: './assets/images/bg_relic_forge.jpg',
   gasStation: './assets/images/loc_gas_station.jpg',
   dealership: './assets/images/loc_dealership.jpg',
   bank: './assets/images/loc_bank.jpg',
@@ -24,7 +33,6 @@ export const SCENE_ASSETS = {
   zoneAcid: './assets/images/zone_acid_industrial.jpg',
   zoneBlood: './assets/images/zone_blood_mist.jpg',
   zoneGate: './assets/images/zone_sanctuary_gate.jpg',
-  // v3.0 怪物与特种商店实绘
   monMutant: './assets/images/mon_mutant_pack.jpg',
   monMech: './assets/images/mon_rogue_mech.jpg',
   monEldritch: './assets/images/mon_eldritch_tide.jpg',
@@ -35,7 +43,8 @@ export const SCENE_ASSETS = {
 };
 
 export const VEHICLE_CATEGORIES = [
-  { id: 'all',     label: '全部12款' },
+  { id: 'all',     label: '全部15款' },
+  { id: 'starter', label: '两轮三轮' },
   { id: 'entry',   label: '实用民用' },
   { id: 'offroad', label: '硬派越野' },
   { id: 'luxury',  label: '豪车超跑' },
@@ -96,48 +105,56 @@ export const CASH_OUT_OPTIONS = [
 export const ORIGINS = [
   {
     id: 'worker', name: '普通打工人', tag: '真实起步 ¥26,000', cash: 26000,
-    desc: '银行卡里就躺着攒了三年的两万六。第一世从五菱起步精打细算，靠黑匣子转世滚雪球提兰博超跑与矿山巨兽。',
+    unlockType: 'free', diamondCost: 0, unlockText: '初始免费解锁',
+    desc: '银行卡里就躺着攒了三年的两万六。第一世从单车/电驴/五菱精打细算，靠转世滚雪球提超跑与矿山巨兽。',
     bonusText: '现金 ¥26,000 ｜ 转世继承金永久 +25%',
     carDiscount: 0, inheritanceBonus: 0.25, initScrap: 16, initFood: 5, initFuel: 16, initMed: 2,
   },
   {
     id: 'dealer', name: '二手车贩', tag: '4S与汽修 -30%', cash: 58000,
-    desc: '旧车市场老油条，熟知 12 大品牌底盘底价，进车行拿车和汽修厂合法改装一律内部 7 折。',
+    unlockType: 'milestone', milestoneKm: 120, diamondCost: 80, unlockText: '累计行驶 120km 或 80 钻石解锁',
+    desc: '旧车市场老油条，熟知全品牌底盘底价，进车行拿车和汽修厂合法改装一律内部 7 折。',
     bonusText: '现金 ¥58,000 ｜ 买车与汽修厂改装永久 7 折',
     carDiscount: 0.3, initScrap: 26, initFood: 4, initFuel: 18, initMed: 2,
   },
   {
     id: 'warehouse', name: '冷库仓管', tag: '超市囤货 +45%', cash: 48000,
+    unlockType: 'milestone', milestoneDay: 14, diamondCost: 120, unlockText: '存活达第 14 天 或 120 钻石解锁',
     desc: '管着全城大型仓储冷库的进货单，扫超市和搜废墟冷链货车总能多拖半车好货。',
     bonusText: '现金 ¥48,000 ｜ 囤粮与柴油收益 +45%，自带 10 天口粮',
     carDiscount: 0, supplyBonus: 0.45, initScrap: 15, initFood: 10, initFuel: 20, initMed: 2,
   },
   {
     id: 'sapper', name: '退役工兵', tag: '底盘加固专精', cash: 52000,
+    unlockType: 'milestone', milestoneKills: 5, diamondCost: 160, unlockText: '累计击杀 5 怪 或 160 钻石解锁',
     desc: '干过特种车辆抢修与防御工事，自带一套合法加强防撞钢梁与 1 枚穿甲火箭弹。',
     bonusText: '现金 ¥52,000 ｜ 初始战力 +22，自带防撞钢梁+穿甲弹',
     carDiscount: 0, initCombat: 22, initUpgrades: ['bumper'], initItems: { it_ap_shell: 1 }, initScrap: 28, initFood: 5, initFuel: 18, initMed: 3,
   },
   {
     id: 'doctor', name: '急诊外科医生', tag: '黑市药神', cash: 66000,
+    unlockType: 'milestone', milestoneKm: 350, diamondCost: 200, unlockText: '最远推进 350km 或 200 钻石解锁',
     desc: '自带全套院前急救箱，零下六十度懂得防失温，在末日商队与黑诊所极其吃香。',
     bonusText: '现金 ¥66,000 ｜ 自带 8 份急救药，士气衰减 -30%',
     carDiscount: 0, initScrap: 16, initFood: 5, initFuel: 18, initMed: 8,
   },
   {
     id: 'trucker', name: '川藏老司机', tag: '极寒省油 -25%', cash: 62000,
+    unlockType: 'milestone', milestoneKm: 600, diamondCost: 260, unlockText: '最远推进 600km 或 260 钻石解锁',
     desc: '跑了十五年青藏线冰川国道，冰雪路面操控极稳，一箱油能当别人两箱烧。',
     bonusText: '现金 ¥62,000 ｜ 每日耗油 -25%，推进 +5km/天',
     carDiscount: 0.1, fuelSavePct: 0.25, speedBonus: 5, initScrap: 22, initFood: 6, initFuel: 28, initMed: 2,
   },
   {
     id: 'professor', name: '车辆工程教授', tag: '牵引与羁绊专精', cash: 85000,
+    unlockType: 'milestone', milestoneWin: 1, diamondCost: 350, unlockText: '首次通关赤道方舟 或 350 钻石解锁',
     desc: '高校特种车辆实验室带头人，天生多 1 节拖挂挂钩上限，车厢羁绊回路增效。',
     bonusText: '现金 ¥85,000 ｜ 初始挂钩 +1 节，相邻羁绊 +15%',
     carDiscount: 0.1, extraTrailerSlot: 1, synergyBonus: 0.15, initScrap: 32, initFood: 4, initFuel: 18, initMed: 2,
   },
   {
     id: 'demolition', name: '拆迁暴发户', tag: '开局 ¥190,000', cash: 190000,
+    unlockType: 'milestone', milestoneAsc: 2, diamondCost: 480, unlockText: '通关灾变 2 级 或 480 钻石解锁',
     desc: '拆迁款刚打进卡，开局就能直提猛禽、赛博皮卡甚至攒几世全款提兰博与矿山巨兽！',
     bonusText: '现金 ¥190,000 ｜ 抵押变现额外 +¥50,000，亲戚敲竹杠翻倍',
     carDiscount: 0, initScrap: 14, initFood: 4, initFuel: 18, initMed: 2,
@@ -145,13 +162,65 @@ export const ORIGINS = [
 ];
 
 // ==========================================
-// 12 大品牌全谱系载具 × 24 条专属分支进化路线 × 12 个 T3 终极魔改核心
+// 15 款全谱系载具（3款接地气初始两轮/三轮 + 12大品牌民用车）× 30双分支 × 15 T3核心
 // ==========================================
 export const VEHICLE_CATALOG = [
+  {
+    id: 'bicycle', brand: '捷安特', category: 'starter',
+    stockName: '捷安特 · 山地越野自行车', evoName: '末日重装 · 雪地履带助力战车',
+    shortName: '山地自行车', evoShortName: '履带战单车', classLabel: '极简起步 · 零油耗人力',
+    unlockType: 'free', diamondCost: 0, unlockText: '初始免费解锁',
+    price: 1200, tier: 0, maxArmor: 58, maxFuel: 45, fuelBurn: 2, baseWarmth: 12, baseAttack: 9, speedBonus: -4, maxTrailers: 0, maxCargo: 32,
+    stockImageUrl: './assets/images/car_bicycle_stock.jpg', evoImageUrl: './assets/images/car_bicycle.jpg',
+    stockModel3dUrl: null, evoModel3dUrl: null,
+    stockQuirk: '仅需 ¥1,200 即可入手！几乎不耗柴油，但几乎无防寒与装甲，适合极限省钱留现金炒货或挑战硬核通关。',
+    desc: '最接地气的零油耗起步坐骑，末日居然也能硬核焊装雪地履带与电助力电池包！',
+    tag: '超低价 ¥1,200 · 几乎零油耗',
+    branches: [
+      { id: 'bike_track', name: '雪地履带电助力战车', tag: '雪地穿梭 · 克变异兽', desc: '加装微型锂电助力与雪地短履带：车甲+65、战力+40、保暖+18、挂钩+1，对【变异兽】战力 +22%！', bonus: { maxArmor: 65, maxFuel: 30, warmth: 18, attack: 40, speedBonus: 6, maxTrailers: 1, counterFactions: ['mutant'] } },
+      { id: 'bike_ghost', name: '极寒静音幽灵侦察车', tag: '极速潜行 · 零声响', desc: '全碳纤轻量化与隐蔽雪披风：极速+9、省油-1L、战力+36、保暖+16，克制【寒渊怪谈】！', bonus: { maxArmor: 55, maxFuel: 35, warmth: 16, attack: 36, speedBonus: 9, fuelSave: 1, counterFactions: ['eldritch'] } },
+    ],
+    t3Upgrade: { id: 't3_bicycle', name: 'T3 · 核电池磁悬浮单车核心', t3Title: '冰原骑士·零油耗传说单车', scrapCost: 55, chipCost: 2, crystalCost: 2, desc: '传奇硬核改装：车甲+85、战力+62、极速+10、每日自动回甲+10、全系增伤 +15%！', bonus: { maxArmor: 85, attack: 62, warmth: 20, speedBonus: 10, dailyHeal: 10, allCounter: 0.15 } },
+  },
+  {
+    id: 'ebike', brand: '雅迪', category: 'starter',
+    stockName: '雅迪 · 冠能长续航电动车', evoName: '末日重装 · 高压电弧突击摩托',
+    shortName: '雅迪电动车', evoShortName: '电弧战驹', classLabel: '都市通勤 · 极速电驴',
+    unlockType: 'free', diamondCost: 0, unlockText: '初始免费解锁',
+    price: 3800, tier: 0, maxArmor: 74, maxFuel: 75, fuelBurn: 3, baseWarmth: 16, baseAttack: 12, speedBonus: -1, maxTrailers: 1, maxCargo: 44,
+    stockImageUrl: './assets/images/car_ebike_stock.jpg', evoImageUrl: './assets/images/car_ebike.jpg',
+    stockModel3dUrl: null, evoModel3dUrl: null,
+    stockQuirk: '仅需 ¥3,800，留足两万多现金疯狂扫超市！低耗能且灵巧，但寒潮来袭前务必换装保暖设施。',
+    desc: '国民电动车逆袭末日！后期可直接爆改高压电弧突击摩托，专克失控机甲！',
+    tag: '仅 ¥3,800 · 留钱狠囤货',
+    branches: [
+      { id: 'ebike_arc', name: '高压电弧突击电摩', tag: '电弧破盾 · 克失控机械', desc: '串联 12 组电池释放高压电弧：车甲+72、战力+48、极速+7，对【失控机械】战力 +30%！', bonus: { maxArmor: 72, maxFuel: 35, warmth: 16, attack: 48, speedBonus: 7, maxTrailers: 1, counterFactions: ['mech'] } },
+      { id: 'ebike_courier', name: '极寒闪电外卖战驹', tag: '超快极速 · 货箱扩容', desc: '加装双层保温外卖箱与防滑雪链：极速+9、车甲+65、保暖+22、每日产粮+1！', bonus: { maxArmor: 65, maxFuel: 40, warmth: 22, attack: 38, speedBonus: 9, dailyFood: 1, counterFactions: ['human'] } },
+    ],
+    t3Upgrade: { id: 't3_ebike', name: 'T3 · 固态超导雷霆电驱核', t3Title: '暴雪骑手·雷霆电驴王', scrapCost: 60, chipCost: 2, crystalCost: 2, desc: '车甲+90、战力+68、极速+10、省油-2L、全系增伤 +15%！', bonus: { maxArmor: 90, attack: 68, warmth: 20, speedBonus: 10, fuelSave: 2, allCounter: 0.15 } },
+  },
+  {
+    id: 'tricycle', brand: '金彭', category: 'starter',
+    stockName: '金彭 · 棚顶货运电动三轮车', evoName: '末日重装 · 三轮装甲炮艇',
+    shortName: '货运三轮车', evoShortName: '装甲三轮', classLabel: '拉货神器 · 棚顶铁驴',
+    unlockType: 'free', diamondCost: 0, unlockText: '初始免费解锁',
+    price: 6800, tier: 1, maxArmor: 92, maxFuel: 95, fuelBurn: 5, baseWarmth: 20, baseAttack: 14, speedBonus: -2, maxTrailers: 1, maxCargo: 82,
+    stockImageUrl: './assets/images/car_tricycle_stock.jpg', evoImageUrl: './assets/images/car_tricycle.jpg',
+    stockModel3dUrl: null, evoModel3dUrl: null,
+    stockQuirk: '仅需 ¥6,800 却拥有高达 82 格超能装货斗！前七天跑货运急单、拉肉拉钢板神器！',
+    desc: '打工人前七天拉货挣钱的神器！进入末日后焊上厚钢板和双联机枪，化身横扫冰原的装甲炮艇三轮！',
+    tag: '仅 ¥6,800 · 82格超大货斗',
+    branches: [
+      { id: 'trike_gunboat', name: '三轮装甲重炮铁驴', tag: '后斗架炮 · 克掠夺者', desc: '货斗全焊钢板并架设双联机枪塔：车甲+88、战力+54、保暖+16，对【掠夺者】战力 +28%！', bonus: { maxArmor: 88, maxFuel: 35, warmth: 16, attack: 54, speedBonus: 4, maxTrailers: 1, counterFactions: ['human'] } },
+      { id: 'trike_haven', name: '移动煤炭暖棚三轮', tag: '大货仓 · 每日产铁产粮', desc: '货斗改建双层暖棚与废铁回收斗：车甲+78、保暖+26、挂钩+2、每日产废铁+8！', bonus: { maxArmor: 78, maxFuel: 45, warmth: 26, attack: 38, speedBonus: 2, maxTrailers: 2, dailyScrap: 8 } },
+    ],
+    t3Upgrade: { id: 't3_tricycle', name: 'T3 · 三轮钢铁霸王重工核', t3Title: '冰原倒骑驴·三轮移动堡垒', scrapCost: 62, chipCost: 2, crystalCost: 2, desc: '车甲+105、战力+70、保暖+22、挂钩+1、全系增伤 +16%！', bonus: { maxArmor: 105, attack: 70, warmth: 22, maxTrailers: 1, allCounter: 0.16 } },
+  },
   {
     id: 'wuling', brand: '五菱', category: 'entry',
     stockName: '五菱 · 宏光 S 实用版', evoName: '末日重装 · 雪地破冰五菱',
     shortName: '五菱宏光S', evoShortName: '破冰五菱', classLabel: '国产神车 · MPV',
+    unlockType: 'free', diamondCost: 0, unlockText: '初始免费解锁',
     price: 18000, tier: 1, maxArmor: 105, maxFuel: 120, fuelBurn: 8, baseWarmth: 22, baseAttack: 16, speedBonus: 0, maxTrailers: 1, maxCargo: 55,
     stockImageUrl: './assets/images/car_wuling_stock.jpg', evoImageUrl: './assets/images/car_wuling.jpg',
     stockModel3dUrl: null, evoModel3dUrl: null,
@@ -168,6 +237,7 @@ export const VEHICLE_CATALOG = [
     id: 'tank300', brand: '坦克', category: 'offroad',
     stockName: '坦克 · 300 征服者越野版', evoName: '末日重装 · 极地破阵坦克300',
     shortName: '坦克300', evoShortName: '破阵坦克', classLabel: '硬派方盒 · 4x4越野',
+    unlockType: 'milestone', milestoneKm: 120, diamondCost: 100, unlockText: '最远推进 120km 或 100 钻石解锁',
     price: 46000, tier: 2, maxArmor: 138, maxFuel: 135, fuelBurn: 10, baseWarmth: 28, baseAttack: 26, speedBonus: 3, maxTrailers: 2, maxCargo: 68,
     stockImageUrl: './assets/images/car_tank300_stock.jpg', evoImageUrl: './assets/images/car_tank300.jpg',
     stockModel3dUrl: null, evoModel3dUrl: null,
@@ -184,6 +254,7 @@ export const VEHICLE_CATALOG = [
     id: 'rv', brand: '依维柯', category: 'entry',
     stockName: '依维柯 · 欧胜 C型房车', evoName: '末日重装 · 极寒装甲房车',
     shortName: '依维柯房车', evoShortName: '装甲房车', classLabel: '豪华旅居 · C型房车',
+    unlockType: 'milestone', milestoneKm: 200, diamondCost: 140, unlockText: '最远推进 200km 或 140 钻石解锁',
     price: 78000, tier: 2, maxArmor: 145, maxFuel: 150, fuelBurn: 11, baseWarmth: 44, baseAttack: 22, speedBonus: 2, maxTrailers: 2, maxCargo: 98,
     stockImageUrl: './assets/images/car_rv_stock.jpg', evoImageUrl: './assets/images/car_rv.jpg',
     stockModel3dUrl: null, evoModel3dUrl: null,
@@ -200,6 +271,7 @@ export const VEHICLE_CATALOG = [
     id: 'ambulance', brand: '奔驰', category: 'heavy',
     stockName: '奔驰 · 凌特院前救护车', evoName: '末日重装 · 战地生化医疗战车',
     shortName: '奔驰救护车', evoShortName: '战地医车', classLabel: '特种医疗 · 奔驰凌特',
+    unlockType: 'milestone', milestoneKm: 320, diamondCost: 190, unlockText: '最远推进 320km 或 190 钻石解锁',
     price: 112000, tier: 3, maxArmor: 162, maxFuel: 155, fuelBurn: 11, baseWarmth: 40, baseAttack: 26, speedBonus: 5, maxTrailers: 2, maxCargo: 92,
     stockImageUrl: './assets/images/car_ambulance_stock.jpg', evoImageUrl: './assets/images/car_ambulance.jpg',
     stockModel3dUrl: null, evoModel3dUrl: null,
@@ -216,6 +288,7 @@ export const VEHICLE_CATALOG = [
     id: 'truck', brand: '福特', category: 'offroad',
     stockName: '福特 · F150 猛禽皮卡', evoName: '末日重装 · 六驱装甲军卡',
     shortName: '福特猛禽', evoShortName: '六驱军卡', classLabel: '美式重型 · 越野皮卡',
+    unlockType: 'milestone', milestoneKm: 420, diamondCost: 240, unlockText: '最远推进 420km 或 240 钻石解锁',
     price: 148000, tier: 3, maxArmor: 190, maxFuel: 180, fuelBurn: 14, baseWarmth: 30, baseAttack: 40, speedBonus: 5, maxTrailers: 3, maxCargo: 118,
     stockImageUrl: './assets/images/car_truck_stock.jpg', evoImageUrl: './assets/images/car_truck.jpg',
     stockModel3dUrl: null, evoModel3dUrl: null,
@@ -232,6 +305,7 @@ export const VEHICLE_CATALOG = [
     id: 'cybertruck', brand: '特斯拉', category: 'offroad',
     stockName: '特斯拉 · 赛博皮卡民用版', evoName: '末日重装 · 磁暴雷霆赛博堡垒',
     shortName: '赛博皮卡', evoShortName: '磁暴赛博', classLabel: '防弹不锈钢 · 电动皮卡',
+    unlockType: 'milestone', milestoneKm: 550, diamondCost: 300, unlockText: '最远推进 550km 或 300 钻石解锁',
     price: 195000, tier: 3, maxArmor: 205, maxFuel: 170, fuelBurn: 10, baseWarmth: 36, baseAttack: 44, speedBonus: 8, maxTrailers: 2, maxCargo: 112,
     stockImageUrl: './assets/images/car_cybertruck_stock.jpg', evoImageUrl: './assets/images/car_cybertruck.jpg',
     stockModel3dUrl: null, evoModel3dUrl: null,
@@ -248,6 +322,7 @@ export const VEHICLE_CATALOG = [
     id: 'bus', brand: '宇通', category: 'heavy',
     stockName: '宇通 · 豪华长途客车', evoName: '末日重装 · 防爆堡垒大巴',
     shortName: '宇通客车', evoShortName: '堡垒大巴', classLabel: '重型商旅 · 大型客车',
+    unlockType: 'milestone', milestoneKm: 700, diamondCost: 360, unlockText: '最远推进 700km 或 360 钻石解锁',
     price: 240000, tier: 4, maxArmor: 248, maxFuel: 210, fuelBurn: 16, baseWarmth: 48, baseAttack: 46, speedBonus: 2, maxTrailers: 3, maxCargo: 170,
     stockImageUrl: './assets/images/car_bus_stock.jpg', evoImageUrl: './assets/images/car_bus.jpg',
     stockModel3dUrl: null, evoModel3dUrl: null,
@@ -264,6 +339,7 @@ export const VEHICLE_CATALOG = [
     id: 'porsche', brand: '保时捷', category: 'luxury',
     stockName: '保时捷 · 帕拉梅拉猎装版', evoName: '末日重装 · 冰原幽灵猎装战车',
     shortName: '帕拉梅拉GT', evoShortName: '幽灵猎装', classLabel: '德系豪车 · 性能猎装GT',
+    unlockType: 'milestone', milestoneKm: 850, diamondCost: 450, unlockText: '最远推进 850km 或 450 钻石解锁',
     price: 295000, tier: 4, maxArmor: 168, maxFuel: 165, fuelBurn: 12, baseWarmth: 38, baseAttack: 52, speedBonus: 14, maxTrailers: 2, maxCargo: 78,
     prestige: true, lowGroundClearance: true,
     stockImageUrl: './assets/images/car_porsche_stock.jpg', evoImageUrl: './assets/images/car_porsche.jpg',
@@ -281,6 +357,7 @@ export const VEHICLE_CATALOG = [
     id: 'supercar', brand: '兰博', category: 'luxury',
     stockName: '兰博 · 飓风 V10 民用超跑', evoName: '末日重装 · 废土宽体越野超跑',
     shortName: '兰博超跑', evoShortName: '废土超跑', classLabel: '意大利超跑 · 民用旗舰',
+    unlockType: 'milestone', milestoneWin: 1, diamondCost: 580, unlockText: '首次通关 1000km 或 580 钻石解锁',
     price: 360000, tier: 4, maxArmor: 155, maxFuel: 165, fuelBurn: 12, baseWarmth: 34, baseAttack: 60, speedBonus: 18, maxTrailers: 2, maxCargo: 50,
     prestige: true, lowGroundClearance: true,
     stockImageUrl: './assets/images/car_supercar_stock.jpg', evoImageUrl: './assets/images/car_supercar.jpg',
@@ -298,6 +375,7 @@ export const VEHICLE_CATALOG = [
     id: 'armored_van', brand: '依维柯', category: 'heavy',
     stockName: '依维柯 · 银行防弹运钞车', evoName: '末日重装 · 移动金库重装要塞',
     shortName: '防弹运钞车', evoShortName: '金库要塞', classLabel: '特种防弹 · 押运重车',
+    unlockType: 'milestone', milestoneAsc: 1, diamondCost: 720, unlockText: '通关灾变 1 级 或 720 钻石解锁',
     price: 460000, tier: 4, maxArmor: 285, maxFuel: 205, fuelBurn: 14, baseWarmth: 44, baseAttack: 66, speedBonus: 5, maxTrailers: 3, maxCargo: 148,
     prestige: true,
     stockImageUrl: './assets/images/car_armored_van_stock.jpg', evoImageUrl: './assets/images/car_armored_van.jpg',
@@ -315,6 +393,7 @@ export const VEHICLE_CATALOG = [
     id: 'crawler', brand: '乌尼莫克', category: 'heavy',
     stockName: '乌尼莫克 · 极地科考重卡', evoName: '末日重装 · SSR 极地履带战车',
     shortName: '乌尼莫克', evoShortName: '极地战车', classLabel: '德系越野王 · 极地科考',
+    unlockType: 'milestone', milestoneAsc: 3, diamondCost: 920, unlockText: '通关灾变 3 级 或 920 钻石解锁',
     price: 620000, tier: 5, maxArmor: 320, maxFuel: 255, fuelBurn: 15, baseWarmth: 64, baseAttack: 84, speedBonus: 10, maxTrailers: 4, maxCargo: 190,
     prestige: true,
     stockImageUrl: './assets/images/car_crawler_stock.jpg', evoImageUrl: './assets/images/car_crawler.jpg',
@@ -332,6 +411,7 @@ export const VEHICLE_CATALOG = [
     id: 'mining_rig', brand: '卡特彼勒', category: 'heavy',
     stockName: '卡特彼勒 · 矿山巨无霸重卡', evoName: '末日重装 · 陆地移动堡垒巨兽',
     shortName: '矿山巨无霸', evoShortName: '移动主城', classLabel: '终极工业 · 400吨巨兽',
+    unlockType: 'milestone', milestoneAsc: 5, diamondCost: 1280, unlockText: '通关灾变 5 级 或 1280 钻石解锁',
     price: 980000, tier: 5, maxArmor: 390, maxFuel: 320, fuelBurn: 19, baseWarmth: 58, baseAttack: 98, speedBonus: 6, maxTrailers: 5, maxCargo: 280,
     prestige: true,
     stockImageUrl: './assets/images/car_mining_rig_stock.jpg', evoImageUrl: './assets/images/car_mining_rig.jpg',
@@ -461,12 +541,12 @@ export const HIGHWAY_SHOPS = [
 // 主车改装件（5件和平合法民用 + 9件末日武装黑科技 = 14件！）
 // ==========================================
 export const CHASSIS_UPGRADES = [
-  // —— 和平年代汽修厂可合法安装（前 7 天花现金，第 8 天后花废铁） ——
-  { id: 'heater',      phase: 'any',     name: '驻车柴暖恒温系统', slot: 'cabin',  rarity: 'blue',   prepCostCash: 11000, scrapCost: 18, armorBonus: 0,  attackBonus: 0,  warmthBonus: 36, desc: '【合法民用】房车标准独立柴油暖风，零下六十度在车里穿短袖吃火锅。' },
-  { id: 'snow_tires',  phase: 'any',     name: '越野雪地钉胎与升高悬架', slot: 'wheel', rarity: 'blue', prepCostCash: 14500, scrapCost: 20, armorBonus: 22, attackBonus: 10, warmthBonus: 0, speedBonus: 5, fixesLowClearance: true, desc: '【合法越野】升高底盘并换装全地形防滑雪地胎，彻底解决超跑/猎装深雪托底，每日推进 +5km。' },
-  { id: 'bumper',      phase: 'any',     name: '隐藏式加强防撞钢梁', slot: 'front', rarity: 'blue',  prepCostCash: 13000, scrapCost: 20, armorBonus: 36, attackBonus: 18, warmthBonus: 0, desc: '【合法加固】保险杠内藏高强度槽钢，雪路剐蹭和撞开杂物毫不费力。' },
-  { id: 'solar',       phase: 'any',     name: '车顶折叠光伏电板', slot: 'rear',   rarity: 'purple', prepCostCash: 28000, scrapCost: 30, armorBonus: 10, attackBonus: 6,  warmthBonus: 14, fuelSave: 3, desc: '【合法房车】车顶太阳能蓄电阵列，大幅减轻柴油发电负担，每日省油 3L。' },
-  { id: 'hitch',       phase: 'any',     name: '合规重型拖车方口', slot: 'hitch',  rarity: 'purple', prepCostCash: 32000, scrapCost: 34, armorBonus: 18, attackBonus: 8,  warmthBonus: 0, extraTrailerSlot: 2, desc: '【合法牵引】加固大梁牵引方口，为末日后挂接额外 2 节拖挂车厢打好底盘基础。' },
+  // —— 和平年代汽修厂可合法安装（前 7 天花现金且消耗真实改装工时，第 8 天后花废铁） ——
+  { id: 'heater',      phase: 'any',     name: '驻车柴暖恒温系统', slot: 'cabin',  rarity: 'blue',   prepCostCash: 11000, prepHours: 4, scrapCost: 18, armorBonus: 0,  attackBonus: 0,  warmthBonus: 36, desc: '【合法民用 · 耗时4h】房车标准独立柴油暖风，零下六十度在车里穿短袖吃火锅。' },
+  { id: 'snow_tires',  phase: 'any',     name: '越野雪地钉胎与升高悬架', slot: 'wheel', rarity: 'blue', prepCostCash: 14500, prepHours: 5, scrapCost: 20, armorBonus: 22, attackBonus: 10, warmthBonus: 0, speedBonus: 5, fixesLowClearance: true, desc: '【合法越野 · 耗时5h】升高底盘并换装全地形防滑雪地胎，彻底解决超跑/猎装深雪托底，每日推进 +5km。' },
+  { id: 'bumper',      phase: 'any',     name: '隐藏式加强防撞钢梁', slot: 'front', rarity: 'blue',  prepCostCash: 13000, prepHours: 4, scrapCost: 20, armorBonus: 36, attackBonus: 18, warmthBonus: 0, desc: '【合法加固 · 耗时4h】保险杠内藏高强度槽钢，雪路剐蹭和撞开杂物毫不费力。' },
+  { id: 'solar',       phase: 'any',     name: '车顶折叠光伏电板', slot: 'rear',   rarity: 'purple', prepCostCash: 28000, prepHours: 6, scrapCost: 30, armorBonus: 10, attackBonus: 6,  warmthBonus: 14, fuelSave: 3, desc: '【合法房车 · 耗时6h】车顶太阳能蓄电阵列，大幅减轻柴油发电负担，每日省油 3L。' },
+  { id: 'hitch',       phase: 'any',     name: '合规重型拖车方口', slot: 'hitch',  rarity: 'purple', prepCostCash: 32000, prepHours: 6, scrapCost: 34, armorBonus: 18, attackBonus: 8,  warmthBonus: 0, extraTrailerSlot: 2, desc: '【合法牵引 · 耗时6h】加固大梁牵引方口，为末日后挂接额外 2 节拖挂车厢打好底盘基础。' },
 
   // —— 末日武装爆改（仅限第 8 天断电进入末日后，在公路花废铁焊装！装满 2 件即可触发分支进化！） ——
   { id: 'plow',           phase: 'highway', name: '破冰倒刺重型撞角',   slot: 'plow',   rarity: 'purple', prepCostCash: 0, scrapCost: 24, armorBonus: 44, attackBonus: 32, warmthBonus: 0, counterFactions: ['mutant'], desc: '【末日武装】车头焊满倒刺破冰铲，撞碎雪墙且对【极寒变异兽】额外克制！' },
@@ -539,21 +619,27 @@ export const CREW_CATALOG = [
 ];
 
 export const GOLDEN_FINGERS = [
-  { id: 'space',     name: '折叠空间',     rarity: 'purple', unlockType: 'free', tagline: '囤货收益爆增 · 物资永不腐败', voice: '【空间回响】', desc: '独立冷库空间，前七天扫超市与公路搜刮收益暴涨，满级每日自动吐出热食与备油。' },
-  { id: 'blackbox',  name: '行车黑匣子',   rarity: 'purple', unlockType: 'free', tagline: '胜算透视 · 跨世情报先手', voice: '【黑匣子滴鸣】', desc: '前世死前焊进脑子的记忆芯片，精准透视敌我胜算，每世结算额外多赚空投钥匙与继承金。' },
-  { id: 'workbench', name: '废土魔改台',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '累计行驶 150 km 解锁', milestoneKm: 150, tagline: '改装省料 · 行进自动焊甲', voice: '【魔改台火花】', desc: '改装与挂车耗材大降，行进间自动焊补车甲，满级羁绊加成额外 +35%。' },
-  { id: 'radio',     name: '明日短波电台', rarity: 'gold',   unlockType: 'milestone', milestoneText: '存活达第 18 天解锁', milestoneDay: 18, tagline: '截获明天空投 · 挑拨匪帮', voice: '【明日短波】', desc: '能收到 24 小时后无线电波，专截军用空投，顺便发假密电削弱强敌战力。' },
-  { id: 'appraiser', name: '鉴宝估价眼',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '累计转世 2 世解锁', milestoneRuns: 2, tagline: '拍卖必赢 · 废墟透视黄金', voice: '【估价眼锁焦】', desc: '一眼看穿黑市二楼拍卖托儿，翻倍爆出末日黄金，下世提超跑速度翻倍。' },
-  { id: 'contract',  name: '末日契约书',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '击败 3 支镜像/强盗解锁', milestonePvp: 3, tagline: '收编仇敌打黑工 · 每日进贡', voice: '【黑铁契约】', desc: '击败强盗或清算恩怨仇人后强签契约收编为苦力，战后额外榨取废铁与黄金。' },
-  { id: 'swarm',     name: '机械蜂群主脑', rarity: 'red',    unlockType: 'gacha', tagline: '无人蜂群先手洗地 · 零伤搜刮', voice: '【蜂群升空】', desc: '藏在车顶弹舱的军用微型无人机群，开战先手洗地、搜刮大幅免伤。' },
-  { id: 'gene',      name: '基因吞噬核心', rarity: 'red',    unlockType: 'gacha', tagline: '越战越强 · 极寒肉身抗冻', voice: '【基因跃迁】', desc: '每赢一场战斗永久提升本世战力，大幅增强极寒抗冻能力。' },
-  { id: 'rebate',    name: '百倍物资返还', rarity: 'red',    unlockType: 'gacha', tagline: '消耗暴击返还 · 越用越多', voice: '【百倍返还】', desc: '消耗油粮或赠予专家物资时概率触发高倍返还，开到终点油箱比出门还满。' },
-  { id: 'chrono',    name: '时间锚点表',   rarity: 'red',    unlockType: 'gacha', tagline: '濒死瞬时回溯 · 命运重掷', voice: '【指针倒转】', desc: '每世自带免费濒死时间回溯（免看广告原地满态重启），满级结算奖励 ×1.5。' },
+  { id: 'space',          name: '折叠空间',       rarity: 'purple', unlockType: 'free',      diamondCost: 0,    tagline: '囤货收益爆增 · 货舱翻倍扩容', voice: '【空间回响】', desc: '独立冷库空间，前七天扫超市与公路搜刮收益暴涨，每级货舱 +50，满级每日吐出热食备油。' },
+  { id: 'blackbox',       name: '行车黑匣子',     rarity: 'purple', unlockType: 'milestone', milestoneText: '累计行驶 220 km 或 180 钻石', milestoneKm: 220, diamondCost: 180, tagline: '胜算透视 · 跨世情报先手', voice: '【黑匣子滴鸣】', desc: '前世死前焊进脑子的记忆芯片，精准透视敌我胜算，每世结算额外多赚空投钥匙与继承金。' },
+  { id: 'workbench',      name: '废土魔改台',     rarity: 'gold',   unlockType: 'milestone', milestoneText: '累计行驶 420 km 或 260 钻石', milestoneKm: 420, diamondCost: 260, tagline: '改装省料 · 行进自动焊甲', voice: '【魔改台火花】', desc: '改装与挂车耗材大降，行进间自动焊补车甲，满级羁绊加成额外 +35%。' },
+  { id: 'radio',          name: '明日短波电台',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '单局存活至第 26 天 或 300 钻石', milestoneDay: 26, diamondCost: 300, tagline: '截获明天空投 · 挑拨匪帮', voice: '【明日短波】', desc: '能收到 24 小时后无线电波，专截军用空投，顺便发假密电削弱强敌战力。' },
+  { id: 'appraiser',      name: '鉴宝估价眼',     rarity: 'gold',   unlockType: 'milestone', milestoneText: '累计转世 5 世 或 340 钻石', milestoneRuns: 5, diamondCost: 340, tagline: '拍卖必赢 · 废墟透视黄金', voice: '【估价眼锁焦】', desc: '一眼看穿黑市二楼拍卖托儿，翻倍爆出末日黄金，下世提超跑速度翻倍。' },
+  { id: 'contract',       name: '末日契约书',     rarity: 'gold',   unlockType: 'milestone', milestoneText: '击败 8 支镜像/强盗 或 380 钻石', milestonePvp: 8, diamondCost: 380, tagline: '收编仇敌打黑工 · 每日进贡', voice: '【黑铁契约】', desc: '击败强盗或清算恩怨仇人后强签契约收编为苦力，战后额外榨取废铁与黄金。' },
+  { id: 'furnace_god',    name: '极寒锻造炉',     rarity: 'purple', unlockType: 'milestone', milestoneText: '累计击杀 15 怪 或 280 钻石', milestoneKills: 15, diamondCost: 280, tagline: '废铁双倍精炼 · 战后自修', voice: '【锻炉轰鸣】', desc: '随身微型高炉：每日自动精炼 +12 废铁并焊补 +14 车甲，车载工作台打造全线半价！' },
+  { id: 'fuel_siphon',    name: '无限油箱虹吸',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '最远推进 650 km 或 420 钻石', milestoneKm: 650, diamondCost: 420, tagline: '油耗 -35% · 战后吸干敌油', voice: '【虹吸启动】', desc: '特种油路循环：行驶油耗直降 35%，每场战术车战胜利自动从敌骸虹吸 +16L 抗冻柴油！' },
+  { id: 'vip_blackcard',  name: '冰原商盟黑卡',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '首次通关赤道方舟 或 520 钻石', milestoneWin: 1, diamondCost: 520, tagline: '全商店折上折 · 暴利套现', voice: '【黑卡鉴权】', desc: '前七天超市、4S 店与末日五大废土商店全线额外享 8 折，开局额外多发 ¥35,000 备用金！' },
+  { id: 'mech_overmind',  name: '机械飞升智脑',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '通关灾变 2 级 或 640 钻石', milestoneAsc: 2, diamondCost: 640, tagline: '自动炮台补刀 · 专克机甲', voice: '【智脑接管】', desc: '战中每回合自动触发高频副炮补刀，全车战力 +42，对【失控军工机械】增伤 +35%！' },
+  { id: 'swarm',          name: '机械蜂群主脑',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 980 钻石', diamondCost: 980, tagline: '无人蜂群先手洗地 · 零伤搜刮', voice: '【蜂群升空】', desc: '藏在车顶弹舱的军用微型无人机群，开战先手洗地、搜刮大幅免伤。' },
+  { id: 'gene',           name: '基因吞噬核心',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1080 钻石', diamondCost: 1080, tagline: '越战越强 · 极寒肉身抗冻', voice: '【基因跃迁】', desc: '每赢一场战斗永久提升本世战力，大幅增强极寒抗冻能力。' },
+  { id: 'rebate',         name: '百倍物资返还',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1180 钻石', diamondCost: 1180, tagline: '消耗暴击返还 · 越用越多', voice: '【百倍返还】', desc: '消耗油粮或赠予专家物资时概率触发高倍返还，开到终点油箱比出门还满。' },
+  { id: 'chrono',         name: '时间锚点表',     rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1280 钻石', diamondCost: 1280, tagline: '濒死瞬时回溯 · 命运重掷', voice: '【指针倒转】', desc: '每世自带免费濒死时间回溯（免看广告原地满态重启），满级结算奖励 ×1.5。' },
+  { id: 'frost_sovereign',name: '永冬冰霜主宰',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1480 钻石', diamondCost: 1480, tagline: '免疫一切冻伤 · 越冷越狂暴', voice: '【永冬降临】', desc: '神话级极寒权柄：完全免疫零下百度失温冻伤，且外界每降低 10℃ 全车战力额外暴涨 +18！' },
+  { id: 'karma_eye',      name: '因果律轮回之眼', rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1680 钻石', diamondCost: 1680, tagline: '过载充能翻倍 · 结算钻石暗账×1.8', voice: '【因果重构】', desc: '至高神话金手指：车战每回合额外 +20% 过载充能、全怪系增伤 +25%，转世结算暗账与钻石 ×1.8！' },
 ];
 
 export const PREP_MARKETS = [
   {
-    id: 'supermarket', name: '仓储大超市', badge: '山姆 / 冷库直供', banner: SCENE_ASSETS.supermarket,
+    id: 'supermarket', name: '仓储大超市', short: '去超市', badge: '囤真空肉 · 罐头 · 睡袋', banner: SCENE_ASSETS.supermarket,
     desc: '趁暴雪前货架还满，抓紧囤自热火锅、冻牛肉和羽绒睡袋！注意：第 4 天起全城恐慌物价将分阶上涨！',
     items: [
       { id: 'sm_noodle', name: '自热火锅与方便面整箱', cost: 2600, hours: 4, desc: '零下五十度车里吃一口热毛肚，士气瞬间拉满', food: 4, morale: 4 },
@@ -563,7 +649,15 @@ export const PREP_MARKETS = [
     ],
   },
   {
-    id: 'gas_hardware', name: '油站与五金城', badge: '防冻柴油 / 钢材焊料', banner: SCENE_ASSETS.gasStation,
+    id: 'pharmacy', name: '市立医院与大药房', short: '去医院', badge: '抢抗生素 · 急救包 · 冻伤膏', banner: SCENE_ASSETS.hospital,
+    desc: '末日里一盒头孢能换半桶柴油！趁断电前冲进市立医院与连锁大药房，备足抗生素、冻伤膏与战地手术箱。',
+    items: [
+      { id: 'ph_kit', name: '家用冻伤与消炎急救药盒', cost: 3400, hours: 4, desc: '抗生素、退烧药、冻伤膏与净水片', med: 3 },
+      { id: 'ph_pro', name: '院前全套战地手术急救箱', cost: 11500, hours: 7, desc: '重伤冻伤通通能救，流浪商队硬通货', med: 8, morale: 6 },
+    ],
+  },
+  {
+    id: 'gas_hardware', name: '加油站与五金城', short: '油站五金', badge: '负35号柴油 · 特种槽钢', banner: SCENE_ASSETS.gasStation,
     desc: '第八天加油站全断电，趁早灌满负 35 号防冻柴油，顺手在五金城囤足钢板焊条为末日爆改做准备。',
     items: [
       { id: 'gh_fuel_s',  name: '防冻 -35# 柴油桶（两桶）', cost: 3800, hours: 4, desc: '零下五十度不挂蜡的救命好油', fuel: 18 },
@@ -573,21 +667,18 @@ export const PREP_MARKETS = [
     ],
   },
   {
-    id: 'pharmacy', name: '连锁大药房', badge: '抗生素 / 冻伤急救', banner: SCENE_ASSETS.supermarket,
-    desc: '末日里一盒头孢能换半桶柴油，备足抗生素、冻伤膏和手术急救箱。',
-    items: [
-      { id: 'ph_kit', name: '家用冻伤与消炎急救药盒', cost: 3400, hours: 4, desc: '抗生素、退烧药、冻伤膏与净水片', med: 3 },
-      { id: 'ph_pro', name: '院前全套战地手术急救箱', cost: 11500, hours: 7, desc: '重伤冻伤通通能救，流浪商队硬通货', med: 8, morale: 6 },
-    ],
+    id: 'garage_mod', name: '专业汽修改装厂', short: '汽修改装', badge: '装柴暖/雪地胎 · 耗时施工', banner: SCENE_ASSETS.garageMod,
+    desc: '和平年代唯一合法施工车间！给爱车加装驻车柴暖、雪地钉胎、防撞钢梁与光伏板，每项改装均需消耗真实施工小时！',
+    isGarageMod: true, items: [],
   },
   {
-    id: 'dealership', name: '都市 4S 店与特种车市', badge: '12大品牌原厂民用车 · 8折置换', banner: SCENE_ASSETS.dealership,
-    desc: '和平年代正规车行，汇聚 12 大品牌原厂民用车！每台车进入末日后都拥有 2 条专属分支进化路线 + T3 终极核心！',
+    id: 'dealership', name: '都市 4S 店与车市', short: '4S提车', badge: '15款全谱系原厂车 · 8折置换', banner: SCENE_ASSETS.dealership,
+    desc: '从捷安特自行车、雅迪电驴、三轮车到兰博超跑与矿山巨兽！换购新车实付扣款并消耗 8h 办牌提车！',
     isDealership: true, items: [],
   },
   {
-    id: 'bank', name: '金融街与跨世暗账', badge: '限次变现 / 留钱带去下一世', banner: SCENE_ASSETS.bank,
-    desc: '三项变现每世限用一次；存入「跨世离岸信托」的钱将在本世进入末日并结算后永久汇入下一世暗账，绝不浪费！',
+    id: 'bank', name: '金融街与货运站', short: '金融货运', badge: '套现 / 急单赚钱 / 跨世信托', banner: SCENE_ASSETS.freight,
+    desc: '跑急单包车货运赚外快、刷爆信用卡变现、抢购今日限时捡漏，或把余钱存入【跨世离岸信托】留给下世买豪车！',
     isBank: true, items: [],
   },
 ];
@@ -815,7 +906,7 @@ export const STORY_ARCS_META = [
 export const VEHICLE_ULTIMATES = {
   ram_rush: {
     id: 'ram_rush',
-    cars: ['wuling', 'suv', 'tank300'],
+    cars: ['bicycle', 'tricycle', 'wuling', 'suv', 'tank300'],
     name: '涡轮连环破冰撞',
     tag: '2.1倍破甲 + 眩晕1回合',
     desc: '引擎超频红线全速撞击：造成 2.1 倍无视护盾穿透伤害，并强制眩晕敌方 1 回合！',
@@ -836,7 +927,7 @@ export const VEHICLE_ULTIMATES = {
   },
   emp_storm: {
     id: 'emp_storm',
-    cars: ['cybertruck', 'armored_van'],
+    cars: ['ebike', 'cybertruck', 'armored_van'],
     name: '法拉第电磁风暴',
     tag: '清盾 + 3回合感电易伤30% + 1.8倍伤',
     desc: '释放高压电磁脉冲环：瞬间清空敌方护盾、施加 3 回合【感电易伤 +30%】并造成 1.8 倍伤害！',

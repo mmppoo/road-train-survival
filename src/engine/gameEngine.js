@@ -67,6 +67,7 @@ export function createInitialMeta() {
     totalKm: 0,
     pvpWins: 0,
     vaultCash: 0,
+    diamonds: 120,
     reincarnationPts: 2,
     heirlooms: {
       hl_trust: 0,
@@ -76,7 +77,9 @@ export function createInitialMeta() {
       hl_armor_mem: 0,
       hl_key_vault: 0,
     },
-    ownedCars: ['wuling'],
+    unlockedOrigins: ['worker'],
+    unlockedCars: ['bicycle', 'ebike', 'tricycle', 'wuling'],
+    ownedCars: ['bicycle', 'ebike', 'tricycle', 'wuling'],
     evolvedCars: [],
     t3Cars: [],
     unlockedBranches: [],
@@ -89,7 +92,7 @@ export function createInitialMeta() {
     techLevels: {},
     maxAscensionUnlocked: 0,
     bestAscensionCleared: -1,
-    supplyKeys: 4,
+    supplyKeys: 3,
     blackboxKeys: 1,
     pity: {
       supplyPurple: 0,
@@ -99,15 +102,21 @@ export function createInitialMeta() {
     },
     fingerLevels: {
       space: 1,
-      blackbox: 1,
+      blackbox: 0,
       workbench: 0,
       radio: 0,
       appraiser: 0,
       contract: 0,
+      furnace_god: 0,
+      fuel_siphon: 0,
+      vip_blackcard: 0,
+      mech_overmind: 0,
       swarm: 0,
       gene: 0,
       rebate: 0,
       chrono: 0,
+      frost_sovereign: 0,
+      karma_eye: 0,
     },
     fingerShards: {},
     trailerBlueprints: {
@@ -130,8 +139,11 @@ export function normalizeMeta(saved) {
   return {
     ...base,
     ...saved,
+    diamonds: Number.isFinite(saved.diamonds) ? Math.max(0, saved.diamonds) : base.diamonds,
     heirlooms: { ...base.heirlooms, ...(saved.heirlooms || {}) },
-    ownedCars: Array.isArray(saved.ownedCars) ? Array.from(new Set(['wuling', ...saved.ownedCars])) : ['wuling'],
+    unlockedOrigins: Array.isArray(saved.unlockedOrigins) ? Array.from(new Set(['worker', ...saved.unlockedOrigins])) : [...base.unlockedOrigins],
+    unlockedCars: Array.isArray(saved.unlockedCars) ? Array.from(new Set(['bicycle', 'ebike', 'tricycle', 'wuling', ...saved.unlockedCars])) : [...base.unlockedCars],
+    ownedCars: Array.isArray(saved.ownedCars) ? Array.from(new Set(['bicycle', 'ebike', 'tricycle', 'wuling', ...saved.ownedCars])) : [...base.ownedCars],
     evolvedCars: Array.isArray(saved.evolvedCars) ? Array.from(new Set(saved.evolvedCars)) : [],
     t3Cars: Array.isArray(saved.t3Cars) ? Array.from(new Set(saved.t3Cars)) : [],
     unlockedBranches: Array.isArray(saved.unlockedBranches) ? Array.from(new Set(saved.unlockedBranches)) : [],
@@ -295,7 +307,8 @@ export function getVehicleDisplay(run) {
 export function getShopDiscount(run, meta) {
   const origin = ORIGINS.find((o) => o.id === run?.originId);
   const hlLv = meta?.heirlooms?.hl_discount || 0;
-  return Math.min(0.55, (origin?.carDiscount || 0) * 0.5 + hlLv * 0.07);
+  const vipDisc = run?.fingerId === 'vip_blackcard' ? 0.2 : 0;
+  return Math.min(0.62, (origin?.carDiscount || 0) * 0.5 + hlLv * 0.07 + vipDisc);
 }
 
 export function getCarPrice(carId, originId, meta, hoursLeft = 168) {
@@ -305,7 +318,7 @@ export function getCarPrice(carId, originId, meta, hoursLeft = 168) {
   const disc = Math.min(0.55, (origin?.carDiscount || 0) + hlLv * 0.07);
   // 第 6～7 天恐慌期车价也微涨 10%，但开局选车保持原价
   const surge = hoursLeft < 49 ? 1.1 : 1.0;
-  return Math.max(5000, Math.round(car.price * (1 - disc) * surge));
+  return Math.max(500, Math.round(car.price * (1 - disc) * surge));
 }
 
 export function upgradeHeirloom(meta, hlId) {
@@ -335,20 +348,92 @@ export function claimMileagePass(meta, km) {
   return { ok: true, msg: `已领取里程战令【${tier.label}】：${tier.rewardText}` };
 }
 
+export function isOriginUnlocked(meta, originId) {
+  const o = ORIGINS.find((x) => x.id === originId);
+  if (!o) return false;
+  if (o.unlockType === 'free') return true;
+  return Array.isArray(meta?.unlockedOrigins) && meta.unlockedOrigins.includes(originId);
+}
+
+export function isCarUnlocked(meta, carId) {
+  const c = VEHICLE_CATALOG.find((x) => x.id === carId);
+  if (!c) return false;
+  if (c.unlockType === 'free') return true;
+  return Array.isArray(meta?.unlockedCars) && meta.unlockedCars.includes(carId);
+}
+
+export function isFingerUnlocked(meta, fingerId) {
+  return (meta?.fingerLevels?.[fingerId] || 0) > 0;
+}
+
+export function unlockOriginWithDiamonds(meta, originId) {
+  const o = ORIGINS.find((x) => x.id === originId);
+  if (!o) return { ok: false, msg: '未找到该出身' };
+  if (isOriginUnlocked(meta, originId)) return { ok: false, msg: '该出身已解锁' };
+  const cost = o.diamondCost || 100;
+  if ((meta.diamonds || 0) < cost) return { ok: false, msg: `钻石不足（需 ${cost} 钻，当前 ${meta.diamonds || 0} 钻）` };
+  meta.diamonds -= cost;
+  if (!Array.isArray(meta.unlockedOrigins)) meta.unlockedOrigins = ['worker'];
+  meta.unlockedOrigins.push(originId);
+  return { ok: true, msg: `消耗 ${cost} 钻石永久解锁出身【${o.name}】！` };
+}
+
+export function unlockCarWithDiamonds(meta, carId) {
+  const c = VEHICLE_CATALOG.find((x) => x.id === carId);
+  if (!c) return { ok: false, msg: '未找到该车型' };
+  if (isCarUnlocked(meta, carId)) return { ok: false, msg: '该车型购车资格已解锁' };
+  const cost = c.diamondCost || 120;
+  if ((meta.diamonds || 0) < cost) return { ok: false, msg: `钻石不足（需 ${cost} 钻，当前 ${meta.diamonds || 0} 钻）` };
+  meta.diamonds -= cost;
+  if (!Array.isArray(meta.unlockedCars)) meta.unlockedCars = ['bicycle', 'ebike', 'tricycle', 'wuling'];
+  meta.unlockedCars.push(carId);
+  return { ok: true, msg: `消耗 ${cost} 钻石永久解锁【${c.stockName}】提车资格！` };
+}
+
+export function unlockOrUpgradeFingerWithDiamonds(meta, fingerId) {
+  const f = GOLDEN_FINGERS.find((x) => x.id === fingerId);
+  if (!f) return { ok: false, msg: '未找到该金手指' };
+  const curLv = meta.fingerLevels?.[fingerId] || 0;
+  if (curLv >= 5) return { ok: false, msg: '该金手指已达满阶 Lv.5' };
+  const cost = curLv === 0 ? (f.diamondCost || 240) : Math.round((f.diamondCost || 240) * (0.65 + curLv * 0.45));
+  if ((meta.diamonds || 0) < cost) return { ok: false, msg: `钻石不足（需 ${cost} 钻，当前 ${meta.diamonds || 0} 钻）` };
+  meta.diamonds -= cost;
+  meta.fingerLevels[fingerId] = curLv + 1;
+  return {
+    ok: true,
+    msg: curLv === 0
+      ? `消耗 ${cost} 钻石激活金手指【${f.name} Lv.1】！`
+      : `消耗 ${cost} 钻石将【${f.name}】升阶至 Lv.${curLv + 1}！`,
+  };
+}
+
 export function checkMilestoneUnlocks(meta) {
   const unlocked = [];
+  if (!Array.isArray(meta.unlockedOrigins)) meta.unlockedOrigins = ['worker'];
+  if (!Array.isArray(meta.unlockedCars)) meta.unlockedCars = ['bicycle', 'ebike', 'tricycle', 'wuling'];
+
+  const meets = (item) => {
+    if (item.milestoneKm && (meta.bestKm >= item.milestoneKm || meta.totalKm >= item.milestoneKm * 1.6)) return true;
+    if (item.milestoneDay && meta.bestDay >= item.milestoneDay) return true;
+    if (item.milestoneRuns && meta.runs >= item.milestoneRuns) return true;
+    if (item.milestonePvp && meta.pvpWins >= item.milestonePvp) return true;
+    if (item.milestoneKills && (meta.totalMonsterKills || 0) >= item.milestoneKills) return true;
+    if (item.milestoneWin && (meta.bestAscensionCleared ?? -1) >= 0) return true;
+    if (item.milestoneAsc && (meta.bestAscensionCleared ?? -1) >= item.milestoneAsc) return true;
+    return false;
+  };
+
+  for (const o of ORIGINS) {
+    if (o.unlockType !== 'milestone' || meta.unlockedOrigins.includes(o.id)) continue;
+    if (meets(o)) { meta.unlockedOrigins.push(o.id); unlocked.push(`出身·${o.name}`); }
+  }
+  for (const c of VEHICLE_CATALOG) {
+    if (c.unlockType !== 'milestone' || meta.unlockedCars.includes(c.id)) continue;
+    if (meets(c)) { meta.unlockedCars.push(c.id); unlocked.push(`载具·${c.shortName}`); }
+  }
   for (const f of GOLDEN_FINGERS) {
-    if (f.unlockType !== 'milestone') continue;
-    if ((meta.fingerLevels[f.id] || 0) > 0) continue;
-    let ok = false;
-    if (f.milestoneKm && meta.totalKm >= f.milestoneKm) ok = true;
-    else if (f.milestoneDay && meta.bestDay >= f.milestoneDay) ok = true;
-    else if (f.milestoneRuns && meta.runs >= f.milestoneRuns) ok = true;
-    else if (f.milestonePvp && meta.pvpWins >= f.milestonePvp) ok = true;
-    if (ok) {
-      meta.fingerLevels[f.id] = 1;
-      unlocked.push(f.name);
-    }
+    if (f.unlockType !== 'milestone' || (meta.fingerLevels[f.id] || 0) > 0) continue;
+    if (meets(f)) { meta.fingerLevels[f.id] = 1; unlocked.push(`金手指·${f.name}`); }
   }
   return unlocked;
 }
@@ -364,6 +449,7 @@ export function checkAchievements(run, meta) {
     if (ach.rewardBB) meta.blackboxKeys += ach.rewardBB;
     if (ach.rewardPts) meta.reincarnationPts += ach.rewardPts;
     if (ach.rewardBP) meta.blueprintPts = (meta.blueprintPts || 0) + ach.rewardBP;
+    meta.diamonds = (meta.diamonds || 0) + 25;
     newly.push(ach.name);
   };
 
@@ -461,11 +547,11 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0 })
     actualCost = getCarPrice(actualCar.id, origin.id, meta, 168);
   }
 
-  // 记录本世带入的暗账老本（若在前7天中途放弃，退回此数，杜绝丢老本也杜绝套现白嫖！）
   const usedFromVault = meta.vaultCash || 0;
   meta.vaultCash = 0;
 
-  const cashLeft = Math.max(4000, cashInfo.total - actualCost);
+  const vipCashBonus = fingerId === 'vip_blackcard' ? 35000 : 0;
+  const cashLeft = Math.max(0, cashInfo.total + vipCashBonus - actualCost);
   if (!meta.ownedCars.includes(actualCar.id)) meta.ownedCars.push(actualCar.id);
 
   const installed = Array.isArray(origin.initUpgrades) ? [...origin.initUpgrades] : [];
@@ -1014,6 +1100,9 @@ export function computeVehicleStats(run, meta) {
   if (run.fingerId === 'swarm') attack += [0, 34, 50, 68, 90, 108][run.fingerLevel] || 34;
   if (run.fingerId === 'workbench' && run.fingerLevel >= 2) attack = Math.round(attack * (run.fingerLevel >= 4 ? 1.3 : 1.15));
   if (run.fingerId === 'gene') warmthPower += 12 + run.fingerLevel * 4;
+  if (run.fingerId === 'furnace_god') { dailyScrap += 12; dailyHeal += 14; warmthPower += 22; }
+  if (run.fingerId === 'mech_overmind') { attack += 42 + run.fingerLevel * 10; factionCounterMap.mech += 0.35; }
+  if (run.fingerId === 'karma_eye') { allCounter += 0.25; }
 
   const tCount = run.trailers.length;
   // v5.0 物理逻辑 1：拖挂车厢真实牵引负重（每挂 1 节额外 +2L 油耗，靠核电舱/太阳能/引擎科技对冲）
@@ -1040,14 +1129,19 @@ export function computeVehicleStats(run, meta) {
   const wDef = run.phase === 'highway' ? getWeatherDef(run.weatherId) : null;
   if (wDef) speedBonus += (wDef.speedDelta || 0);
   const ascFuel = getAscensionConfig(run.ascension || 0).fuelMult || 1;
-  fuelBurn = Math.max(3, Math.round(fuelBurn * (1 - (origin.fuelSavePct || 0)) * stance.fuelMult * ascFuel * (wDef?.fuelMult || 1)));
+  const siphonMult = run.fingerId === 'fuel_siphon' ? 0.65 : 1;
+  fuelBurn = Math.max(2, Math.round(fuelBurn * (1 - (origin.fuelSavePct || 0)) * stance.fuelMult * ascFuel * (wDef?.fuelMult || 1) * siphonMult));
 
   // v5.0 物理逻辑 3：真实极寒热力学（原厂无柴暖五菱在 -42℃ 会真实失温结冰！）
   const outsideTemp = getOutsideTemp(run);
+  if (run.fingerId === 'frost_sovereign' && outsideTemp < 0) {
+    attack += Math.round(Math.abs(outsideTemp) * 1.8);
+  }
   let insideTemp = run.phase === 'prep'
     ? 22
     : Math.min(26, Math.round(outsideTemp + warmthPower + (run.fuel > 0 ? 18 : 0)));
   if (run.fingerId === 'gene' && run.fingerLevel >= 5) insideTemp = Math.max(6, insideTemp);
+  if (run.fingerId === 'frost_sovereign') insideTemp = Math.max(16, insideTemp);
   if (hasRelic(run, 'rl_frost_thorns')) insideTemp = Math.max(12, insideTemp);
 
   let stageName = disp.shortName;
@@ -1391,6 +1485,7 @@ function finalizeTacticalVictory(run, meta, c) {
     gains.push(`基因战力+${gAdd}`);
   }
   if (run.fingerId === 'contract') { run.scrap += 12; run.goldLoot += 1; gains.push('契约废铁+12/金+1'); }
+  if (run.fingerId === 'fuel_siphon') { run.fuel += 16; gains.push('虹吸柴油+16L'); }
 
   const weatherTag = weatherLootMult > 1 ? `【${wDef.name}爆率加成】` : '';
   const msg = `战术大捷！历经 ${c.turn} 回合彻底击毁【${c.enemyName}】！${weatherTag}收获：${gains.join('、') || '平安过关'}！`;
@@ -1549,6 +1644,12 @@ export function executeCombatTurn(run, meta, actionType, itemId = null) {
     playerNote = `主炮齐射${isCrit ? '（致命暴击!）' : ''}${extraDouble > 0 ? '（副炮连射!）' : ''}，命中 ${dmgToEnemy} 伤${vulnMult > 1 ? `（易伤×${vulnMult.toFixed(2)}）` : ''}${statusTags.length ? `［附加${statusTags.join('/')}］` : ''}！`;
   }
 
+  if (run.fingerId === 'karma_eye') odGain += 20;
+  if (run.fingerId === 'mech_overmind') {
+    const turretBonus = Math.max(10, Math.round(baseStrike * 0.25));
+    dmgToEnemy += turretBonus;
+    playerNote += `（智脑副炮补刀 +${turretBonus}）`;
+  }
   c.overdrive = Math.min(100, c.overdrive + odGain);
   c.lastHitFeedback = { text: feedbackTag || `-${dmgToEnemy}`, kind: stunnedEnemy ? 'interrupt' : actionType, seq: (c.lastHitFeedback?.seq || 0) + 1 };
   if (hasRelic(run, 'rl_furnace_burn')) {
@@ -1714,7 +1815,8 @@ export function getHighwayOfferCost(run, meta, shopId, offer) {
   const wDef = getWeatherDef(run.weatherId);
   if (wDef.shopDisc) mult -= wDef.shopDisc;
   if (hasRelic(run, 'rl_smuggler_net')) mult -= 0.25;
-  mult = Math.max(0.35, mult);
+  if (run.fingerId === 'vip_blackcard') mult -= 0.2;
+  mult = Math.max(0.32, mult);
   return Math.max(1, Math.round(offer.cost * mult));
 }
 
@@ -1726,7 +1828,8 @@ export function craftTacticalRecipe(run, meta, recipeId) {
   const rec = CRAFT_RECIPES.find((r) => r.id === recipeId);
   if (!rec) return { ok: false, msg: '无效配方' };
   const labels = { scrap: '废铁', techChips: '军工芯片', bioCrystals: '变异晶核' };
-  const discMult = hasRelic(run, 'rl_smuggler_net') ? 0.75 : 1;
+  let discMult = hasRelic(run, 'rl_smuggler_net') ? 0.75 : 1;
+  if (run.fingerId === 'furnace_god') discMult *= 0.5;
   const finalCosts = {};
   for (const [k, need] of Object.entries(rec.cost || {})) {
     const cVal = Math.max(1, Math.round(need * discMult));
@@ -2006,6 +2109,10 @@ export function getPrepReadiness(run, meta) {
 export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '只能在灾变前七天去 4S 店换车' };
   if (run.carId === targetCarId) return { ok: false, msg: '你已经开着这台车了' };
+  if (!isCarUnlocked(meta, targetCarId)) {
+    const tCar = getStarterCar(targetCarId);
+    return { ok: false, msg: `【${tCar.shortName}】尚未解锁提车资格（${tCar.unlockText || '需达成里程碑或钻石解锁'}）` };
+  }
   const target = getStarterCar(targetCarId);
   const oldCar = getStarterCar(run.carId);
 
@@ -2014,7 +2121,7 @@ export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   const netCost = Math.max(0, buyPrice - tradeIn);
 
   if (run.cash < netCost) {
-    return { ok: false, msg: `旧车折价 ¥${tradeIn.toLocaleString()} 后仍差 ¥${(netCost - run.cash).toLocaleString()}（可在金融街存暗账留给下一世！）` };
+    return { ok: false, msg: `旧车折价 ¥${tradeIn.toLocaleString()} 后仍需实付 ¥${netCost.toLocaleString()}（当前现金 ¥${run.cash.toLocaleString()}，差 ¥${(netCost - run.cash).toLocaleString()}）` };
   }
 
   run.cash -= netCost;
@@ -2023,12 +2130,13 @@ export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   run.evolvedBranch = null;
   run.t3Unlocked = false;
   run.hoursLeft = Math.max(0, run.hoursLeft - 8);
+  run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
   const newStats = computeVehicleStats(run, meta);
   run.armor = newStats.maxArmor;
   if (!meta.ownedCars.includes(target.id)) meta.ownedCars.push(target.id);
   checkAchievements(run, meta);
 
-  const msg = `4S 店交车成功！旧车抵扣 ¥${tradeIn.toLocaleString()}，补差 ¥${netCost.toLocaleString()} 提走原厂【${target.stockName}】！`;
+  const msg = `4S 店实付扣款 -¥${netCost.toLocaleString()}（旧车抵扣 ¥${tradeIn.toLocaleString()}，耗时 8h），成功提走原厂【${target.stockName}】！余款 ¥${run.cash.toLocaleString()}。`;
   run.lastResultText = msg;
   pushLog(run, msg);
 
@@ -2146,17 +2254,21 @@ export function installChassisUpgrade(run, meta, upgradeId) {
   const zhouDisc = run.crew.some((c) => c.id === 'zhou') ? 0.1 : 0;
 
   if (run.phase === 'prep') {
-    const cashCost = Math.round(up.prepCostCash * (1 - (origin?.carDiscount || 0)) * (1 - wbDiscount - zhouDisc));
+    const vipDisc = run.fingerId === 'vip_blackcard' ? 0.2 : 0;
+    const cashCost = Math.max(500, Math.round(up.prepCostCash * (1 - (origin?.carDiscount || 0)) * (1 - wbDiscount - zhouDisc - vipDisc)));
+    const buildHours = up.prepHours || 5;
     if (run.cash < cashCost) return { ok: false, msg: `现金不足 ¥${cashCost.toLocaleString()}` };
     run.cash -= cashCost;
-    run.hoursLeft = Math.max(0, run.hoursLeft - 6);
+    run.hoursLeft = Math.max(0, run.hoursLeft - buildHours);
+    run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
     run.installedUpgrades.push(upgradeId);
     run.armor += up.armorBonus || 0;
-    const msg = `正规汽修厂合法加装完成：【${up.name}】（花费 ¥${cashCost.toLocaleString()}）。`;
+    const msg = `汽修厂施工完成：【${up.name}】（扣款 -¥${cashCost.toLocaleString()} · 施工耗时 ${buildHours}h · 剩余 ${run.hoursLeft}h）！`;
     run.lastResultText = msg;
-    pushLog(run, msg);
-    if (run.hoursLeft <= 0) transitionToDay8(run, meta);
-    return { ok: true, msg };
+    pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
+    let transitioned = false;
+    if (run.hoursLeft <= 0) { transitionToDay8(run, meta); transitioned = true; }
+    return { ok: true, transitioned, hoursSpent: buildHours, msg };
   } else {
     const scrapCost = Math.max(6, Math.round(up.scrapCost * (1 - wbDiscount - zhouDisc)));
     if (run.scrap < scrapCost) return { ok: false, msg: `废铁不足 ${scrapCost}` };
@@ -2231,6 +2343,7 @@ export function generateRouteChoices(run, meta) {
     nodes.push({
       id: 'boss_gate',
       kind: 'boss',
+      banner: nextBoss.index === 5 ? SCENE_ASSETS.monBoss : nextBoss.banner,
       title: `强闯封锁线 · ${nextBoss.bossName}`,
       tag: '战区守关Boss',
       kmDelta: 22,
@@ -2241,6 +2354,7 @@ export function generateRouteChoices(run, meta) {
     nodes.push({
       id: 'express',
       kind: 'express',
+      banner: z.banner,
       title: '暴雪高速主干道',
       tag: '极速推进 +32km',
       kmDelta: 10,
@@ -2253,6 +2367,7 @@ export function generateRouteChoices(run, meta) {
     nodes.push({
       id: 'signal_tower',
       kind: 'signal',
+      banner: SCENE_ASSETS.signalTower,
       title: '旧世气象信号塔 · 截取空投',
       tag: '随机秘宝 · 芯片/钥匙',
       kmDelta: -2,
@@ -2263,6 +2378,7 @@ export function generateRouteChoices(run, meta) {
     nodes.push({
       id: 'salvage',
       kind: 'salvage',
+      banner: SCENE_ASSETS.salvageDepot,
       title: '废弃油库与服务区废墟',
       tag: '稳健补给 · 油/铁/粮',
       kmDelta: -5,
@@ -2275,6 +2391,7 @@ export function generateRouteChoices(run, meta) {
     nodes.push({
       id: 'hazard',
       kind: 'hazard',
+      banner: eliteMon.banner,
       title: `高危猎区 · ${eliteMon.name}`,
       tag: '精英回合战 · 1.5倍掉率',
       kmDelta: 2,
@@ -2286,6 +2403,7 @@ export function generateRouteChoices(run, meta) {
     nodes.push({
       id: 'oasis',
       kind: 'oasis',
+      banner: SCENE_ASSETS.oasisCamp,
       title: '商队避风驿站',
       tag: '避风暖车 · 回甲回士气',
       kmDelta: -7,
@@ -2890,20 +3008,23 @@ function finishRun(run, meta, victory) {
   const techYield = getTechLevel(meta, 'tc_trust_yield') * 0.14;
   const mult = 1 + (origin?.inheritanceBonus || 0) + (meta.heirlooms?.hl_gold_sense || 0) * 0.15 + appraiserMult + techYield;
   const chronoMult = run.fingerId === 'chrono' && run.fingerLevel >= 5 ? 1.5 : 1;
+  const karmaMult = run.fingerId === 'karma_eye' ? 1.8 : 1;
   const goldVal = (run.rep?.syndicate || 0) >= 60 ? Math.round(2800 * 1.3) : 2800;
 
   const extraKm = alreadySettledOnce ? Math.max(0, run.km - TARGET_SANCTUARY_KM) : run.km;
   const rawCash = (alreadySettledOnce ? 0 : 12000) + extraKm * 65 + (run.goldLoot || 0) * goldVal + (victory && !alreadySettledOnce ? 60000 : 0);
-  const rewardInheritanceCash = Math.round(rawCash * mult * chronoMult * asc.rewardMult);
+  const rewardInheritanceCash = Math.round(rawCash * mult * chronoMult * karmaMult * asc.rewardMult);
   const trustSettled = Math.round((run.pendingVaultDeposit || 0) * (1 + techYield));
   run.pendingVaultDeposit = 0;
 
+  const rewardDiamonds = Math.round(((alreadySettledOnce ? 0 : 18) + Math.floor(extraKm / 35) + (victory && !alreadySettledOnce ? 65 : 0)) * karmaMult * Math.sqrt(asc.rewardMult));
   const rewardReincarnationPts = Math.round(((alreadySettledOnce ? 0 : 1) + Math.floor(extraKm / 140) + (victory && !alreadySettledOnce ? 4 : 0)) * chronoMult * Math.sqrt(asc.rewardMult));
   const rewardBlueprintPts = Math.round((Math.floor(extraKm / 200) + (victory && !alreadySettledOnce ? asc.bpBonus : 0) + Math.floor((run.monsterKills || 0) / 3)) * Math.sqrt(asc.rewardMult));
   const rewardSupplyKeys = (alreadySettledOnce ? 0 : 1) + Math.floor(extraKm / 180) + (victory && !alreadySettledOnce ? 3 : 0) + (meta.heirlooms?.hl_key_vault || 0) + (run.fingerId === 'blackbox' && run.fingerLevel >= 2 ? 1 : 0);
   const rewardBlackboxKeys = (victory && !alreadySettledOnce) || extraKm >= 420 ? 1 : 0;
 
   meta.vaultCash = (meta.vaultCash || 0) + trustSettled + rewardInheritanceCash;
+  meta.diamonds = (meta.diamonds || 0) + rewardDiamonds;
   meta.reincarnationPts = (meta.reincarnationPts || 0) + rewardReincarnationPts;
   meta.blueprintPts = (meta.blueprintPts || 0) + rewardBlueprintPts;
   meta.supplyKeys += rewardSupplyKeys;
@@ -2917,6 +3038,7 @@ function finishRun(run, meta, victory) {
     newMaxAsc: meta.maxAscensionUnlocked,
     trustSettled,
     rewardInheritanceCash,
+    rewardDiamonds,
     rewardReincarnationPts,
     rewardBlueprintPts,
     rewardSupplyKeys,
@@ -2933,6 +3055,7 @@ export function doubleEndingRewards(run, meta) {
   if (run.phase !== 'ended' || !run.ending || run.ending.doubled) return false;
   run.ending.doubled = true;
   meta.vaultCash = (meta.vaultCash || 0) + run.ending.rewardInheritanceCash;
+  meta.diamonds = (meta.diamonds || 0) + (run.ending.rewardDiamonds || 0);
   meta.reincarnationPts = (meta.reincarnationPts || 0) + run.ending.rewardReincarnationPts;
   meta.supplyKeys += run.ending.rewardSupplyKeys;
   meta.blackboxKeys += run.ending.rewardBlackboxKeys;

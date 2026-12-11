@@ -33,12 +33,18 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=70';
+} from './data/catalog.js?v=80';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
   serializeRun,
   deserializeRun,
+  isOriginUnlocked,
+  isCarUnlocked,
+  isFingerUnlocked,
+  unlockOriginWithDiamonds,
+  unlockCarWithDiamonds,
+  unlockOrUpgradeFingerWithDiamonds,
   getAscensionConfig,
   getTechLevel,
   upgradeTechNode,
@@ -103,7 +109,7 @@ import {
   reviveRun,
   doubleEndingRewards,
   rollGacha,
-} from './engine/gameEngine.js?v=70';
+} from './engine/gameEngine.js?v=80';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -119,10 +125,10 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=70';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=70';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=70';
-import { icon } from './ui/icons.js?v=70';
+} from './platform/platformBridge.js?v=80';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=80';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=80';
+import { icon } from './ui/icons.js?v=80';
 
 initPlatform();
 
@@ -140,22 +146,23 @@ let wizardStep = 1;            // 1 | 2 | 3
 let showCombatItems = false;
 
 let activeTab = 'terminal';    // 'terminal' | 'train' | 'social' | 'gacha' | 'blackbox'
-let activeMarketId = 'supermarket';
-let hwSubTab = 'drive';        // 'drive' | 'shops' | 'hunt'
+let prepLocationId = null;     // null (都市行动地图) | 'supermarket' | 'pharmacy' | 'gas_hardware' | 'garage_mod' | 'dealership' | 'bank'
+let hwSubTab = 'hub';          // 'hub' (公路行动大厅) | 'drive' | 'shops' | 'hunt' | 'craft'
 let activeHwShopId = 'shop_arms';
 let socialSubTab = 'factions'; // 'factions' | 'crew' | 'rank' | 'grudge'
 let bbSubTab = 'vault';        // 'vault' | 'tech' | 'codex' | 'bestiary' | 'intel'
 let activeGachaPool = 'supply';
 let viewportMode = 'car';      // 'car' | 'zone'
-let carFilterCat = 'all';      // 'all' | 'entry' | 'offroad' | 'luxury' | 'heavy'
+let carFilterCat = 'all';      // 'all' | 'starter' | 'entry' | 'offroad' | 'luxury' | 'heavy'
 let dealerFilterCat = 'all';
 let lastGachaDrops = [];
 let showRateTable = false;
 
 let selectedOrigin = 'worker';
 let selectedFinger = 'space';
-let selectedCar = 'wuling';
+let selectedCar = 'ebike';
 let selectedAscension = 0;
+let homeFxRaf = 0;
 
 const elBrand = document.getElementById('brandPill');
 const elStart = document.getElementById('startView');
@@ -169,11 +176,12 @@ const elViewportArtImg = document.getElementById('viewportArtImg');
 const elViewportTopLeft = document.getElementById('viewportTopLeft');
 const elViewportBadges = document.getElementById('viewportBadges');
 const btnToggleView = document.getElementById('btnToggleView');
+const btnDiamondTop = document.getElementById('btnDiamondTop');
 const btnHome = document.getElementById('btnHome');
 const btnGuide = document.getElementById('btnGuide');
 const btnSettings = document.getElementById('btnSettings');
 
-elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v7.0</span>`;
+elBrand.innerHTML = `${icon('truck', 16)} <span>这车我改定了</span> <span class="brand-badge">v8.0</span>`;
 btnHome.innerHTML = `${icon('home', 15)} <span>封面</span>`;
 btnGuide.innerHTML = `${icon('guide', 16)}`;
 btnSettings.innerHTML = `${icon('settings', 16)}`;
@@ -210,6 +218,166 @@ function persistState() {
 
 function updateTopBar() {
   btnHome.classList.toggle('hidden', !run && startScreenMode === 'cover');
+  if (btnDiamondTop) {
+    btnDiamondTop.innerHTML = `${icon('diamond', 13)} <span>${meta.diamonds || 0}</span>`;
+  }
+}
+
+function stopHomeFx() {
+  if (homeFxRaf) {
+    cancelAnimationFrame(homeFxRaf);
+    homeFxRaf = 0;
+  }
+}
+
+function startHomeFxCanvas() {
+  stopHomeFx();
+  const cv = document.getElementById('homeFxCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const resize = () => {
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.max(320, Math.round(r.width));
+    cv.height = Math.max(480, Math.round(r.height));
+  };
+  resize();
+
+  const flakes = Array.from({ length: 78 }, () => ({
+    x: Math.random() * cv.width,
+    y: Math.random() * cv.height,
+    r: 1 + Math.random() * 2.4,
+    vx: -1.1 - Math.random() * 1.8,
+    vy: 1.2 + Math.random() * 2.4,
+    a: 0.25 + Math.random() * 0.6,
+  }));
+  const embers = Array.from({ length: 24 }, () => ({
+    x: cv.width * (0.2 + Math.random() * 0.6),
+    y: cv.height * (0.55 + Math.random() * 0.45),
+    r: 1.2 + Math.random() * 2,
+    vx: -0.6 + Math.random() * 1.2,
+    vy: -0.7 - Math.random() * 1.4,
+    a: 0.4 + Math.random() * 0.55,
+  }));
+
+  let t = 0;
+  const tick = () => {
+    if (!document.getElementById('homeFxCanvas')) { stopHomeFx(); return; }
+    t += 0.016;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+
+    // 动态极光流动光带
+    const g = ctx.createLinearGradient(0, 0, cv.width, cv.height * 0.42);
+    const pulse = 0.09 + Math.sin(t * 0.9) * 0.04;
+    g.addColorStop(0, `rgba(16, 185, 129, ${pulse})`);
+    g.addColorStop(0.5, `rgba(56, 189, 248, ${pulse * 1.2})`);
+    g.addColorStop(1, 'rgba(139, 92, 246, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, cv.width, cv.height * 0.45);
+
+    // 暴雪斜飞粒子
+    for (const f of flakes) {
+      f.x += f.vx;
+      f.y += f.vy;
+      if (f.y > cv.height) { f.y = -6; f.x = Math.random() * cv.width * 1.2; }
+      if (f.x < -8) f.x = cv.width + 6;
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(224, 242, 254, ${f.a})`;
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 列车琥珀火星上升粒子
+    for (const e of embers) {
+      e.x += e.vx + Math.sin(t * 2 + e.y * 0.03) * 0.35;
+      e.y += e.vy;
+      if (e.y < cv.height * 0.32) {
+        e.y = cv.height * (0.72 + Math.random() * 0.28);
+        e.x = cv.width * (0.2 + Math.random() * 0.6);
+      }
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(251, 191, 36, ${e.a})`;
+      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    homeFxRaf = requestAnimationFrame(tick);
+  };
+  homeFxRaf = requestAnimationFrame(tick);
+}
+
+function openDiamondModal() {
+  elModal.classList.remove('hidden');
+  const isHybrid = getMonetizationMode() === MONETIZATION_MODES.HYBRID;
+  const draw = () => {
+    elModal.innerHTML = `
+      <div class="modal-box">
+        <div class="sheet-handle"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div>
+            <div class="event-speaker">DIAMOND VAULT // 钻石补给站</div>
+            <h3 class="modal-title" style="margin:2px 0 0">当前持有：${icon('diamond', 15)} ${meta.diamonds || 0} 钻石</h3>
+          </div>
+          <button id="btnCloseDiaX" class="ios-icon-btn">${icon('close', 16)}</button>
+        </div>
+        <div class="radio-feed" style="margin-bottom:10px">
+          钻石可用于提前解锁【8大出身】、【15款载具提车资格】以及【16大强力金手指（含升阶）】！<br/>
+          每世结算、达成成就与里程碑均可免费获得大量钻石。
+        </div>
+        <div class="option-list" style="margin-bottom:12px">
+          <div class="list-card" style="border-color:rgba(56,189,248,0.55)">
+            <div class="list-card-info">
+              <div class="list-card-title">${icon('play', 12)} 激励补给 · 免费领 80 钻石</div>
+              <div class="list-card-desc">观看本地 3 秒激励视频（海外月卡免看直领），助你抢先解锁心仪出身/金手指</div>
+            </div>
+            <button id="btnAdDiamond" class="small-action-btn">+80 钻</button>
+          </div>
+          ${isHybrid ? `
+            <div class="list-card" style="border-color:rgba(245,158,11,0.65)">
+              <div class="list-card-info">
+                <div class="list-card-title">${icon('crown', 12)} 极寒首充大礼包（海外演示 $0.99）</div>
+                <div class="list-card-desc">立得 320 钻石 + 绝密黑盒钥匙 ×2</div>
+              </div>
+              <button class="small-action-btn" data-iap-dia="320" data-iap-bb="2">$0.99</button>
+            </div>
+            <div class="list-card" style="border-color:rgba(192,132,252,0.65)">
+              <div class="list-card-info">
+                <div class="list-card-title">${icon('diamond', 12)} 车神钻石箱（海外演示 $4.99）</div>
+                <div class="list-card-desc">立得 1,280 钻石（一步解锁神话金手指或顶级豪车资格）</div>
+              </div>
+              <button class="small-action-btn" data-iap-dia="1280" data-iap-bb="0">$4.99</button>
+            </div>
+          ` : ''}
+        </div>
+        <button id="btnCloseDia" class="btn-ignite" style="width:100%;min-height:46px;border-radius:12px">返回</button>
+      </div>
+    `;
+    const close = () => elModal.classList.add('hidden');
+    document.getElementById('btnCloseDiaX').onclick = close;
+    document.getElementById('btnCloseDia').onclick = close;
+    document.getElementById('btnAdDiamond').onclick = () => {
+      triggerReward('免费领取 80 钻石补给', () => {
+        meta.diamonds = (meta.diamonds || 0) + 80;
+        showToast('钻石 +80 已入账！');
+      });
+    };
+    elModal.querySelectorAll('[data-iap-dia]').forEach((b) => {
+      b.onclick = () => {
+        const d = Number(b.dataset.iapDia);
+        const bb = Number(b.dataset.iapBb || 0);
+        meta.diamonds = (meta.diamonds || 0) + d;
+        meta.blackboxKeys += bb;
+        SFX.crateOpen('red');
+        saveJson(META_KEY, meta);
+        showToast(`海外演示充值成功：钻石 +${d}${bb > 0 ? `，绝密黑盒 +${bb}` : ''}！`);
+        draw();
+        render();
+      };
+    });
+  };
+  draw();
+}
+
+if (btnDiamondTop) {
+  btnDiamondTop.addEventListener('click', () => { SFX.click(); openDiamondModal(); });
 }
 
 btnHome.addEventListener('click', () => {
@@ -744,8 +912,8 @@ function openGaragePreviewModal() {
         <div class="sheet-handle"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
           <div>
-            <div class="event-speaker">SHOWROOM // 12大品牌车 · 24分支进化 · 12终极T3</div>
-            <h3 class="modal-title" style="margin:2px 0 0">末日名车展厅（分支已解锁 ${meta.unlockedBranches?.length || 0}/24）</h3>
+            <div class="event-speaker">SHOWROOM // 15款全谱系载具 · 30分支进化 · 15终极T3</div>
+            <h3 class="modal-title" style="margin:2px 0 0">末日名车展厅（已解锁 ${meta.unlockedCars?.length || 4}/15 款）</h3>
           </div>
           <button id="btnCloseGarX" class="ios-icon-btn" aria-label="关闭">${icon('close', 16)}</button>
         </div>
@@ -799,6 +967,7 @@ function render() {
     renderStartView();
     return;
   }
+  stopHomeFx();
   elStart.classList.add('hidden');
   elCockpit.classList.remove('hidden');
   renderer.setState(run, meta);
@@ -810,11 +979,15 @@ function render() {
 }
 
 // ==========================================
-// v5.0 原生 iOS 全屏主封面 + 3步极速开局向导（告别 3000px 网页长表单！）
+// v8.0 动态极光暴雪实景封面 + 3步逐级解锁/钻石直购开局向导
 // ==========================================
 function renderStartView() {
+  if (!isOriginUnlocked(meta, selectedOrigin)) selectedOrigin = 'worker';
+  if (!isFingerUnlocked(meta, selectedFinger)) selectedFinger = 'space';
   const cashInfo = getStartingTotalCash(meta, selectedOrigin);
-  if (cashInfo.total < getCarPrice(selectedCar, selectedOrigin, meta, 168)) selectedCar = 'wuling';
+  if (!isCarUnlocked(meta, selectedCar) || cashInfo.total < getCarPrice(selectedCar, selectedOrigin, meta, 168)) {
+    selectedCar = 'bicycle';
+  }
   if (selectedAscension > (meta.maxAscensionUnlocked || 0)) selectedAscension = meta.maxAscensionUnlocked || 0;
 
   if (startScreenMode === 'cover') {
@@ -826,18 +999,20 @@ function renderStartView() {
       : '';
 
     elStart.innerHTML = `
-      <div class="home-cover" style="background-image:url('${SCENE_ASSETS.highwayBlizzard}')">
+      <div class="home-cover">
+        <div class="home-cover-bg" style="background-image:url('${SCENE_ASSETS.homeHero}')"></div>
+        <canvas id="homeFxCanvas" class="home-fx-canvas"></canvas>
+
         <div class="home-currency-bar">
           <span class="glass-pill">${icon('route', 12)} 第 ${meta.runs + 1} 世 · 最远 ${meta.bestKm}km</span>
           <span class="glass-pill gold">${icon('vault', 12)} 暗账 ¥${(meta.vaultCash || 0).toLocaleString()}</span>
-          <span class="glass-pill">${icon('chip', 12)} 蓝图 ${meta.blueprintPts || 0}</span>
           <span class="glass-pill">${icon('flame', 12)} 灾变 ${meta.maxAscensionUnlocked || 0}/10</span>
         </div>
 
         <div class="home-center">
-          <div class="home-kicker">${icon('bolt', 12)} 零下六十度 · 陆地公路列车求生</div>
-          <h1 class="home-title">这车我改定了</h1>
-          <div class="home-sub">极寒倒计时 168 小时 · 12 品牌双分支进化 · 多回合战术车战 · 6 大因果故事链</div>
+          <div class="home-kicker">${icon('bolt', 12)} 极寒倒计时 168h · 陆地列车改装求生</div>
+          <h1 class="home-title-glow">这车我改定了</h1>
+          <div class="home-sub">单车电驴起步 → 15款全谱系爆改 · 16大金手指 · 多回合车战与肉鸽模组</div>
 
           ${savedActiveRun ? `
             <div class="home-resume-pill">
@@ -854,7 +1029,7 @@ function renderStartView() {
           ${savedActiveRun ? `
             <button id="btnResumeRun" class="home-primary-cta">${icon('play', 18)} 继续第 ${savedActiveRun.runNumber} 世征途</button>
             <div class="home-secondary-row">
-              <button id="btnEnterWizard" class="home-ghost-btn">${icon('bolt', 15)} 开启全新一世（选出身/金手指/4S提车）</button>
+              <button id="btnEnterWizard" class="home-ghost-btn">${icon('bolt', 15)} 开启全新一世（出身 / 金手指 / 提车）</button>
             </div>
           ` : `
             <button id="btnEnterWizard" class="home-primary-cta">${icon('bolt', 18)} 开始第 ${meta.runs + 1} 世极寒征途</button>
@@ -864,7 +1039,7 @@ function renderStartView() {
             <button id="btnDockGarage" class="dock-btn">
               ${icon('truck', 20)}
               <span>车库展厅</span>
-              <span class="dock-badge">${meta.unlockedBranches?.length || 0}/24</span>
+              <span class="dock-badge">${meta.unlockedCars?.length || 4}/15</span>
             </button>
             <button id="btnOpenHeirloom" class="dock-btn">
               ${icon('vault', 20)}
@@ -886,13 +1061,16 @@ function renderStartView() {
       </div>
     `;
 
+    startHomeFxCanvas();
+
     const btnResume = document.getElementById('btnResumeRun');
     if (btnResume && savedActiveRun) {
       btnResume.onclick = () => {
         SFX.engine();
         run = savedActiveRun;
         activeTab = 'terminal';
-        hwSubTab = 'drive';
+        prepLocationId = null;
+        hwSubTab = 'hub';
         viewportMode = 'car';
         render();
       };
@@ -914,6 +1092,7 @@ function renderStartView() {
     }
     document.getElementById('btnEnterWizard').onclick = () => {
       SFX.click();
+      stopHomeFx();
       startScreenMode = 'wizard';
       wizardStep = 1;
       updateTopBar();
@@ -926,14 +1105,17 @@ function renderStartView() {
     return;
   }
 
-  // 3 步原生 iOS 极速开局向导（吸顶步骤条 + 独立滚动选卡 + 吸底下一步/点火按钮）
+  stopHomeFx();
   const ascCfg = getAscensionConfig(selectedAscension);
   const filteredCars = carFilterCat === 'all'
     ? VEHICLE_CATALOG
     : VEHICLE_CATALOG.filter((c) => c.category === carFilterCat);
   const curOriginName = ORIGINS.find((o) => o.id === selectedOrigin)?.name || '';
   const curFingerName = GOLDEN_FINGERS.find((f) => f.id === selectedFinger)?.name || '';
-  const curCarName = getStarterCar(selectedCar).shortName;
+  const curCarObj = getStarterCar(selectedCar);
+  const curCarCost = getCarPrice(selectedCar, selectedOrigin, meta, 168);
+  const vipBonus = selectedFinger === 'vip_blackcard' ? 35000 : 0;
+  const estRemain = Math.max(0, cashInfo.total + vipBonus - curCarCost);
 
   let stepBodyHtml = '';
   if (wizardStep === 1) {
@@ -953,40 +1135,55 @@ function renderStartView() {
       </div>
 
       <div class="section-label">
-        <span>选择前世出身（8种差异化开局）</span>
-        <span style="color:#fde68a">启动资金 ¥${cashInfo.total.toLocaleString()}</span>
+        <span>选择前世出身（已解锁 ${meta.unlockedOrigins?.length || 1}/8）</span>
+        <span style="color:#7dd3fc">${icon('diamond', 11)} ${meta.diamonds || 0} 钻</span>
       </div>
       <div class="choice-grid">
-        ${ORIGINS.map((o) => `
-          <button class="pick-card ${selectedOrigin === o.id ? 'selected' : ''}" data-pick-origin="${o.id}">
-            <div class="pick-head">
-              <span class="pick-name">${o.name}</span>
-              <span class="pick-tag">${o.tag}</span>
+        ${ORIGINS.map((o) => {
+          const unlocked = isOriginUnlocked(meta, o.id);
+          return `
+            <div class="pick-card ${selectedOrigin === o.id ? 'selected' : ''} ${!unlocked ? 'locked' : ''}" data-pick-origin="${o.id}">
+              <div class="pick-head">
+                <span class="pick-name">${!unlocked ? icon('lock', 11) + ' ' : ''}${o.name}</span>
+                <span class="pick-tag">${o.tag}</span>
+              </div>
+              <div class="pick-desc">${unlocked ? o.bonusText : o.unlockText}</div>
+              ${!unlocked ? `
+                <button class="btn-diamond-unlock" data-buy-origin="${o.id}">
+                  ${icon('diamond', 11)} ${o.diamondCost} 钻立即解锁
+                </button>
+              ` : ''}
             </div>
-            <div class="pick-desc">${o.bonusText}</div>
-          </button>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
     `;
   } else if (wizardStep === 2) {
+    const unlockedCount = GOLDEN_FINGERS.filter((f) => isFingerUnlocked(meta, f.id)).length;
     stepBodyHtml = `
       <div class="section-label">
-        <span>激活随身金手指（10种 · Lv.1→Lv.5）</span>
-        <span>里程/黑盒解锁</span>
+        <span>激活随身金手指（16种 · 已解锁 ${unlockedCount}/16）</span>
+        <span style="color:#7dd3fc">${icon('diamond', 11)} ${meta.diamonds || 0} 钻</span>
       </div>
       <div class="choice-grid">
         ${GOLDEN_FINGERS.map((f) => {
           const lv = meta.fingerLevels[f.id] || 0;
           const locked = lv <= 0;
           const rm = RARITY_META[f.rarity];
+          const upCost = locked ? (f.diamondCost || 240) : Math.round((f.diamondCost || 240) * (0.65 + lv * 0.45));
           return `
-            <button class="pick-card ${selectedFinger === f.id ? 'selected' : ''} ${locked ? 'locked' : ''}" data-pick-finger="${f.id}">
+            <div class="pick-card ${selectedFinger === f.id ? 'selected' : ''} ${locked ? 'locked' : ''}" data-pick-finger="${f.id}">
               <div class="pick-head">
-                <span class="pick-name" style="color:${rm.color}">${f.name}</span>
+                <span class="pick-name" style="color:${rm.color}">${locked ? icon('lock', 11) + ' ' : ''}${f.name}</span>
                 <span class="pick-tag" style="background:${rm.bg};color:${rm.color}">${locked ? '未解锁' : `Lv.${lv}`}</span>
               </div>
-              <div class="pick-desc">${locked ? (f.milestoneText || '绝密黑盒抽取解锁') : f.tagline}</div>
-            </button>
+              <div class="pick-desc">${locked ? (f.milestoneText || '绝密黑盒或钻石解锁') : f.tagline}</div>
+              ${lv < 5 ? `
+                <button class="btn-diamond-unlock" data-buy-finger="${f.id}">
+                  ${icon('diamond', 11)} ${upCost} 钻${locked ? '解锁' : `升Lv.${lv + 1}`}
+                </button>
+              ` : '<div class="pick-foot" style="color:#86efac">已满阶 Lv.5</div>'}
+            </div>
           `;
         }).join('')}
       </div>
@@ -994,8 +1191,8 @@ function renderStartView() {
   } else {
     stepBodyHtml = `
       <div class="section-label">
-        <span>和平 4S 店提原厂车（12品牌 · 双分支进化）</span>
-        <span style="color:#fde68a">余额 ¥${cashInfo.total.toLocaleString()}</span>
+        <span>选择初始座驾（已解锁 ${meta.unlockedCars?.length || 4}/15 · 真实扣款）</span>
+        <span style="color:#fde68a">余额 ¥${(cashInfo.total + vipBonus).toLocaleString()}</span>
       </div>
       <div class="cat-filter-bar">
         ${VEHICLE_CATEGORIES.map((cat) => `
@@ -1004,26 +1201,32 @@ function renderStartView() {
       </div>
       <div class="choice-grid">
         ${filteredCars.map((c) => {
+          const unlocked = isCarUnlocked(meta, c.id);
           const price = getCarPrice(c.id, selectedOrigin, meta, 168);
-          const canBuy = cashInfo.total >= price;
+          const canBuy = unlocked && (cashInfo.total + vipBonus) >= price;
           const hasT3 = meta.t3Cars.includes(c.id);
-          const bNames = c.branches ? c.branches.map((b) => b.name).join(' / ') : '';
           return `
-            <button class="pick-card car-card ${selectedCar === c.id ? 'selected' : ''} ${!canBuy ? 'locked' : ''}" data-pick-car="${c.id}">
+            <div class="pick-card car-card ${selectedCar === c.id ? 'selected' : ''} ${!canBuy ? 'locked' : ''}" data-pick-car="${c.id}">
               <div class="car-thumb-wrap">
                 <img class="car-thumb" src="${c.stockImageUrl}" alt="${c.stockName}" />
                 <span class="car-tier-badge">${c.brand} · ${c.shortName}</span>
-                <span class="car-model-badge">${hasT3 ? 'T3已破' : `货舱${c.maxCargo}`}</span>
+                <span class="car-model-badge">${!unlocked ? '未解锁' : hasT3 ? 'T3已破' : `货舱${c.maxCargo}`}</span>
               </div>
               <div class="car-card-body">
                 <div class="pick-desc" style="color:#fff;font-weight:800">${c.stockName}</div>
-                <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 挂钩${c.maxTrailers}${c.lowGroundClearance ? ' · 低趴' : ''}</div>
-                <div class="pick-desc" style="color:#7dd3fc;margin-top:2px">${icon('branch', 10)} ${bNames}</div>
-                <div class="pick-foot" style="${!canBuy ? 'color:#fca5a5' : ''}">
-                  ${canBuy ? `4S提车 ¥${price.toLocaleString()}` : `需 ¥${price.toLocaleString()}`}
-                </div>
+                <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 油耗${c.fuelBurn}L · 挂钩${c.maxTrailers}</div>
+                ${!unlocked ? `
+                  <div class="pick-desc" style="color:#fda4af;margin-top:2px">${c.unlockText}</div>
+                  <button class="btn-diamond-unlock" data-buy-car-unlock="${c.id}">
+                    ${icon('diamond', 11)} ${c.diamondCost} 钻解锁资格
+                  </button>
+                ` : `
+                  <div class="pick-foot" style="${!canBuy ? 'color:#fca5a5' : ''}">
+                    ${canBuy ? `提车实付 -¥${price.toLocaleString()}` : `现金差 ¥${(price - cashInfo.total - vipBonus).toLocaleString()}`}
+                  </div>
+                `}
               </div>
-            </button>
+            </div>
           `;
         }).join('')}
       </div>
@@ -1035,12 +1238,12 @@ function renderStartView() {
       <div class="wizard-header">
         <div class="wizard-steps">
           <button class="wizard-step-tab ${wizardStep === 1 ? 'active' : ''}" data-wstep="1">1. 出身灾变</button>
-          <button class="wizard-step-tab ${wizardStep === 2 ? 'active' : ''}" data-wstep="2">2. 金手指</button>
-          <button class="wizard-step-tab ${wizardStep === 3 ? 'active' : ''}" data-wstep="3">3. 4S提车</button>
+          <button class="wizard-step-tab ${wizardStep === 2 ? 'active' : ''}" data-wstep="2">2. 金手指(16)</button>
+          <button class="wizard-step-tab ${wizardStep === 3 ? 'active' : ''}" data-wstep="3">3. 选车提车(15)</button>
         </div>
-        <div class="wizard-summary-bar">
-          <span>${curOriginName} · ${curFingerName} · ${curCarName}</span>
-          <span style="color:#fde68a">¥${cashInfo.total.toLocaleString()}</span>
+        <div class="receipt-bar">
+          <span>${curOriginName} · ${curFingerName} · ${curCarObj.shortName}</span>
+          <span>扣车款 -¥${curCarCost.toLocaleString()} → 余 <strong>¥${estRemain.toLocaleString()}</strong></span>
         </div>
       </div>
 
@@ -1049,8 +1252,8 @@ function renderStartView() {
       <div class="wizard-footer">
         <button id="btnWizBack" class="btn-secondary">${wizardStep === 1 ? '返回封面' : '上一步'}</button>
         ${wizardStep < 3
-          ? `<button id="btnWizNext" class="btn-ignite">下一步：${wizardStep === 1 ? '选金手指' : '去4S提车'}</button>`
-          : `<button id="btnIgnite" class="btn-ignite">${icon('bolt', 16)} 点火重生 · 进入前七天</button>`
+          ? `<button id="btnWizNext" class="btn-ignite">下一步：${wizardStep === 1 ? '选金手指' : '挑初始座驾'}</button>`
+          : `<button id="btnIgnite" class="btn-ignite">${icon('bolt', 16)} 付 ¥${curCarCost.toLocaleString()} 提车出发</button>`
         }
       </div>
     </div>
@@ -1066,9 +1269,7 @@ function renderStartView() {
     renderStartView();
   };
   const btnNext = document.getElementById('btnWizNext');
-  if (btnNext) {
-    btnNext.onclick = () => { SFX.click(); wizardStep += 1; renderStartView(); };
-  }
+  if (btnNext) btnNext.onclick = () => { SFX.click(); wizardStep += 1; renderStartView(); };
 
   const btnAscM = document.getElementById('btnAscMinus');
   const btnAscP = document.getElementById('btnAscPlus');
@@ -1078,34 +1279,60 @@ function renderStartView() {
   elStart.querySelectorAll('[data-car-cat]').forEach((b) => {
     b.onclick = () => { SFX.click(); carFilterCat = b.dataset.carCat; renderStartView(); };
   });
+  elStart.querySelectorAll('[data-buy-origin]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const res = unlockOriginWithDiamonds(meta, b.dataset.buyOrigin);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); openDiamondModal(); return; }
+      SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg);
+      selectedOrigin = b.dataset.buyOrigin;
+      saveJson(META_KEY, meta); updateTopBar(); renderStartView();
+    };
+  });
+  elStart.querySelectorAll('[data-buy-finger]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const res = unlockOrUpgradeFingerWithDiamonds(meta, b.dataset.buyFinger);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); openDiamondModal(); return; }
+      SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg);
+      selectedFinger = b.dataset.buyFinger;
+      saveJson(META_KEY, meta); updateTopBar(); renderStartView();
+    };
+  });
+  elStart.querySelectorAll('[data-buy-car-unlock]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const res = unlockCarWithDiamonds(meta, b.dataset.buyCarUnlock);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); openDiamondModal(); return; }
+      SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg);
+      saveJson(META_KEY, meta); updateTopBar(); renderStartView();
+    };
+  });
   elStart.querySelectorAll('[data-pick-origin]').forEach((b) => {
-    b.onclick = () => { SFX.click(); selectedOrigin = b.dataset.pickOrigin; renderStartView(); };
+    b.onclick = () => {
+      const id = b.dataset.pickOrigin;
+      if (!isOriginUnlocked(meta, id)) { SFX.warn(); showToast('请达成里程碑或点下方钻石按钮解锁该出身'); return; }
+      SFX.click(); selectedOrigin = id; renderStartView();
+    };
   });
   elStart.querySelectorAll('[data-pick-finger]').forEach((b) => {
     b.onclick = () => {
       const id = b.dataset.pickFinger;
-      if ((meta.fingerLevels[id] || 0) <= 0) {
-        SFX.warn();
-        showToast('该金手指尚未解锁：达成里程碑或去「绝密黑盒」抽取');
-        return;
-      }
-      SFX.click();
-      selectedFinger = id;
-      renderStartView();
+      if (!isFingerUnlocked(meta, id)) { SFX.warn(); showToast('请达成里程碑、抽黑盒或用钻石激活该金手指'); return; }
+      SFX.click(); selectedFinger = id; renderStartView();
     };
   });
   elStart.querySelectorAll('[data-pick-car]').forEach((b) => {
     b.onclick = () => {
       const id = b.dataset.pickCar;
+      if (!isCarUnlocked(meta, id)) { SFX.warn(); showToast('请先用钻石解锁或达成里程碑解锁该车型资格'); return; }
       const price = getCarPrice(id, selectedOrigin, meta, 168);
-      if (cashInfo.total < price) {
+      if (cashInfo.total + vipBonus < price) {
         SFX.warn();
-        showToast(`资金差 ¥${(price - cashInfo.total).toLocaleString()}，先进游戏跑图赚黄金存信托，下一世即可提豪车！`);
+        showToast(`当前启动资金差 ¥${(price - cashInfo.total - vipBonus).toLocaleString()}，可先买单车/电驴/三轮跑急单或下世买！`);
         return;
       }
-      SFX.click();
-      selectedCar = id;
-      renderStartView();
+      SFX.click(); selectedCar = id; renderStartView();
     };
   });
 
@@ -1122,8 +1349,8 @@ function renderStartView() {
       run = createNewRun(meta, { originId: selectedOrigin, fingerId: selectedFinger, carId: selectedCar, ascension: selectedAscension });
       startScreenMode = 'cover';
       activeTab = 'terminal';
-      hwSubTab = 'drive';
-      activeMarketId = 'supermarket';
+      prepLocationId = null;
+      hwSubTab = 'hub';
       viewportMode = 'car';
       persistState();
       render();
@@ -1443,9 +1670,13 @@ function renderMainTerminal() {
     if (picks.length > 0) {
       elTerminal.innerHTML = `
         <div class="relic-draft-box">
-          <div class="event-speaker">ROGUELITE BUILD // 传奇车魂模组 · 3 选 1</div>
-          <h3 class="event-title" style="margin:0;font-size:16px">选择一件流派核心模组（本世永久生效）</h3>
-          <div style="font-size:11.5px;color:#cbd5e1">已装配模组：${run.relics?.length || 0} 件。不同模组组合可激活打断嗜血流、灼烧融甲流、感电大招流等终极套路！</div>
+          <div class="loc-detail-hero" style="height:96px">
+            <img src="${SCENE_ASSETS.relicForge}" alt="传奇车魂模组库" />
+            <div class="loc-detail-overlay" style="justify-content:flex-end">
+              <div class="event-speaker">ROGUELITE BUILD // 传奇车魂模组 · 3 选 1</div>
+              <h3 class="event-title" style="margin:0;font-size:15.5px">选择一件流派核心模组（已装 ${run.relics?.length || 0} 件）</h3>
+            </div>
+          </div>
           <div class="option-list">
             ${picks.map((r) => {
               const rm = RARITY_META[r.rarity] || RARITY_META.gold;
@@ -1583,29 +1814,31 @@ function renderMainTerminal() {
 }
 
 // ==========================================
-// 末日公路三合一中控台：公路推进 / 废土五大商路 / 区域怪物狩猎
+// v8.0 末日公路实景行动中控：2×2 大图行动大厅 → 点进各专注子场景（零堆砌、零翻页！）
 // ==========================================
 function renderHighwayCockpit(stats) {
   const huntLimit = getDailyHuntLimit(meta);
   const huntsLeft = run.huntDay === run.day ? Math.max(0, huntLimit - (run.huntsToday || 0)) : huntLimit;
+  const evoSt = getEvolutionStatus(run, meta);
+  const t3St = getT3Status(run, meta);
+  const nanoQty = run.items?.it_nanokit || 0;
+  const todayW = getWeatherDef(run.weatherId);
+  const nextW = getWeatherDef(run.nextWeatherId);
+  const myRelics = (run.relics || []).map((id) => ROGUELITE_RELICS.find((r) => r.id === id)).filter(Boolean);
+  const bounties = (run.bounties || []).map((b) => {
+    const def = RUN_BOUNTIES_DEF.find((d) => d.id === b.id);
+    return def ? { ...def, progress: b.progress || 0, claimed: !!b.claimed } : null;
+  }).filter(Boolean);
+  const claimableB = bounties.find((b) => !b.claimed && b.progress >= b.target);
+  const nextB = claimableB || bounties.find((b) => !b.claimed);
 
-  let bodyHtml = '';
-  if (hwSubTab === 'drive') {
-    const curStance = DRIVING_STANCES.find((s) => s.id === run.stance) || DRIVING_STANCES[1];
-    const evoSt = getEvolutionStatus(run, meta);
-    const t3St = getT3Status(run, meta);
-    const nanoQty = run.items?.it_nanokit || 0;
-    const todayW = getWeatherDef(run.weatherId);
-    const nextW = getWeatherDef(run.nextWeatherId);
-    const myRelics = (run.relics || []).map((id) => ROGUELITE_RELICS.find((r) => r.id === id)).filter(Boolean);
-    const bounties = (run.bounties || []).map((b) => {
-      const def = RUN_BOUNTIES_DEF.find((d) => d.id === b.id);
-      return def ? { ...def, progress: b.progress || 0, claimed: !!b.claimed } : null;
-    }).filter(Boolean);
-    const claimableB = bounties.find((b) => !b.claimed && b.progress >= b.target);
-    const nextB = claimableB || bounties.find((b) => !b.claimed);
-
-    bodyHtml = `
+  // 公路主行动大厅（一屏清爽 2×2 实景大图行动卡！）
+  if (hwSubTab === 'hub') {
+    if (!Array.isArray(run.routeChoices) || run.routeChoices.length === 0) {
+      run.routeChoices = generateRouteChoices(run, meta);
+    }
+    const bossSoon = run.routeChoices.some((n) => n.kind === 'boss');
+    elTerminal.innerHTML = `
       ${myRelics.length > 0 ? `
         <div class="relic-strip">
           ${myRelics.map((r) => `<span class="relic-chip" title="${r.desc}">${icon('bolt', 10)} ${r.name}</span>`).join('')}
@@ -1616,38 +1849,118 @@ function renderHighwayCockpit(stats) {
         <div class="bounty-banner ${claimableB ? 'claimable' : ''}">
           <div class="list-card-info">
             <div style="font-size:11.5px;font-weight:900;color:${claimableB ? '#86efac' : '#fde68a'}">
-              ${icon('trophy', 12)} 征途悬赏：${nextB.title} (${nextB.progress}/${nextB.target})
+              ${icon('trophy', 12)} 悬赏：${nextB.title} (${nextB.progress}/${nextB.target})
             </div>
-            <div style="font-size:10.5px;color:#cbd5e1">奖励：${nextB.rewardText}</div>
+            <div style="font-size:10px;color:#cbd5e1">奖：${nextB.rewardText}</div>
           </div>
-          ${claimableB ? `<button class="small-action-btn" id="btnClaimBounty" data-bounty-id="${claimableB.id}" style="background:#22c55e;color:#052e16;border-color:#86efac">立即领奖</button>` : `<span class="pick-tag">进行中</span>`}
+          ${claimableB ? `<button class="small-action-btn" id="btnClaimBounty" data-bounty-id="${claimableB.id}" style="background:#22c55e;color:#052e16;border-color:#86efac">领奖</button>` : `<span class="pick-tag">进行中</span>`}
         </div>
       ` : ''}
 
       <div class="weather-strip">
         <div class="weather-row">
-          <span style="color:${todayW.color}"><span class="weather-dot" style="background:${todayW.color}"></span>今日天象：${todayW.name}</span>
+          <span style="color:${todayW.color}"><span class="weather-dot" style="background:${todayW.color}"></span>今日：${todayW.name}</span>
           <span style="color:#94a3b8;font-size:10.5px;font-family:var(--font-mono)">明日预报：${nextW.name}</span>
         </div>
-        <div style="font-size:10.5px;color:#cbd5e1;line-height:1.4">${todayW.desc}</div>
+        <div style="font-size:10.5px;color:#cbd5e1;line-height:1.35">${todayW.desc}</div>
       </div>
 
-      <div class="radio-feed">${run.lastResultText}</div>
-
-      ${evoSt.canEvolve ? `
-        <button class="act-btn primary" id="btnQuickGotoEvolve" style="min-height:44px">
-          <span class="act-title">${icon('branch', 14)} 武装已齐！前往【车厢改装】选择 T2 分支进化路线</span>
-          <span class="act-sub">2 条专属重装进化路线任选 · 立绘蜕变 + 战力飙升</span>
-        </button>
-      ` : t3St.canUnlock ? `
-        <button class="act-btn primary" id="btnQuickGotoEvolve" style="min-height:44px">
-          <span class="act-title">${icon('crown', 14)} 晶核与芯片已齐！前往【车厢改装】突破 T3 终极车魂</span>
-          <span class="act-sub">融合 ${t3St.t3.name} · 晋升终极形态！</span>
+      ${evoSt.canEvolve || t3St.canUnlock ? `
+        <button class="act-btn primary" id="btnQuickGotoEvolve" style="min-height:42px">
+          <span class="act-title">${icon(t3St.canUnlock ? 'crown' : 'branch', 14)} ${t3St.canUnlock ? '晶核芯片已齐！前往突破 T3 终极车魂' : '武装已齐！前往选择 T2 分支进化路线'}</span>
         </button>
       ` : ''}
 
+      <div class="loc-action-grid">
+        <button class="loc-action-card tall ${bossSoon ? 'highlight' : ''}" data-hw-tab="drive">
+          <img class="loc-card-img" src="${bossSoon ? SCENE_ASSETS.monBoss : stats.zone.banner}" alt="选路推进" />
+          <div class="loc-card-scrim">
+            <div class="loc-card-top">
+              <span class="loc-pill ${bossSoon ? 'alert' : ''}">${bossSoon ? '守关Boss' : `耗油 ${stats.fuelBurn}L`}</span>
+              <span class="loc-pill">3选1路线</span>
+            </div>
+            <div>
+              <div class="loc-card-title">${icon('map', 15)} 选路推进</div>
+              <div class="loc-card-sub">${stats.zone.short} · 距守关 ${Math.max(0, stats.zone.bossKm - run.km)}km</div>
+            </div>
+          </div>
+        </button>
+
+        <button class="loc-action-card tall" data-hw-tab="hunt">
+          <img class="loc-card-img" src="${SCENE_ASSETS.monMutant}" alt="荒野狩猎" />
+          <div class="loc-card-scrim">
+            <div class="loc-card-top">
+              <span class="loc-pill ${huntsLeft > 0 ? '' : 'alert'}">余 ${huntsLeft}/${huntLimit} 次</span>
+              <span class="loc-pill">回合车战</span>
+            </div>
+            <div>
+              <div class="loc-card-title">${icon('hunt', 15)} 荒野狩猎</div>
+              <div class="loc-card-sub">刷晶核/芯片/黄金 · 4系弱点</div>
+            </div>
+          </div>
+        </button>
+
+        <button class="loc-action-card tall" data-hw-tab="shops">
+          <img class="loc-card-img" src="${SCENE_ASSETS.shopCaravan}" alt="废土商路" />
+          <div class="loc-card-scrim">
+            <div class="loc-card-top">
+              <span class="loc-pill">5大商店</span>
+              ${todayW.shopDisc > 0 ? '<span class="loc-pill alert">今日8折</span>' : ''}
+            </div>
+            <div>
+              <div class="loc-card-title">${icon('cart', 15)} 废土商路</div>
+              <div class="loc-card-sub">军火黑市 / 基因诊所 / 典当行</div>
+            </div>
+          </div>
+        </button>
+
+        <button class="loc-action-card tall" data-hw-tab="craft">
+          <img class="loc-card-img" src="${SCENE_ASSETS.workbench}" alt="工作台与整备" />
+          <div class="loc-card-scrim">
+            <div class="loc-card-top">
+              <span class="loc-pill">手搓弹药</span>
+              ${nanoQty > 0 ? `<span class="loc-pill">贴片×${nanoQty}</span>` : ''}
+            </div>
+            <div>
+              <div class="loc-card-title">${icon('wrench', 15)} 工作台整备</div>
+              <div class="loc-card-sub">造炸弹 / 炼油 / 搜废墟 / 焊修</div>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>
+    `;
+
+    elTerminal.querySelectorAll('[data-hw-tab]').forEach((b) => {
+      b.onclick = () => { SFX.click(); hwSubTab = b.dataset.hwTab; elTerminal.scrollTop = 0; renderTerminalTab(); };
+    });
+    const qEvo = document.getElementById('btnQuickGotoEvolve');
+    if (qEvo) qEvo.onclick = () => { SFX.click(); activeTab = 'train'; render(); };
+    const btnClaimB = document.getElementById('btnClaimBounty');
+    if (btnClaimB) {
+      btnClaimB.onclick = () => {
+        const res = claimRunBounty(run, meta, btnClaimB.dataset.bountyId);
+        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+        SFX.crateOpen('gold'); haptic('heavy'); showToast(res.msg); persistState(); render();
+      };
+    }
+    return;
+  }
+
+  let bodyHtml = '';
+  let heroImg = stats.zone.banner;
+  let heroTitle = '前方分支路线图';
+  let heroSub = `${stats.zone.name} · 下个守关 ${stats.zone.bossKm}km`;
+
+  if (hwSubTab === 'drive') {
+    const curStance = DRIVING_STANCES.find((s) => s.id === run.stance) || DRIVING_STANCES[1];
+    if (!Array.isArray(run.routeChoices) || run.routeChoices.length === 0) {
+      run.routeChoices = generateRouteChoices(run, meta);
+    }
+    bodyHtml = `
       <div>
-        <div class="section-label"><span>行车姿态（影响油耗、隐蔽与威压）</span><span>${curStance.name}</span></div>
+        <div class="section-label"><span>行车姿态（切换油耗与隐蔽）</span><span>${curStance.name}</span></div>
         <div class="stance-bar">
           ${DRIVING_STANCES.map((st) => `
             <button class="stance-btn ${run.stance === st.id ? 'active' : ''}" data-stance="${st.id}">
@@ -1657,60 +1970,35 @@ function renderHighwayCockpit(stats) {
         </div>
       </div>
 
-      <div>
-        <div class="section-label">
-          <span>${icon('map', 12)} 选择前方公路分支路线（+1天）</span>
-          <span>下个守关 ${stats.zone.bossKm}km</span>
-        </div>
-        <div class="route-grid">
-          ${(() => {
-            if (!Array.isArray(run.routeChoices) || run.routeChoices.length === 0) {
-              run.routeChoices = generateRouteChoices(run, meta);
-            }
-            return run.routeChoices.map((node, idx) => {
-              const estBurn = Math.max(2, Math.round(stats.fuelBurn * (node.fuelMult || 1)));
-              const kindIcon = node.kind === 'boss' ? 'flame' : node.kind === 'hazard' ? 'hunt' : node.kind === 'signal' ? 'radar' : node.kind === 'oasis' ? 'shield' : node.kind === 'salvage' ? 'cargo' : 'truck';
-              return `
-                <button class="route-card ${node.kind}" data-route-idx="${idx}">
-                  <div class="route-head">
-                    <span class="route-title">${icon(kindIcon, 14)} ${node.title}</span>
-                    <span class="route-tag">${node.tag}</span>
-                  </div>
-                  <div class="route-desc">${node.desc}</div>
-                  <div class="route-foot">
-                    <span>预计耗油 ${estBurn}L${stats.isOverloaded ? ' (含超载+25%)' : ''}</span>
-                    <span style="color:var(--amber-hi);font-weight:800">出发 →</span>
-                  </div>
-                </button>
-              `;
-            }).join('');
-          })()}
-        </div>
-      </div>
-
-      <div class="action-grid">
-        <button class="act-btn" id="btnScavenge" ${run.scavengedDay === run.day ? 'disabled' : ''}>
-          <span class="act-title">${icon('radar', 13)} ${run.scavengedDay === run.day ? '本路段已搜空' : '路边废墟搜打撤'}</span>
-          <span class="act-sub">${run.scavengedDay === run.day ? '推进一天后可再搜' : '耗油 4L · 每天限 1 次'}</span>
-        </button>
-        <button class="act-btn" id="btnRepair" ${run.repairedDay === run.day ? 'disabled' : ''}>
-          <span class="act-title">${icon('wrench', 13)} ${run.repairedDay === run.day ? '今日已整备' : '停车焊甲与休整'}</span>
-          <span class="act-sub">${run.repairedDay === run.day ? '推进一天后可再修' : '10铁修甲 / 1药回士气'}</span>
-        </button>
-        ${nanoQty > 0 ? `
-          <button class="act-btn" id="btnUseNano" style="grid-column:span 2;border-color:var(--green);background:rgba(34,197,94,0.12)">
-            <span class="act-title" style="color:#86efac">${icon('armor', 13)} 使用军用纳米速修贴片（库存 ×${nanoQty}）</span>
-            <span class="act-sub">不受每日修甲限制，瞬间回复 +90 车甲与 +15 士气</span>
-          </button>
-        ` : ''}
-        <button class="act-btn ad-btn" id="btnRoadAirdrop" style="grid-column:span 2">
-          <span class="act-title">${hasMonthCard() ? `${icon('crown', 13)} 月卡直领` : `${icon('play', 12)} 截获低空经过的军用补给`}</span>
-          <span class="act-sub">立即空投：柴油 +24L、废铁 +16、军用空投钥匙 +1</span>
-        </button>
+      <div class="route-grid">
+        ${run.routeChoices.map((node, idx) => {
+          const estBurn = Math.max(2, Math.round(stats.fuelBurn * (node.fuelMult || 1)));
+          const kindIcon = node.kind === 'boss' ? 'flame' : node.kind === 'hazard' ? 'hunt' : node.kind === 'signal' ? 'radar' : node.kind === 'oasis' ? 'shield' : node.kind === 'salvage' ? 'cargo' : 'truck';
+          const thumb = node.banner || stats.zone.banner;
+          return `
+            <button class="route-card route-card-rich ${node.kind}" data-route-idx="${idx}">
+              <img class="route-thumb" src="${thumb}" alt="${node.title}" />
+              <div class="route-info">
+                <div class="route-head">
+                  <span class="route-title">${icon(kindIcon, 13)} ${node.title}</span>
+                </div>
+                <div><span class="route-tag">${node.tag}</span></div>
+                <div class="route-desc">${node.desc}</div>
+                <div class="route-foot">
+                  <span>耗油 ${estBurn}L${stats.isOverloaded ? '(超载)' : ''}</span>
+                  <span style="color:var(--amber-hi);font-weight:800">出发 →</span>
+                </div>
+              </div>
+            </button>
+          `;
+        }).join('')}
       </div>
     `;
   } else if (hwSubTab === 'shops') {
     const shop = HIGHWAY_SHOPS.find((s) => s.id === activeHwShopId) || HIGHWAY_SHOPS[0];
+    heroImg = shop.banner;
+    heroTitle = shop.name;
+    heroSub = shop.desc;
     const curLabels = { scrap: '废铁', goldLoot: '黄金', med: '药品', bioCrystals: '晶核', techChips: '芯片' };
 
     bodyHtml = `
@@ -1728,11 +2016,6 @@ function renderHighwayCockpit(stats) {
         `).join('')}
       </div>
 
-      <div class="market-banner" style="background-image:url('${shop.banner}')">
-        <div style="font-size:13px;font-weight:900;color:#fff">${shop.name} <span class="pick-tag">${shop.badge}</span></div>
-        <div style="font-size:10.5px;color:#cbd5e1;margin-top:2px">${shop.desc}</div>
-      </div>
-
       <div class="option-list">
         ${shop.offers.map((o) => {
           const bought = o.oncePerRun && run.boughtShopOffers.includes(o.id);
@@ -1743,7 +2026,7 @@ function renderHighwayCockpit(stats) {
           return `
             <div class="list-card" style="${bought ? 'opacity:0.5' : ''}">
               <div class="list-card-info">
-                <div class="list-card-title">${o.name} ${o.oncePerRun ? '<span class="pick-tag">限1次</span>' : ''} ${hasDisc ? '<span class="counter-pill">势力/科技折扣</span>' : ''}</div>
+                <div class="list-card-title">${o.name} ${o.oncePerRun ? '<span class="pick-tag">限1次</span>' : ''} ${hasDisc ? '<span class="counter-pill">折扣生效</span>' : ''}</div>
                 <div class="list-card-desc">${o.desc}</div>
               </div>
               <button class="small-action-btn" data-buy-hw-shop="${shop.id}" data-buy-hw-offer="${o.id}" ${!canBuy ? 'disabled' : ''}>
@@ -1755,18 +2038,33 @@ function renderHighwayCockpit(stats) {
       </div>
     `;
   } else if (hwSubTab === 'craft') {
+    heroImg = SCENE_ASSETS.workbench;
+    heroTitle = '车载战术工作台与驻车整备';
+    heroSub = '战地零耗时手搓克制炸弹与炼油 · 废墟搜刮 · 焊修车甲';
     const costLabels = { scrap: '废铁', techChips: '芯片', bioCrystals: '晶核' };
     bodyHtml = `
-      <div class="wallet-strip">
-        <span class="wallet-pill">${icon('scrap', 11)} 废铁 ${run.scrap}</span>
-        <span class="wallet-pill" style="color:#86efac">${icon('crystal', 11)} 晶核 ${run.bioCrystals || 0}</span>
-        <span class="wallet-pill" style="color:#7dd3fc">${icon('chip', 11)} 芯片 ${run.techChips || 0}</span>
-        <span class="wallet-pill" style="color:#fde68a">${icon('bomb', 11)} 弹药 ${TACTICAL_ITEMS.reduce((a, i) => a + (run.items?.[i.id] || 0), 0)}</span>
+      <div class="action-grid">
+        <button class="act-btn" id="btnScavenge" ${run.scavengedDay === run.day ? 'disabled' : ''}>
+          <span class="act-title">${icon('radar', 13)} ${run.scavengedDay === run.day ? '今日已搜空' : '废墟搜打撤'}</span>
+          <span class="act-sub">耗油 4L · 每天限 1 次</span>
+        </button>
+        <button class="act-btn" id="btnRepair" ${run.repairedDay === run.day ? 'disabled' : ''}>
+          <span class="act-title">${icon('wrench', 13)} ${run.repairedDay === run.day ? '今日已整备' : '停车焊甲休整'}</span>
+          <span class="act-sub">10废铁修甲 / 1药回士气</span>
+        </button>
+        ${nanoQty > 0 ? `
+          <button class="act-btn" id="btnUseNano" style="grid-column:span 2;border-color:var(--green);background:rgba(34,197,94,0.12)">
+            <span class="act-title" style="color:#86efac">${icon('armor', 13)} 使用军用纳米速修贴片（×${nanoQty}）</span>
+            <span class="act-sub">瞬回 +90 车甲与 +15 士气</span>
+          </button>
+        ` : ''}
+        <button class="act-btn ad-btn" id="btnRoadAirdrop" style="grid-column:span 2">
+          <span class="act-title">${hasMonthCard() ? `${icon('crown', 13)} 月卡直领` : `${icon('play', 12)} 截获低空军用补给`}</span>
+          <span class="act-sub">柴油 +24L · 废铁 +16 · 空投钥匙 +1</span>
+        </button>
       </div>
-      <div class="section-label">
-        <span>${icon('wrench', 12)} 车载战术工作台（战地随时手搓）</span>
-        <span>零时间消耗</span>
-      </div>
+
+      <div class="section-label"><span>${icon('wrench', 12)} 战地手搓配方</span><span>废铁 ${run.scrap} · 晶核 ${run.bioCrystals || 0} · 芯片 ${run.techChips || 0}</span></div>
       <div class="option-list">
         ${CRAFT_RECIPES.map((rec) => {
           const canCraft = Object.entries(rec.cost).every(([k, v]) => (run[k] || 0) >= v);
@@ -1777,28 +2075,18 @@ function renderHighwayCockpit(stats) {
                 <div class="list-card-title">${rec.name}</div>
                 <div class="list-card-desc">${rec.desc}</div>
               </div>
-              <button class="small-action-btn" data-craft-id="${rec.id}" ${!canCraft ? 'disabled' : ''}>
-                ${costStr}
-              </button>
+              <button class="small-action-btn" data-craft-id="${rec.id}" ${!canCraft ? 'disabled' : ''}>${costStr}</button>
             </div>
           `;
         }).join('')}
       </div>
     `;
   } else {
+    heroImg = SCENE_ASSETS.monMutant;
+    heroTitle = `${stats.zone.short} · 荒野悬赏围猎`;
+    heroSub = `今日剩余出击 ${huntsLeft}/${huntLimit} 次（每次耗 5L 油 · 进多回合车战）`;
     const mons = getZoneMonsters(run.km);
     bodyHtml = `
-      <div class="wallet-strip">
-        <span class="wallet-pill">${icon('hunt', 11)} 今日剩余狩猎：${huntsLeft}/${huntLimit} 次</span>
-        <span class="wallet-pill" style="color:#86efac">${icon('crystal', 11)} 变异晶核 ${run.bioCrystals || 0}</span>
-        <span class="wallet-pill" style="color:#7dd3fc">${icon('chip', 11)} 军工芯片 ${run.techChips || 0}</span>
-      </div>
-
-      <div class="section-label">
-        <span>${stats.zone.name} · 活跃怪物与精英悬赏</span>
-        <span>每次出击耗 5L 柴油</span>
-      </div>
-
       <div class="option-list">
         ${mons.map((m) => {
           const fac = MONSTER_FACTIONS[m.faction];
@@ -1848,34 +2136,22 @@ function renderHighwayCockpit(stats) {
   }
 
   elTerminal.innerHTML = `
-    <div class="sub-tabs" style="grid-template-columns:repeat(4,1fr)">
-      <button class="sub-tab-btn ${hwSubTab === 'drive' ? 'active' : ''}" data-hw-tab="drive">${icon('map', 12)} 路线</button>
-      <button class="sub-tab-btn ${hwSubTab === 'craft' ? 'active' : ''}" data-hw-tab="craft">${icon('wrench', 12)} 工作台</button>
-      <button class="sub-tab-btn ${hwSubTab === 'shops' ? 'active' : ''}" data-hw-tab="shops">${icon('cart', 12)} 商路</button>
-      <button class="sub-tab-btn ${hwSubTab === 'hunt' ? 'active' : ''}" data-hw-tab="hunt">${icon('hunt', 12)} 狩猎(${huntsLeft})</button>
+    <div class="loc-detail-hero">
+      <img src="${heroImg}" alt="${heroTitle}" />
+      <div class="loc-detail-overlay">
+        <button class="loc-back-btn" id="btnHwBackHub">${icon('back', 13)} 返回公路中控</button>
+        <div>
+          <div style="font-size:15px;font-weight:900;color:#fff">${heroTitle}</div>
+          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">${heroSub}</div>
+        </div>
+      </div>
     </div>
     ${bodyHtml}
   `;
 
-  elTerminal.querySelectorAll('[data-hw-tab]').forEach((b) => {
-    b.onclick = () => { SFX.click(); hwSubTab = b.dataset.hwTab; renderTerminalTab(); };
-  });
+  document.getElementById('btnHwBackHub').onclick = () => { SFX.click(); hwSubTab = 'hub'; elTerminal.scrollTop = 0; renderTerminalTab(); };
 
   if (hwSubTab === 'drive') {
-    const qEvo = document.getElementById('btnQuickGotoEvolve');
-    if (qEvo) qEvo.onclick = () => { SFX.click(); activeTab = 'train'; render(); };
-    const btnClaimB = document.getElementById('btnClaimBounty');
-    if (btnClaimB) {
-      btnClaimB.onclick = () => {
-        const res = claimRunBounty(run, meta, btnClaimB.dataset.bountyId);
-        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-        SFX.crateOpen('gold');
-        haptic('heavy');
-        showToast(res.msg);
-        persistState();
-        render();
-      };
-    }
     elTerminal.querySelectorAll('[data-stance]').forEach((b) => {
       b.onclick = () => { SFX.click(); setDrivingStance(run, b.dataset.stance); persistState(); render(); };
     });
@@ -1884,45 +2160,11 @@ function renderHighwayCockpit(stats) {
         SFX.engine();
         haptic('light');
         chooseRouteNode(run, meta, Number(b.dataset.routeIdx));
+        hwSubTab = 'hub';
         persistState();
         render();
       };
     });
-    document.getElementById('btnScavenge').onclick = () => {
-      const res = scavengeStop(run, meta);
-      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.click();
-      persistState();
-      render();
-    };
-    document.getElementById('btnRepair').onclick = () => {
-      const res = campRepair(run, meta);
-      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.weld();
-      renderer.triggerWeldSparks();
-      persistState();
-      render();
-    };
-    const nanoBtn = document.getElementById('btnUseNano');
-    if (nanoBtn) {
-      nanoBtn.onclick = () => {
-        const res = useNanoRepairKit(run, meta);
-        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-        SFX.crateOpen('gold');
-        renderer.triggerWeldSparks();
-        showToast(res.msg);
-        persistState();
-        render();
-      };
-    }
-    document.getElementById('btnRoadAirdrop').onclick = () => {
-      triggerReward('截获低空军用补给（柴油+24L、废铁+16、空投钥匙+1）', () => {
-        run.fuel += 24;
-        run.scrap += 16;
-        meta.supplyKeys += 1;
-        run.lastResultText = '军用补给箱精准落在车头百米处！已拖上车：柴油 +24L、废铁 +16、军用空投钥匙 +1。';
-      });
-    };
   } else if (hwSubTab === 'shops') {
     elTerminal.querySelectorAll('[data-hw-shop]').forEach((b) => {
       b.onclick = () => { SFX.click(); activeHwShopId = b.dataset.hwShop; renderTerminalTab(); };
@@ -1931,23 +2173,39 @@ function renderHighwayCockpit(stats) {
       b.onclick = () => {
         const res = buyHighwayShopOffer(run, meta, b.dataset.buyHwShop, b.dataset.buyHwOffer);
         if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-        SFX.crateOpen('gold');
-        haptic('medium');
-        showToast(res.msg);
-        persistState();
-        render();
+        SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg); persistState(); render();
       };
     });
   } else if (hwSubTab === 'craft') {
+    document.getElementById('btnScavenge').onclick = () => {
+      const res = scavengeStop(run, meta);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+      SFX.click(); showToast(res.msg); persistState(); render();
+    };
+    document.getElementById('btnRepair').onclick = () => {
+      const res = campRepair(run, meta);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+      SFX.weld(); renderer.triggerWeldSparks(); showToast(res.msg); persistState(); render();
+    };
+    const nanoBtn = document.getElementById('btnUseNano');
+    if (nanoBtn) {
+      nanoBtn.onclick = () => {
+        const res = useNanoRepairKit(run, meta);
+        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+        SFX.crateOpen('gold'); renderer.triggerWeldSparks(); showToast(res.msg); persistState(); render();
+      };
+    }
+    document.getElementById('btnRoadAirdrop').onclick = () => {
+      triggerReward('截获低空军用补给（柴油+24L、废铁+16、空投钥匙+1）', () => {
+        run.fuel += 24; run.scrap += 16; meta.supplyKeys += 1;
+        run.lastResultText = '军用补给箱精准落点！柴油 +24L、废铁 +16、军用空投钥匙 +1。';
+      });
+    };
     elTerminal.querySelectorAll('[data-craft-id]').forEach((b) => {
       b.onclick = () => {
         const res = craftTacticalRecipe(run, meta, b.dataset.craftId);
         if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-        SFX.weld();
-        haptic('light');
-        showToast(res.msg);
-        persistState();
-        render();
+        SFX.weld(); haptic('light'); showToast(res.msg); persistState(); render();
       };
     });
   } else {
@@ -1955,36 +2213,136 @@ function renderHighwayCockpit(stats) {
       b.onclick = () => {
         const res = startMonsterHunt(run, meta, b.dataset.huntMon);
         if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-        SFX.engine();
-        haptic('medium');
-        persistState();
-        render();
+        SFX.engine(); haptic('medium'); persistState(); render();
       };
     });
   }
 }
 
 // ==========================================
-// 第一幕：前 7 天和平都市五场所（支持 12 车分类 4S 店）
+// v8.0 第一幕：前七天实景大图行动地图（去超市/去医院/油站/汽修改装/4S提车/金融货运）
 // ==========================================
 function renderPrepMarketsView() {
-  const market = PREP_MARKETS.find((m) => m.id === activeMarketId) || PREP_MARKETS[0];
   const disc = getShopDiscount(run, meta);
   const news = getPrepNews(run.hoursLeft);
+  const ready = getPrepReadiness(run, meta);
+  const flashDeal = getTodayFlashDeal(run);
+  const flashCost = flashDeal ? Math.max(500, Math.round(flashDeal.cost * (1 - disc))) : 0;
+  const hustleLeft = Math.max(0, 3 - (run.prepHustleCount || 0));
+  const prepStats = computeVehicleStats(run, meta);
+  const hustleEarn = Math.round(9500 + prepStats.maxCargo * 75 + (run.day || 1) * 1200);
+
+  // 主行动地图视图（一屏 2×3 实景行动大图卡，清爽无堆砌！）
+  if (!prepLocationId) {
+    const locMeta = [
+      { id: 'supermarket', title: '去超市',   ico: 'shop',     pill: news.priceMult > 1 ? `涨价${news.label}` : '囤粮', sub: '真空牛肉 / 自热火锅 / 睡袋', img: SCENE_ASSETS.supermarket, alert: !ready.hasFood },
+      { id: 'pharmacy',    title: '去医院',   ico: 'hospital', pill: '抢药', sub: '抗生素 / 冻伤膏 / 手术箱', img: SCENE_ASSETS.hospital, alert: false },
+      { id: 'gas_hardware',title: '油站五金', ico: 'fuel',     pill: '油+钢', sub: '负35号柴油 / 特种钢板', img: SCENE_ASSETS.gasStation, alert: !ready.hasFuel },
+      { id: 'garage_mod',  title: '汽修改装', ico: 'wrench',   pill: '耗时4-6h', sub: '装柴暖 / 雪地胎 / 防撞梁', img: SCENE_ASSETS.garageMod, alert: !ready.hasWarmth },
+      { id: 'dealership',  title: '4S店提车', ico: 'truck',    pill: '15款车', sub: '换购原厂车（真实扣款）', img: SCENE_ASSETS.dealership, alert: false },
+      { id: 'bank',        title: '金融货运', ico: 'vault',    pill: flashDeal && !flashDeal.bought ? '今日捡漏!' : `急单${hustleLeft}/3`, sub: '急单赚钱 / 捡漏 / 套现信托', img: SCENE_ASSETS.freight, alert: flashDeal && !flashDeal.bought },
+    ];
+
+    elTerminal.innerHTML = `
+      <div class="readiness-bar" title="第8天极寒-42℃生存体检">
+        <div class="ready-pill ${ready.hasWarmth ? 'ok' : ''}">${ready.hasWarmth ? '柴暖已备' : '缺柴暖!'}</div>
+        <div class="ready-pill ${ready.hasFood ? 'ok' : ''}">${ready.hasFood ? '口粮充足' : '口粮<10天'}</div>
+        <div class="ready-pill ${ready.hasFuel ? 'ok' : ''}">${ready.hasFuel ? '柴油充足' : '柴油<45L'}</div>
+        <div class="ready-pill ${ready.noOverload ? 'ok' : ''}">${ready.noOverload ? '货舱健康' : '已超载!'}</div>
+      </div>
+
+      <div class="loc-action-grid">
+        ${locMeta.map((loc) => `
+          <button class="loc-action-card ${loc.alert ? 'highlight' : ''}" data-open-loc="${loc.id}">
+            <img class="loc-card-img" src="${loc.img}" alt="${loc.title}" />
+            <div class="loc-card-scrim">
+              <div class="loc-card-top">
+                <span class="loc-pill ${loc.alert ? 'alert' : ''}">${loc.pill}</span>
+              </div>
+              <div>
+                <div class="loc-card-title">${icon(loc.ico, 14)} ${loc.title}</div>
+                <div class="loc-card-sub">${loc.sub}</div>
+              </div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+
+      <div class="action-grid" style="margin-top:2px">
+        <button class="act-btn ad-btn" id="btnExtraPrep" ${run.adExtraPrepUsed ? 'disabled' : ''}>
+          <span class="act-title">${hasMonthCard() ? `${icon('crown', 12)} 月卡直领` : `${icon('clock', 12)} 补给 +24h`}</span>
+          <span class="act-sub">${run.adExtraPrepUsed ? '本世已领' : '多挤一天狠囤货'}</span>
+        </button>
+        <button class="act-btn" data-prep="skip_to_day8" style="border-color:var(--amber);background:var(--amber-soft)">
+          <span class="act-title" style="color:#fde68a">${icon('bolt', 12)} 直接进入第 8 天</span>
+          <span class="act-sub">余钱 30% 自动存信托</span>
+        </button>
+      </div>
+    `;
+
+    elTerminal.querySelectorAll('[data-open-loc]').forEach((b) => {
+      b.onclick = () => { SFX.click(); prepLocationId = b.dataset.openLoc; elTerminal.scrollTop = 0; renderTerminalTab(); };
+    });
+    document.getElementById('btnExtraPrep').onclick = () => {
+      if (run.adExtraPrepUsed) return;
+      triggerReward('额外争取 24 小时灾前筹备时间', () => { addExtraPrepHours(run); });
+    };
+    elTerminal.querySelector('[data-prep="skip_to_day8"]').onclick = () => {
+      const res = doPrepAction(run, meta, 'skip_to_day8');
+      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+      SFX.blackout(); haptic('heavy'); renderer.triggerBlackout();
+      prepLocationId = null;
+      hwSubTab = 'hub';
+      persistState();
+      render();
+    };
+    return;
+  }
+
+  // 进入某具体实景地点行动页！
+  const market = PREP_MARKETS.find((m) => m.id === prepLocationId) || PREP_MARKETS[0];
   const oldCar = getStarterCar(run.carId);
   const tradeIn = Math.round(getCarPrice(oldCar.id, run.originId, meta, 168) * 0.8);
-  const shortNames = { supermarket: '仓储超市', gas_hardware: '油站五金', pharmacy: '大药房', dealership: '4S店车市', bank: '金融暗账' };
+  const origin = ORIGINS.find((o) => o.id === run.originId);
+  const wbDisc = run.fingerId === 'workbench' ? 0.25 : 0;
+  const vipDisc = run.fingerId === 'vip_blackcard' ? 0.2 : 0;
 
   let bodyHtml = '';
-  if (market.isDealership) {
+  if (market.isGarageMod) {
+    const legalMods = CHASSIS_UPGRADES.filter((u) => u.phase === 'any');
+    bodyHtml = `
+      <div class="section-label">
+        <span>和平合法施工车间（改装消耗真实小时！）</span>
+        <span style="color:#fde68a">现金 ¥${run.cash.toLocaleString()}</span>
+      </div>
+      <div class="option-list">
+        ${legalMods.map((u) => {
+          const done = run.installedUpgrades.includes(u.id);
+          const cashCost = Math.max(500, Math.round(u.prepCostCash * (1 - (origin?.carDiscount || 0)) * (1 - wbDisc - vipDisc)));
+          const hrs = u.prepHours || 5;
+          return `
+            <div class="list-card" style="${done ? 'opacity:0.55;border-color:var(--green)' : ''}">
+              <div class="list-card-info">
+                <div class="list-card-title">${u.name} <span class="pick-tag">施工 ${hrs}h</span></div>
+                <div class="list-card-desc">${u.desc}</div>
+              </div>
+              <button class="small-action-btn" data-prep-mod="${u.id}" ${done || run.cash < cashCost ? 'disabled' : ''}>
+                ${done ? '已装' : `¥${cashCost.toLocaleString()}`}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } else if (market.isDealership) {
     const dealerCars = dealerFilterCat === 'all'
       ? VEHICLE_CATALOG
       : VEHICLE_CATALOG.filter((c) => c.category === dealerFilterCat);
 
     bodyHtml = `
       <div class="section-label">
-        <span>旧车折价 ¥${tradeIn.toLocaleString()} · 12大品牌正规原厂车</span>
-        <span>${run.hoursLeft < 49 ? '恐慌期车价 +10%' : '原厂现车'}</span>
+        <span>旧车抵扣 ¥${tradeIn.toLocaleString()} · 提车扣实付现金+8h</span>
+        <span style="color:#fde68a">余 ¥${run.cash.toLocaleString()}</span>
       </div>
       <div class="cat-filter-bar">
         ${VEHICLE_CATEGORIES.map((cat) => `
@@ -1994,22 +2352,29 @@ function renderPrepMarketsView() {
       <div class="choice-grid">
         ${dealerCars.map((c) => {
           const isCur = run.carId === c.id;
+          const unlocked = isCarUnlocked(meta, c.id);
           const buyP = getCarPrice(c.id, run.originId, meta, run.hoursLeft);
           const net = Math.max(0, buyP - tradeIn);
-          const canBuy = !isCur && run.cash >= net;
+          const canBuy = !isCur && unlocked && run.cash >= net;
           return `
-            <div class="pick-card car-card ${isCur ? 'selected' : ''}" style="cursor:default">
+            <div class="pick-card car-card ${isCur ? 'selected' : ''} ${!unlocked ? 'locked' : ''}" style="cursor:default">
               <div class="car-thumb-wrap">
                 <img class="car-thumb" src="${c.stockImageUrl}" alt="${c.stockName}" />
                 <span class="car-tier-badge">${c.brand} · ${c.shortName}</span>
-                <span class="car-model-badge">${c.stockModel3dUrl ? '3D模型' : '3D槽预留'}</span>
+                <span class="car-model-badge">${!unlocked ? '未解锁' : `货舱${c.maxCargo}`}</span>
               </div>
               <div class="car-card-body">
                 <div class="pick-desc" style="color:#fff;font-weight:700">${c.stockName}</div>
-                <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 挂钩${c.maxTrailers}${c.lowGroundClearance ? ' · 低趴' : ''}</div>
-                <button class="small-action-btn" style="width:100%;margin-top:6px" data-buy-car="${c.id}" ${isCur || !canBuy ? 'disabled' : ''}>
-                  ${isCur ? '当前原厂座驾' : canBuy ? `补差 ¥${net.toLocaleString()} 提车` : `差 ¥${(net - run.cash).toLocaleString()}`}
-                </button>
+                <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 油耗${c.fuelBurn}L</div>
+                ${!unlocked ? `
+                  <button class="btn-diamond-unlock" data-dealer-unlock="${c.id}">
+                    ${icon('diamond', 11)} ${c.diamondCost} 钻解锁资格
+                  </button>
+                ` : `
+                  <button class="small-action-btn" style="width:100%;margin-top:6px" data-buy-car="${c.id}" ${isCur || !canBuy ? 'disabled' : ''}>
+                    ${isCur ? '当前座驾' : canBuy ? `实付 -¥${net.toLocaleString()} (8h)` : `差 ¥${(net - run.cash).toLocaleString()}`}
+                  </button>
+                `}
               </div>
             </div>
           `;
@@ -2018,10 +2383,23 @@ function renderPrepMarketsView() {
     `;
   } else if (market.isBank) {
     bodyHtml = `
-      <div class="radio-feed" style="border-left-color:var(--ice)">
-        <strong>已生效跨世暗账：¥${(meta.vaultCash || 0).toLocaleString()}</strong> ｜ <strong style="color:#fde68a">本世托管信托：¥${(run.pendingVaultDeposit || 0).toLocaleString()}</strong><br/>
-        防刷规则：三项变现每世各限 1 次；存入【跨世离岸信托】的资金将在<strong>进入第 8 天末日并完成本世结算</strong>后 100% 汇入下世暗账！
-      </div>
+      ${flashDeal ? `
+        <div class="flash-deal-card ${flashDeal.bought ? 'bought' : ''}">
+          <div class="list-card-info">
+            <div class="list-card-title" style="color:#fde68a">${flashDeal.title}</div>
+            <div class="list-card-desc">${flashDeal.desc}（耗 ${flashDeal.hours}h）</div>
+          </div>
+          <button class="small-action-btn" id="btnBuyFlashDeal" ${flashDeal.bought || run.cash < flashCost ? 'disabled' : ''}>
+            ${flashDeal.bought ? '已抢光' : `¥${flashCost.toLocaleString()}`}
+          </button>
+        </div>
+      ` : ''}
+
+      <button class="act-btn" id="btnPrepHustle" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.1)" ${hustleLeft <= 0 || run.hoursLeft < 10 ? 'disabled' : ''}>
+        <span class="act-title" style="color:#7dd3fc">${icon('cargo', 13)} 接末日前急单包车货运（耗 10h · 净赚 +¥${hustleEarn.toLocaleString()}）</span>
+        <span class="act-sub">${hustleLeft > 0 ? `利用当前货舱运力(${prepStats.maxCargo})抢赚快钱去4S店换车！余 ${hustleLeft}/3 次` : '前七天急单额度已跑满'}</span>
+      </button>
+
       <div class="option-list">
         ${CASH_OUT_OPTIONS.map((co) => {
           const used = run.usedCashOuts.includes(co.id);
@@ -2039,7 +2417,8 @@ function renderPrepMarketsView() {
           `;
         }).join('')}
       </div>
-      <div class="action-grid" style="margin-top:2px">
+
+      <div class="action-grid">
         <button class="act-btn" data-vault-dep="20000" ${run.cash < 20000 ? 'disabled' : ''}>
           <span class="act-title">${icon('vault', 13)} 存 ¥20,000 进信托</span>
           <span class="act-sub">本世结算后留给下世买豪车</span>
@@ -2053,6 +2432,10 @@ function renderPrepMarketsView() {
   } else {
     const asc = getAscensionConfig(run.ascension || 0);
     bodyHtml = `
+      <div class="news-ticker ${news.priceMult > 1 ? 'surge' : ''}">
+        <div>${news.text}</div>
+        <span class="news-badge">${news.label}</span>
+      </div>
       <div class="option-list">
         ${market.items.map((item) => {
           const cost = Math.max(500, Math.round(item.cost * (1 - disc) * news.priceMult * asc.priceMult));
@@ -2073,79 +2456,28 @@ function renderPrepMarketsView() {
     `;
   }
 
-  const ready = getPrepReadiness(run, meta);
-  const flashDeal = getTodayFlashDeal(run);
-  const flashCost = flashDeal ? Math.max(500, Math.round(flashDeal.cost * (1 - disc))) : 0;
-  const hustleLeft = Math.max(0, 3 - (run.prepHustleCount || 0));
-  const prepStats = computeVehicleStats(run, meta);
-  const hustleEarn = Math.round(9500 + prepStats.maxCargo * 75 + (run.day || 1) * 1200);
-
   elTerminal.innerHTML = `
-    <div class="news-ticker ${news.priceMult > 1 ? 'surge' : ''}">
-      <div>${news.text}</div>
-      <span class="news-badge">${news.label}</span>
-    </div>
-
-    <div class="readiness-bar" title="第8天极寒-42℃生存体检">
-      <div class="ready-pill ${ready.hasWarmth ? 'ok' : ''}">${ready.hasWarmth ? '柴暖已备' : '缺柴暖!'}</div>
-      <div class="ready-pill ${ready.hasFood ? 'ok' : ''}">${ready.hasFood ? '口粮充足' : '口粮<10天'}</div>
-      <div class="ready-pill ${ready.hasFuel ? 'ok' : ''}">${ready.hasFuel ? '柴油充足' : '柴油<45L'}</div>
-      <div class="ready-pill ${ready.noOverload ? 'ok' : ''}">${ready.noOverload ? '货舱健康' : '已超载!'}</div>
-    </div>
-
-    ${flashDeal ? `
-      <div class="flash-deal-card ${flashDeal.bought ? 'bought' : ''}">
-        <div class="list-card-info">
-          <div class="list-card-title" style="color:#fde68a">${flashDeal.title}</div>
-          <div class="list-card-desc">${flashDeal.desc}（耗 ${flashDeal.hours}h）</div>
+    <div class="loc-detail-hero">
+      <img src="${market.banner}" alt="${market.name}" />
+      <div class="loc-detail-overlay">
+        <button class="loc-back-btn" id="btnPrepBackMap">${icon('back', 13)} 返回都市地图</button>
+        <div>
+          <div style="font-size:15px;font-weight:900;color:#fff">${market.name} <span class="pick-tag">${market.badge}</span></div>
+          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">${market.desc}</div>
         </div>
-        <button class="small-action-btn" id="btnBuyFlashDeal" ${flashDeal.bought || run.cash < flashCost ? 'disabled' : ''}>
-          ${flashDeal.bought ? '已抢光' : `¥${flashCost.toLocaleString()}`}
-        </button>
       </div>
-    ` : ''}
-
-    <div class="radio-feed">${run.lastResultText}</div>
-
-    <div class="market-grid-tabs">
-      ${PREP_MARKETS.map((m) => `
-        <button class="market-pill ${activeMarketId === m.id ? 'active' : ''}" data-market-tab="${m.id}">${shortNames[m.id] || m.name}</button>
-      `).join('')}
     </div>
-
-    <div class="market-banner" style="background-image:url('${market.banner}')">
-      <div style="font-size:13px;font-weight:900;color:#fff">${market.name} <span class="pick-tag">${market.badge}</span></div>
-      <div style="font-size:10.5px;color:#cbd5e1;margin-top:2px">${market.desc}</div>
-    </div>
-
     ${bodyHtml}
-
-    <div class="action-grid" style="margin-top:3px">
-      <button class="act-btn" id="btnPrepHustle" style="grid-column:span 2;border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.1)" ${hustleLeft <= 0 || run.hoursLeft < 10 ? 'disabled' : ''}>
-        <span class="act-title" style="color:#7dd3fc">${icon('cargo', 13)} 接末日前急单包车货运（耗 10h · 净赚 +¥${hustleEarn.toLocaleString()}）</span>
-        <span class="act-sub">${hustleLeft > 0 ? `利用当前货舱运力(${prepStats.maxCargo})抢赚快钱去4S店换车！剩余 ${hustleLeft}/3 次` : '前七天急单额度已跑满'}</span>
-      </button>
-      <button class="act-btn ad-btn" id="btnExtraPrep" ${run.adExtraPrepUsed ? 'disabled' : ''}>
-        <span class="act-title">${hasMonthCard() ? `${icon('crown', 12)} 月卡直领` : `${icon('clock', 12)} 激励补给`} +24h</span>
-        <span class="act-sub">${run.adExtraPrepUsed ? '本世已领取' : '多挤一整天狠囤物资'}</span>
-      </button>
-      <button class="act-btn" data-prep="skip_to_day8" style="border-color:var(--amber);background:var(--amber-soft)">
-        <span class="act-title" style="color:#fde68a">${icon('bolt', 12)} 直接进入第 8 天</span>
-        <span class="act-sub">余钱 30% 自动转入本世信托</span>
-      </button>
-    </div>
   `;
+
+  document.getElementById('btnPrepBackMap').onclick = () => { SFX.click(); prepLocationId = null; elTerminal.scrollTop = 0; renderTerminalTab(); };
 
   const btnFlash = document.getElementById('btnBuyFlashDeal');
   if (btnFlash) {
     btnFlash.onclick = () => {
       const res = buyPrepFlashDeal(run, meta);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.crateOpen('gold');
-      haptic('medium');
-      showToast(res.msg);
-      persistState();
-      render();
+      SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg); persistState(); render();
     };
   }
   const btnHustle = document.getElementById('btnPrepHustle');
@@ -2153,77 +2485,60 @@ function renderPrepMarketsView() {
     btnHustle.onclick = () => {
       const res = doPrepHustle(run, meta);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.engine();
-      haptic('light');
-      showToast(res.msg);
-      persistState();
-      render();
+      SFX.engine(); haptic('light'); showToast(res.msg); persistState(); render();
     };
   }
-
+  elTerminal.querySelectorAll('[data-prep-mod]').forEach((b) => {
+    b.onclick = () => {
+      const res = installChassisUpgrade(run, meta, b.dataset.prepMod);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); prepLocationId = null; hwSubTab = 'hub'; }
+      else { SFX.weld(); renderer.triggerWeldSparks(); }
+      showToast(res.msg); persistState(); render();
+    };
+  });
   elTerminal.querySelectorAll('[data-dealer-cat]').forEach((b) => {
     b.onclick = () => { SFX.click(); dealerFilterCat = b.dataset.dealerCat; renderTerminalTab(); };
   });
-  elTerminal.querySelectorAll('[data-market-tab]').forEach((b) => {
-    b.onclick = () => { SFX.click(); activeMarketId = b.dataset.marketTab; renderTerminalTab(); };
+  elTerminal.querySelectorAll('[data-dealer-unlock]').forEach((b) => {
+    b.onclick = () => {
+      const res = unlockCarWithDiamonds(meta, b.dataset.dealerUnlock);
+      if (!res.ok) { SFX.warn(); showToast(res.msg); openDiamondModal(); return; }
+      SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg); saveJson(META_KEY, meta); updateTopBar(); renderTerminalTab();
+    };
   });
   elTerminal.querySelectorAll('[data-buy-item]').forEach((b) => {
     b.onclick = () => {
       const res = buyPrepMarketItem(run, meta, b.dataset.buyMarket, b.dataset.buyItem);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); }
+      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); prepLocationId = null; hwSubTab = 'hub'; }
       else SFX.click();
-      persistState();
-      render();
+      showToast(res.msg); persistState(); render();
     };
   });
   elTerminal.querySelectorAll('[data-buy-car]').forEach((b) => {
     b.onclick = () => {
       const res = buyOrUpgradeVehicle(run, meta, b.dataset.buyCar);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.engine();
-      haptic('heavy');
-      renderer.triggerWeldSparks();
-      showToast(res.msg);
-      persistState();
-      render();
+      SFX.engine(); haptic('heavy'); renderer.triggerWeldSparks(); showToast(res.msg); persistState(); render();
     };
   });
   elTerminal.querySelectorAll('[data-cashout-id]').forEach((b) => {
     b.onclick = () => {
       const res = executeCashOut(run, meta, b.dataset.cashoutId);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); }
+      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); prepLocationId = null; hwSubTab = 'hub'; }
       else SFX.crateOpen('gold');
-      showToast(res.msg);
-      persistState();
-      render();
+      showToast(res.msg); persistState(); render();
     };
   });
   elTerminal.querySelectorAll('[data-vault-dep]').forEach((b) => {
     b.onclick = () => {
       const res = depositCashToVault(run, meta, Number(b.dataset.vaultDep));
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.crateOpen('gold');
-      showToast(res.msg);
-      persistState();
-      render();
+      SFX.crateOpen('gold'); showToast(res.msg); persistState(); render();
     };
   });
-  elTerminal.querySelectorAll('[data-prep]').forEach((b) => {
-    b.onclick = () => {
-      const res = doPrepAction(run, meta, b.dataset.prep);
-      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); }
-      else SFX.click();
-      persistState();
-      render();
-    };
-  });
-  const extraBtn = document.getElementById('btnExtraPrep');
-  if (extraBtn && !run.adExtraPrepUsed) {
-    extraBtn.onclick = () => triggerReward('灾变前七天额外争取 24 小时筹备窗口', () => addExtraPrepHours(run));
-  }
 }
 
 // ==========================================
@@ -2252,7 +2567,8 @@ function renderTrainAssembly() {
     const lockedInPrep = isPrep && up.phase === 'highway';
     const prepCost = Math.round(up.prepCostCash * (1 - (origin?.carDiscount || 0)) * (1 - wbDiscount - zhouDisc));
     const hwCost = Math.max(6, Math.round(up.scrapCost * (1 - wbDiscount - zhouDisc)));
-    const costText = isPrep ? `¥${prepCost.toLocaleString()}` : `${hwCost}废铁`;
+    const prepHours = up.prepHours || 5;
+    const costText = isPrep ? `¥${prepCost.toLocaleString()} · ${prepHours}h` : `${hwCost}废铁`;
     const counterTags = (up.counterFactions || []).map((fid) => {
       const f = MONSTER_FACTIONS[fid];
       return f ? `<span class="faction-badge" style="color:${f.color};background:${f.bg}">克${f.name.slice(0, 3)}</span>` : '';
@@ -2264,7 +2580,7 @@ function renderTrainAssembly() {
           <div class="list-card-title">
             <span style="color:${rm.color}">${up.name}</span>
             ${counterTags}
-            ${done ? '<span class="pick-tag" style="background:rgba(34,197,94,0.18);color:#86efac">已装</span>' : ''}
+            ${done ? '<span class="pick-tag" style="background:rgba(34,197,94,0.18);color:#86efac">已装</span>' : isPrep && !lockedInPrep ? `<span class="pick-tag">施工 ${prepHours}h</span>` : ''}
             ${lockedInPrep ? '<span class="locked-tag">和平禁装</span>' : ''}
           </div>
           <div class="list-card-desc">${up.desc}</div>
@@ -2443,7 +2759,9 @@ function renderTrainAssembly() {
     b.onclick = () => {
       const res = installChassisUpgrade(run, meta, b.dataset.upId);
       if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.weld(); haptic('medium'); renderer.triggerWeldSparks(); showToast(res.msg); persistState(); render();
+      if (res.transitioned) { SFX.blackout(); haptic('heavy'); renderer.triggerBlackout(); prepLocationId = null; hwSubTab = 'hub'; }
+      else { SFX.weld(); haptic('medium'); renderer.triggerWeldSparks(); }
+      showToast(res.msg); persistState(); render();
     };
   });
   elTerminal.querySelectorAll('[data-attach-tr]').forEach((b) => {
@@ -3002,7 +3320,7 @@ function renderEndingModal() {
         ${e.unlockedNextAsc ? `• <strong style="color:#fda4af">新难度解锁：已开启【灾变 ${e.newMaxAsc} 级】！</strong><br/>` : ''}
         ${e.trustSettled > 0 ? `• <strong style="color:#7dd3fc">本世托管信托回传：+¥${e.trustSettled.toLocaleString()}</strong><br/>` : ''}
         • <strong style="color:#fde68a">转世战绩继承金：+¥${(e.rewardInheritanceCash || 0).toLocaleString()}</strong>（下世暗账总额 ¥${(meta.vaultCash || 0).toLocaleString()}）<br/>
-        • 永久传承：轮回点 +${e.rewardReincarnationPts || 0} ｜ <strong style="color:#7dd3fc">蓝图积分 +${e.rewardBlueprintPts || 0}</strong> ｜ 空投 +${e.rewardSupplyKeys}${e.rewardBlackboxKeys > 0 ? ` ｜ 黑盒 +${e.rewardBlackboxKeys}` : ''}${e.doubled ? '（已翻倍）' : ''}
+        • <strong style="color:#7dd3fc">钻石奖励：+${e.rewardDiamonds || 0} 钻</strong> ｜ 轮回点 +${e.rewardReincarnationPts || 0} ｜ 蓝图点 +${e.rewardBlueprintPts || 0} ｜ 空投 +${e.rewardSupplyKeys}${e.rewardBlackboxKeys > 0 ? ` ｜ 黑盒 +${e.rewardBlackboxKeys}` : ''}${e.doubled ? '（已翻倍）' : ''}
       </div>
       <div class="option-list">
         ${e.canEnterEndless ? `

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 
 import {
   VEHICLE_CATALOG,
+  ORIGINS,
+  GOLDEN_FINGERS,
+  PREP_MARKETS,
   MONSTER_CATALOG,
   HIGHWAY_SHOPS,
   ASCENSION_TIERS,
@@ -45,12 +48,19 @@ import {
   settleGrudge,
   claimMileagePass,
   buyPrepMarketItem,
+  buyOrUpgradeVehicle,
   executeCashOut,
   depositCashToVault,
   doPrepAction,
   installChassisUpgrade,
   attachTrailer,
   moveTrailerOrder,
+  isOriginUnlocked,
+  isCarUnlocked,
+  isFingerUnlocked,
+  unlockOriginWithDiamonds,
+  unlockCarWithDiamonds,
+  unlockOrUpgradeFingerWithDiamonds,
   driveForward,
   generateRouteChoices,
   chooseRouteNode,
@@ -68,8 +78,13 @@ import {
   rollGacha,
 } from '../src/engine/gameEngine.js';
 
-test('v3.0 12款品牌车完整配置完整性（双分支进化 + T3核心）', () => {
-  assert.equal(VEHICLE_CATALOG.length, 12);
+test('v8.0 15款全系载具（含自行车/电动车/三轮车）与16金手指、6行动实景配置完整性', () => {
+  assert.equal(VEHICLE_CATALOG.length, 15);
+  assert.equal(GOLDEN_FINGERS.length, 16);
+  assert.equal(PREP_MARKETS.length, 6);
+  assert.ok(VEHICLE_CATALOG.some((c) => c.id === 'bicycle' && c.category === 'starter'));
+  assert.ok(VEHICLE_CATALOG.some((c) => c.id === 'ebike' && c.category === 'starter'));
+  assert.ok(VEHICLE_CATALOG.some((c) => c.id === 'tricycle' && c.category === 'starter'));
   for (const car of VEHICLE_CATALOG) {
     assert.ok(car.stockImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少原厂图`);
     assert.ok(car.evoImageUrl.endsWith('.jpg') && !car.evoImageUrl.endsWith('_stock.jpg'), `${car.id} 缺少进化图`);
@@ -442,4 +457,78 @@ test('v6.0 座驾过载绝技、异常状态(灼烧/感电/破绽)、Boss半血�
     assert.equal(run.activeCombat.phase2Triggered, true, 'Boss 半血以下必须触发二阶段狂暴');
     assert.equal(run.activeCombat.intent.type, 'heavy', 'Boss 二阶段应预告毁灭蓄力重击');
   }
+});
+
+test('v8.0 出身/载具/16金手指逐个解锁与钻石直购、真实买车扣款与汽修改装真实耗时', () => {
+  const meta = createInitialMeta();
+  assert.equal(meta.diamonds, 120);
+
+  // 1. 初始仅解锁 1 个出身、4 辆入门载具、1 个金手指
+  assert.equal(isOriginUnlocked(meta, 'worker'), true);
+  assert.equal(isOriginUnlocked(meta, 'dealer'), false);
+  assert.equal(isCarUnlocked(meta, 'bicycle'), true);
+  assert.equal(isCarUnlocked(meta, 'ebike'), true);
+  assert.equal(isCarUnlocked(meta, 'tricycle'), true);
+  assert.equal(isCarUnlocked(meta, 'wuling'), true);
+  assert.equal(isCarUnlocked(meta, 'supercar'), false);
+  assert.equal(isFingerUnlocked(meta, 'space'), true);
+  assert.equal(isFingerUnlocked(meta, 'blackbox'), false);
+  assert.equal(isFingerUnlocked(meta, 'vip_blackcard'), false);
+
+  // 2. 钻石直购出身、车辆与金手指，精准扣钻
+  const uOrg = unlockOriginWithDiamonds(meta, 'dealer'); // 80钻
+  assert.equal(uOrg.ok, true);
+  assert.equal(meta.diamonds, 40);
+  assert.equal(isOriginUnlocked(meta, 'dealer'), true);
+
+  meta.diamonds = 2000;
+  const uCar = unlockCarWithDiamonds(meta, 'supercar');
+  assert.equal(uCar.ok, true);
+  assert.equal(isCarUnlocked(meta, 'supercar'), true);
+
+  const uFin = unlockOrUpgradeFingerWithDiamonds(meta, 'vip_blackcard');
+  assert.equal(uFin.ok, true);
+  assert.equal(isFingerUnlocked(meta, 'vip_blackcard'), true);
+
+  // 3. 买车真实精准扣款：普通打工人 ¥26,000 买 雅迪电动车(¥3,800) → 精准剩 ¥22,200
+  const meta2 = createInitialMeta();
+  const runBike = createNewRun(meta2, { originId: 'worker', fingerId: 'space', carId: 'ebike' });
+  assert.equal(runBike.carId, 'ebike');
+  assert.equal(runBike.cash, 26000 - 3800);
+
+  // 4. 4S 店置换新车：未解锁车型被拦截，已解锁车型精准扣净差价并耗 8h
+  runBike.cash = 900000;
+  assert.equal(buyOrUpgradeVehicle(runBike, meta2, 'supercar').ok, false, '未解锁车型不可在4S店购买');
+  const cashBeforeUpgrade = runBike.cash;
+  const hrsBeforeUpgrade = runBike.hoursLeft;
+  const upRes = buyOrUpgradeVehicle(runBike, meta2, 'wuling');
+  assert.equal(upRes.ok, true);
+  assert.equal(runBike.carId, 'wuling');
+  assert.equal(hrsBeforeUpgrade - runBike.hoursLeft, 8, '4S店提车必须耗时 8h');
+  assert.ok(cashBeforeUpgrade - runBike.cash > 14000, '4S店置换五菱必须扣除净差价');
+
+  // 5. 汽修改装必须扣除真实施工工时（驻车柴暖 = 4h，雪地胎 = 5h）且刷新天数
+  const hrsBeforeMod = runBike.hoursLeft;
+  const modRes = installChassisUpgrade(runBike, meta2, 'heater');
+  assert.equal(modRes.ok, true);
+  assert.equal(hrsBeforeMod - runBike.hoursLeft, 4, '安装驻车柴暖必须消耗 4h 施工时间');
+
+  // 6. 剩 3h 时装需 5h 的雪地胎 → 精准归零并切入第 8 天大断电！
+  runBike.hoursLeft = 3;
+  const modTrans = installChassisUpgrade(runBike, meta2, 'snow_tires');
+  assert.equal(modTrans.ok, true);
+  assert.equal(modTrans.transitioned, true);
+  assert.equal(runBike.phase, 'highway');
+  assert.equal(runBike.hoursLeft, 0);
+
+  // 7. 验证 6 个新增金手指运行稳定（如 极寒主宰 & 移动黑卡）
+  const meta3 = createInitialMeta();
+  meta3.fingerLevels.vip_blackcard = 1;
+  meta3.fingerLevels.furnace_god = 1;
+  const runVip = createNewRun(meta3, { originId: 'worker', fingerId: 'vip_blackcard', carId: 'wuling' });
+  assert.equal(runVip.cash, 26000 + 35000 - 18000);
+  const runFurnace = createNewRun(meta3, { originId: 'worker', fingerId: 'furnace_god', carId: 'wuling' });
+  doPrepAction(runFurnace, meta3, 'skip_to_day8');
+  chooseEventOption(runFurnace, meta3, 0);
+  assert.ok(computeVehicleStats(runFurnace, meta3).insideTemp > 0, '永燃柴暖炉金手指应令裸车第8天保持温暖');
 });

@@ -2448,3 +2448,256 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), #111f1a);
   box-shadow: 0 0 12px rgba(34, 197, 94, 0.28);
 }
+
+/* ==========================================
+   v8.0 动态特效封面 / 钻石系统 / 实景大图行动卡片 UI（告别文字堆砌翻页！）
+========================================== */
+.diamond-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(59, 130, 246, 0.16));
+  color: #bae6fd;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.diamond-pill-btn:active { transform: scale(0.95); }
+
+/* 动感实时特效首页封面 */
+.home-cover-bg {
+  position: absolute;
+  inset: -6%;
+  background-size: cover;
+  background-position: center 35%;
+  animation: heroKenBurns 18s ease-in-out infinite alternate;
+  z-index: 0;
+}
+@keyframes heroKenBurns {
+  0% { transform: scale(1.0) translate3d(0, 0, 0); filter: brightness(0.96); }
+  100% { transform: scale(1.09) translate3d(-1.5%, -1.5%, 0); filter: brightness(1.06); }
+}
+.home-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.home-cover::before {
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 11, 20, 0.65) 0%,
+    rgba(6, 11, 20, 0.12) 34%,
+    rgba(6, 11, 20, 0.35) 58%,
+    rgba(6, 11, 20, 0.94) 85%,
+    rgba(6, 11, 20, 0.99) 100%
+  ) !important;
+}
+.home-cover > *:not(.home-cover-bg):not(.home-fx-canvas) {
+  position: relative;
+  z-index: 2;
+}
+.home-title-glow {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  background: linear-gradient(180deg, #ffffff 0%, #fde68a 65%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.35));
+}
+
+/* 2×3 都市实景行动大图卡 & 2×2 公路行动大图卡（无需翻页，一屏直达！） */
+.loc-action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.loc-action-card {
+  position: relative;
+  height: 104px;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0b111a;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.13s, border-color 0.15s;
+}
+.loc-action-card:active { transform: scale(0.97); border-color: var(--amber); }
+.loc-action-card.tall { height: 118px; }
+.loc-action-card.highlight {
+  border-color: rgba(245, 158, 11, 0.8);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+}
+.loc-card-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+.loc-action-card:active .loc-card-img { transform: scale(1.06); }
+.loc-card-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 12, 20, 0.15) 0%, rgba(8, 12, 20, 0.55) 48%, rgba(8, 12, 20, 0.94) 100%);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.loc-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.loc-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(8, 12, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fde68a;
+  backdrop-filter: blur(8px);
+}
+.loc-pill.alert {
+  background: rgba(244, 63, 94, 0.86);
+  border-color: #fecdd3;
+  color: #fff;
+}
+.loc-card-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.loc-card-sub {
+  font-size: 10.5px;
+  color: #dbeafe;
+  margin-top: 2px;
+  line-height: 1.25;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* 地点子页面大图抬头 + 返回键 */
+.loc-detail-hero {
+  position: relative;
+  height: 118px;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid var(--border-hi);
+  background: #080d14;
+  flex-shrink: 0;
+}
+.loc-detail-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.loc-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 12, 20, 0.45) 0%, rgba(8, 12, 20, 0.92) 100%);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.loc-back-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(8, 12, 20, 0.78);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 实景缩略图分支路线卡 */
+.route-card-rich {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  text-align: left;
+  gap: 10px;
+  padding: 8px 10px;
+}
+.route-thumb {
+  width: 82px;
+  height: 70px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+  align-self: center;
+}
+.route-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+/* 钻石解锁按钮 */
+.btn-diamond-unlock {
+  margin-top: 6px;
+  width: 100%;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.75);
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.3), rgba(2, 132, 199, 0.22));
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 900;
+  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.btn-diamond-unlock:active { transform: scale(0.97); }
+.btn-diamond-unlock:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.receipt-bar {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #fde68a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}

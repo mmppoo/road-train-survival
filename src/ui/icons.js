@@ -61,6 +61,8 @@ const SVG_DEFS = {
   upload: '<path d="M12 15V3M7 8l5-5 5 5M4 19h16"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
+  diamond: '<path d="M6 3h12l4 6-10 12L2 9l4-6zM2 9h20M12 21L8 9l4-6 4 6-4 12z"/>',
+  hospital: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/>',
 };
 
 export function icon(name, size = 14, extraClass = '') {
