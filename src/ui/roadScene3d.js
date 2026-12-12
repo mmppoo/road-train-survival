@@ -1,4 +1,5 @@
 import { weatherMaterial } from './weathering.js?v=134';
+import { createDaylight, DAY_ZONE, DAY_SEASON } from './daylight.js?v=134';
 import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=134';
 // 《这车我改定了》实时 3D 公路驾驶画面（three.js）
 // 追尾视角：弯道与起伏、车灯投影、路灯光池、暴风雪、路边物资（开过去即拾取）。
@@ -272,6 +273,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   const chase = await import('./combatChase.js?v=134')
     .then((m) => m.createCombatChase(THREE, { scene, ROAD_HALF }))
     .catch((e) => { console.warn('车战演出模块加载失败：', e); return null; });
+  // 白天：蓝天积云、地平线上的方舟城、骑手的红围巾
+  const daylight = createDaylight(THREE, { scene, BGU });
   let sigOut = { hold: false, blackout: 0, shake: 0 };
   let sigCam = 0;
   let evPrev = false;
@@ -566,6 +569,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     uSunColor: { value: new THREE.Color(1.0, 0.55, 0.25) },
     uTime: { value: 0 },
     uHeading: { value: 0 },
+    uDay: { value: 0 },
   };
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1000, 32, 16),
@@ -582,7 +586,7 @@ export async function createRoadScene3D(container, hooks = {}) {
         }`,
       fragmentShader: `
         uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uFogCol; uniform float uAurora; uniform float uRedMoon; uniform float uMoon; uniform float uSun; uniform vec3 uSunColor;
-        uniform float uTime; uniform float uHeading;
+        uniform float uTime; uniform float uHeading; uniform float uDay;
         varying vec3 vDir;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -592,8 +596,8 @@ export async function createRoadScene3D(container, hooks = {}) {
         }
         void main() {
           float h = clamp(vDir.y, -0.2, 1.0);
-          vec3 col = mix(uHorizon, uTop, smoothstep(0.0, 0.55, h));
-          col = mix(col, uFogCol, 1.0 - smoothstep(-0.02, 0.16, h));   // 地平线附近融进雾里
+          vec3 col = mix(uHorizon, uTop, smoothstep(0.0, mix(0.55, 0.3, uDay), h));
+          col = mix(col, uFogCol, 1.0 - smoothstep(-0.02, mix(0.16, 0.05, uDay), h));   // 地平线附近融进雾里（白天只融一窄条）
           float az = atan(vDir.x, -vDir.z) + uHeading;
           // 极光：随时间缓慢流动的绿色光带
           if (uAurora > 0.0) {
@@ -627,9 +631,16 @@ export async function createRoadScene3D(container, hooks = {}) {
             col += uSunColor * smoothstep(0.9, 0.0, sd) * 0.9 * uSun;
             col += uSunColor * smoothstep(0.25, 0.0, sd) * 1.2 * uSun;
           }
-          // 星点
+          // 星点（白天看不见）
           float star = step(0.9965, hash(floor(vDir.xz * 420.0 + vDir.y * 300.0)));
-          col += star * smoothstep(0.15, 0.5, h) * 0.5;
+          col += star * smoothstep(0.15, 0.5, h) * 0.5 * (1.0 - uDay);
+          // 白天：太阳在身后偏左高处，那一侧的天更亮更暖；地平线一圈发白的光
+          if (uDay > 0.0) {
+            vec3 sunD = normalize(vec3(-0.45, 0.62, 0.64));
+            float g = max(0.0, dot(vDir, sunD));
+            col += vec3(1.0, 0.93, 0.8) * (pow(g, 6.0) * 0.32 + pow(g, 40.0) * 0.5) * uDay;
+            col += vec3(1.0, 0.98, 0.94) * (1.0 - smoothstep(0.0, 0.22, abs(h))) * 0.12 * uDay;
+          }
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -1946,6 +1957,10 @@ export async function createRoadScene3D(container, hooks = {}) {
   let driving_prev = false;
   const themeCur = {};
   const themeTarget = {};
+  const dayCur = {}, dayTarget = {};   // 白天的配色
+  const tv = {};                        // 这一帧实际用的颜色：夜间色和白天色按 dayAmt 混合
+  let dayAmt = 0.9, eerie = 0, revealT = 0, riderTopRel = 0, riderXRel = 0, riderBoxT = -9;
+  const riderBox = new THREE.Box3();
   const colorKeys = ['skyTop', 'skyHorizon', 'fog', 'hemiSky', 'hemiGround', 'moon', 'ground', 'lampColor'];
   const numKeys = ['fogDensity', 'hemiIntensity', 'moonIntensity', 'groundRough', 'groundY', 'aurora', 'redMoon', 'beacon'];
   let seasonId = 'winter';
@@ -1968,6 +1983,23 @@ export async function createRoadScene3D(container, hooks = {}) {
       if (instant || themeCur[k] === undefined) themeCur[k] = th[k];
     }
     themeTarget.flags = th;
+    // 白天的配色：战区白天色 + 季节白天色；没写的键沿用夜间
+    const dz = DAY_ZONE[idx] || DAY_ZONE[0];
+    const ds = DAY_SEASON[seasonId];
+    const dth = { ...th, ...dz, aurora: 0, redMoon: 0 };
+    if (ds) {
+      for (const k of colorKeys) if (ds[k]) dth[k] = '#' + new THREE.Color(dth[k]).lerp(new THREE.Color(ds[k]), ds.weight).getHexString();
+      for (const k of numKeys) if (ds[k] !== undefined) dth[k] = dth[k] + (ds[k] - dth[k]) * ds.weight;
+    }
+    for (const k of colorKeys) {
+      dayTarget[k] = dayTarget[k] || new THREE.Color();
+      dayTarget[k].set(dth[k]);
+      if (instant || !dayCur[k]) dayCur[k] = dayTarget[k].clone();
+    }
+    for (const k of numKeys) {
+      dayTarget[k] = dth[k];
+      if (instant || dayCur[k] === undefined) dayCur[k] = dth[k];
+    }
   }
   let zoneIdx = 0;
   applyThemeTarget(0, true);
@@ -2065,8 +2097,24 @@ export async function createRoadScene3D(container, hooks = {}) {
     const outT = Number.isFinite(stats?.outsideTemp) ? stats.outsideTemp : seasonBaseTemp(run?.day || 13);
     for (const k of colorKeys) themeCur[k].lerp(themeTarget[k], 1 - Math.exp(-1.5 * dt));
     for (const k of numKeys) themeCur[k] = smooth(themeCur[k], themeTarget[k], 1.5, dt);
+    for (const k of colorKeys) dayCur[k].lerp(dayTarget[k], 1 - Math.exp(-1.5 * dt));
+    for (const k of numKeys) dayCur[k] = smooth(dayCur[k], dayTarget[k], 1.5, dt);
     const flags = themeTarget.flags;
     const weather = run?.weatherId || '';
+    // 一天的时间：发车是上午，开到一半正午，快到站时是傍晚；停车时是午后。暴风雪、雷雨天发暗
+    {
+      const legTot = drive.legTotalKm || 0;
+      const prog = drive.driving && legTot > 0 ? Math.max(0, Math.min(1, 1 - (drive.legRemainKm || 0) / legTot)) : -1;
+      let goal = prog < 0 ? 0.9 : prog < 0.12 ? 0.78 + (prog / 0.12) * 0.22 : prog > 0.8 ? 1 - ((prog - 0.8) / 0.2) * 0.55 : 1;
+      goal *= weather === 'blizzard_spike' ? 0.7 : weather === 'thunder_rain' ? 0.62 : weather === 'dust_wind' ? 0.8 : 1;
+      // 红绿灯、招手的人、镜像车、隧道出现时：天会忽然暗下来
+      eerie = smooth(eerie, (signal?.active() || horror?.active()) ? 1 : 0, 0.7, dt);
+      goal *= 1 - 0.82 * eerie;
+      if (typeof window !== 'undefined' && typeof window.__forceDay === 'number') goal = window.__forceDay;
+      dayAmt = smooth(dayAmt, goal, 0.9, dt);
+    }
+    for (const k of colorKeys) { tv[k] = tv[k] || new THREE.Color(); tv[k].copy(themeCur[k]).lerp(dayCur[k], dayAmt); }
+    for (const k of numKeys) tv[k] = themeCur[k] + (dayCur[k] - themeCur[k]) * dayAmt;
     const weatherFog = weather === 'blizzard_spike' ? 1.5 : weather === 'clear_ice' ? 0.55 : weather === 'dust_wind' ? 1.7 : weather === 'scorch_sun' ? 0.8 : weather === 'thunder_rain' ? 1.3 : 1.0;
     let snowAmount = weather === 'blizzard_spike' ? 1.0 : weather === 'clear_ice' ? 0.35 : 0.7;
     if (seasonId === 'summer') snowAmount = weather === 'thunder_rain' ? 0.9 : weather === 'dust_wind' ? 0.8 : 0.3;
@@ -2074,7 +2122,11 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 调色：酷暑越热热浪越抖，极寒越冷画面四周结霜越重
     if (postFx) {
       const gb = SEASON_GRADE[seaNow.id] || SEASON_GRADE.winter;
+      const dg = dayAmt;
       postFx.setGrade({ ...gb,
+        saturation: gb.saturation * (1 + 0.24 * dg), contrast: gb.contrast * (1 - 0.03 * dg),
+        vignette: gb.vignette * (1 - 0.5 * dg), bloom: gb.bloom * (1 - 0.4 * dg), bloomThreshold: 0.82 + 0.12 * dg,
+        grain: 0.035 * (1 - 0.6 * dg), exposure: gb.exposure * (1 - 0.06 * dg),
         heat: seasonId === 'summer' ? Math.max(0, Math.min(1, (outT - 40) / 55)) : 0,
         frost: seasonId === 'winter' ? Math.max(0, Math.min(0.9, (-outT - 65) / 35)) : 0 });
     }
@@ -2153,6 +2205,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     offroad = smooth(offroad, Math.abs(carX) + halfW > ROAD_HALF - 0.35 ? 1 : 0, 6, dt);
     paceFactor = (offroad > 0.5 ? 0.78 : 1) * throttleMult * hitMult * (sigOut.hold ? Math.min(1, speedMs / 25) : 1);   // 停着等灯时这段路不往前走
     if (sigOut.shake) shake = Math.max(shake, sigOut.shake);
+    if (driving && !driving_prev) revealT = 3.4;   // 发车：镜头从高处落下来
     driving_prev = driving;
     if (offroad > 0.5 && speedMs > 3) shake = Math.max(shake, 0.18);
 
@@ -2195,11 +2248,12 @@ export async function createRoadScene3D(container, hooks = {}) {
     headlight.target.position.set(carX + Math.sin(yaw) * -30, 0, frontZ - 30);
     // 停在路边摊前：车灯调成近光，不把摊主照成一团白
     const parkedShop = !!stage.clearBox?.();
-    headlight.intensity = 240 * beamPower * (parkedShop ? 0.2 : 1) * (1 - sigOut.blackout);
+    headlight.intensity = 240 * beamPower * (parkedShop ? 0.2 : 1) * (1 - sigOut.blackout) * (1 - 0.7 * dayAmt);
     headlight.color.set(hasSearch ? '#d8f0ff' : '#fff0d2');
     beam.position.set(carX, vehicle.headY + 0.15, frontZ);
     beam.rotation.set(-0.06, yaw, 0);
-    beamMat.uniforms.uOpacity.value = 0.05 * beamPower * (0.6 + snowAmount * 0.6);
+    beamMat.uniforms.uOpacity.value = 0.05 * beamPower * (0.6 + snowAmount * 0.6) * (1 - dayAmt);   // 白天看不见光柱
+    beam.visible = dayAmt < 0.92;
     beamMat.uniforms.uColor.value.set(hasSearch ? '#cfeaff' : '#fff1d6');
 
     // 尾灯 / 刹车 / 驻车双闪
@@ -2231,33 +2285,34 @@ export async function createRoadScene3D(container, hooks = {}) {
     flame.scale.setScalar(1.0 + boostAmt * (1.2 + Math.random() * 0.8));
 
     // 灯光与雾
-    hemi.color.copy(themeCur.hemiSky);
-    hemi.groundColor.copy(themeCur.hemiGround);
-    hemi.intensity = themeCur.hemiIntensity;
-    moon.color.copy(themeCur.moon);
-    moon.intensity = themeCur.moonIntensity;
+    hemi.color.copy(tv.hemiSky);
+    hemi.groundColor.copy(tv.hemiGround);
+    hemi.intensity = tv.hemiIntensity;
+    moon.color.copy(tv.moon);
+    moon.intensity = tv.moonIntensity;
     moon.position.set(carX - 14, 26, 12);
     moon.target.position.set(carX, 0, -4);
-    scene.fog.color.copy(themeCur.fog);
-    scene.fog.density = themeCur.fogDensity * weatherFog;
-    renderer.setClearColor(themeCur.fog);
-    groundMat.color.copy(themeCur.ground);
-    groundMat.roughness = themeCur.groundRough;
-    ground.position.y = themeCur.groundY;
-    skyUniforms.uTop.value.copy(themeCur.skyTop);
-    skyUniforms.uHorizon.value.copy(themeCur.skyHorizon);
-    skyUniforms.uFogCol.value.copy(themeCur.fog);
-    skyUniforms.uAurora.value = themeCur.aurora * (weather === 'blizzard_spike' ? 0.4 : 1);
-    skyUniforms.uRedMoon.value = themeCur.redMoon;
-    skyUniforms.uMoon.value = (1 - themeCur.redMoon) * (1 - skyUniforms.uSun.value);
-    groundDrift.value = themeCur.groundY < -1 ? 0 : 1;   // 冰桥下面是平的冰河，不起伏
+    scene.fog.color.copy(tv.fog);
+    scene.fog.density = tv.fogDensity * weatherFog;
+    renderer.setClearColor(tv.fog);
+    groundMat.color.copy(tv.ground);
+    groundMat.roughness = tv.groundRough;
+    ground.position.y = tv.groundY;
+    skyUniforms.uTop.value.copy(tv.skyTop);
+    skyUniforms.uHorizon.value.copy(tv.skyHorizon);
+    skyUniforms.uFogCol.value.copy(tv.fog);
+    skyUniforms.uAurora.value = tv.aurora * (weather === 'blizzard_spike' ? 0.4 : 1) * (1 - dayAmt);
+    skyUniforms.uRedMoon.value = tv.redMoon;
+    skyUniforms.uMoon.value = (1 - tv.redMoon) * (1 - skyUniforms.uSun.value) * (1 - dayAmt);
+    skyUniforms.uDay.value = dayAmt;
+    groundDrift.value = tv.groundY < -1 ? 0 : 1;   // 冰桥下面是平的冰河，不起伏
     skyUniforms.uTime.value = time;
     skyUniforms.uHeading.value = heading;
     skylineMat.map = flags.skyline === 'city' ? skylineTex.city : skylineTex.mountain;
-    skylineMat.color.copy(themeCur.fog).multiplyScalar(0.55);
+    skylineMat.color.copy(tv.fog).multiplyScalar(0.55);
     skyline.rotation.y = -heading;
     skylineFar.rotation.y = -heading * 0.7;
-    skylineFar.material.color.copy(themeCur.skyHorizon).multiplyScalar(0.7);
+    skylineFar.material.color.copy(tv.skyHorizon).multiplyScalar(0.7);
 
     // 路面贴图滚动
     roadMap.offset.y = carS / TILE_LEN;
@@ -2281,8 +2336,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     wreckSnow.enabled = !seasonDry;
     stripClearBox = stage.clearBox?.() || null;
     for (const st of strips) updateStrip(st, carS);
-    poleHeads.mesh.material.emissive.copy(themeCur.lampColor);
-    winLitU.value = 0.22;
+    poleHeads.mesh.material.emissive.copy(tv.lampColor);
+    winLitU.value = 0.22 * (1 - 0.85 * dayAmt);   // 白天窗户基本不亮灯
     snowRoofU.value = seasonDry ? 0 : 1;
 
     // 路灯：光晕、光锥与离车最近的三盏真实灯光
@@ -2295,21 +2350,21 @@ export async function createRoadScene3D(container, hooks = {}) {
       const sp = lampGlows[i];
       sp.visible = lit && z < 10;
       sp.position.copy(tmpB);
-      sp.material.color.copy(themeCur.lampColor);
+      sp.material.color.copy(tv.lampColor);
       const cone = lampCones[i];
       cone.visible = lit && z < 10;
       cone.position.copy(tmpB);
       if (lit && z < 6 && z > -140) nearLamps.push({ z, pos: tmpB.clone() });
     });
-    lampConeMat.uniforms.uColor.value.copy(themeCur.lampColor);
+    lampConeMat.uniforms.uColor.value.copy(tv.lampColor);
     lampConeMat.uniforms.uOpacity.value = 0.1 + snowAmount * 0.1;
     nearLamps.sort((a, b) => b.z - a.z);
     lampLights.forEach((pl, i) => {
       const nl = nearLamps[i];
       if (nl) {
         pl.position.copy(nl.pos);
-        pl.color.copy(themeCur.lampColor);
-        pl.intensity = 140;
+        pl.color.copy(tv.lampColor);
+        pl.intensity = 140 * (1 - 0.9 * dayAmt);
       } else {
         pl.intensity = 0;
       }
@@ -2541,6 +2596,15 @@ export async function createRoadScene3D(container, hooks = {}) {
     const lookAhead = (nTr > 0 ? 10 : 16) + speedMs * 0.25;
     bentPoint(carX * 0.85, (vehicle.two ? 1.0 : vehicle.H * 0.45) + sigCam * 1.4, -lookAhead, tmpA);
     tmpA.x = carX * 0.85 + (tmpA.x - carX * 0.85) * 0.6;
+    // 白天镜头抬一点：多留天空和远处的方舟城（视频里那种「人很小、天地很大」）
+    if (!stage.isActive()) tmpA.y += 1.25 * dayAmt * (1 - sigCam);
+    // 发车的头几秒：从高处俯瞰远处的方舟城，慢慢落到车后
+    if (revealT > 0 && !stage.isActive()) {
+      revealT = Math.max(0, revealT - dt);
+      const k = revealT / 3.4, e = k * k * (3 - 2 * k);
+      camera.position.y += 11 * e; camera.position.z += 9 * e; camera.position.x -= 3 * e;
+      tmpA.y += 7 * e; tmpA.z -= 50 * e; tmpA.x -= 8 * e;
+    }
     camera.lookAt(tmpA);
     camera.rotateZ((carVX * -0.006) + (vehicle.two ? vg.rotation.z * 0.15 : 0));
     const fovTarget = 56 + Math.min(1, speedMs / 45) * 9 + boostAmt * 9;
@@ -2552,8 +2616,23 @@ export async function createRoadScene3D(container, hooks = {}) {
     stage.applyCamera(dt);
 
     chaseFill.position.set(camera.position.x - 0.6, camera.position.y + 0.8, camera.position.z - 0.5);
-    chaseFill.intensity = vehicle.detail ? 7 : 3;
+    chaseFill.intensity = (vehicle.detail ? 7 : 3) * (1 - 0.75 * dayAmt);
     sky.position.copy(camera.position);
+    // 云、方舟城、围巾
+    {
+      let rider = null;
+      if (vehicle.two && !vehicle.trailers.length) {
+        // 骑手头顶的位置（精细模型异步加载，隔两秒重新量一次）
+        if (time - riderBoxT > 2) {
+          riderBox.setFromObject(vehicle.group);
+          const vp0 = vehicle.group.position;
+          riderTopRel = riderBox.max.y - vp0.y; riderXRel = (riderBox.min.x + riderBox.max.x) / 2 - vp0.x; riderBoxT = time;
+        }
+        const vp = vehicle.group.position;
+        rider = { x: vp.x + riderXRel + 0.06, y: vp.y + riderTopRel - 0.5, z: vp.z + 0.22 };   // 脖子后面
+      }
+      daylight.update({ camera, heading, time, dayAmt, tv, km: drive.displayKm ?? run?.km ?? 0, speedMs, rider, overcast: weather === 'blizzard_spike' || weather === 'thunder_rain' ? 1 : 0 });
+    }
     skyline.position.x = camera.position.x; skyline.position.z = camera.position.z;
     skylineFar.position.x = camera.position.x; skylineFar.position.z = camera.position.z;
 
@@ -2597,7 +2676,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
     // 出错后的保底：关后期、关投影、最低清晰度
     safeMode() { qual.level = 3; applyQuality(); renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } }); },
-    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, chase, renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
+    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, chase, daylight, getDay: () => ({ dayAmt, eerie }), renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
     setEncounter(enc) { stage.set(enc); },
     // 回合车战：c = { key, faction, name, isBoss, intent, hpPct } 或 null；beat = 一回合的结果
     setCombat(c) { chase?.set(c); },
