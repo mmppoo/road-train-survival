@@ -652,7 +652,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .combat-head .hit-float { right: 12px; bottom: auto; top: 30px; }
 .combat-power { font-size: 11px; color: #c3cad4; font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .combat-head .combat-enemy-name { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.combat-actions-grid[hidden] { display: none; }
+.combat-actions-grid[hidden], .combat-util-row[hidden] { display: none; }   /* 弹药栏展开时让出位置 */
 /* 车战按钮说明只留一行，保证所有按钮一屏内放得下 */
 .combat-arena .combat-btn { min-height: 50px; padding: 6px 10px 6px 12px; gap: 2px; }
 .combat-arena .combat-btn-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; }

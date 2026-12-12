@@ -5,9 +5,9 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
-import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=133';
-import { lobbyRoadside, normalizeLobby, convoyActive, lobbyReact, ruleVerify } from './lobbyChat.js?v=133';
-import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=133';
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=134';
+import { lobbyRoadside, normalizeLobby, convoyActive, lobbyReact, ruleVerify } from './lobbyChat.js?v=134';
+import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=134';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -44,7 +44,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=133';
+} from '../data/catalog.js?v=134';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -56,8 +56,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=133';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=133';
+} from '../data/events.js?v=134';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=134';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -65,18 +65,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=133';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=133';
-import { getNextSagaChapter } from '../data/stories100.js?v=133';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=133';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=133';
+} from '../data/worldContent.js?v=134';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=134';
+import { getNextSagaChapter } from '../data/stories100.js?v=134';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=134';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=134';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=133';
+} from './worldSocialEngine.js?v=134';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -1559,7 +1559,9 @@ export function applyRoadHorror(run, meta, kind, rnd = Math.random, opts = {}) {
     const r = lobbyRoadside(run, opts.postId, 'stop', Date.now(), rnd);
     if (r.real) {
       run.redLights.hitch = (run.redLights.hitch || 0) + 1;
-      const rn = ruleVerify(run, 'r_lobby', 'true', `大厅里有人报过这个公里数，停下来，真的是 ${opts.who}。`) || ruleVerify(run, 'r_hitch', 'half', '停下来的那一次，是大厅里求救的真人。');
+      const r1 = ruleVerify(run, 'r_lobby', 'true', `大厅里有人报过这个公里数，停下来，真的是 ${opts.who}。`);
+      const r2 = ruleVerify(run, 'r_hitch', 'half', '停下来的那一次，是大厅里求救的真人。');
+      const rn = r1 || r2;
       pushLog(run, `[路边] 停车。是大厅里求救的 ${opts.who}，车抛锚在 ${Math.round(run.km || 0)}km 附近。${r.gave ? '把他要的东西搬给了他。' : '你自己也不宽裕，让他上车暖和了一会儿。'}`);
       return { text: r.text, real: true, rule: rn };
     }
@@ -1573,7 +1575,9 @@ export function applyRoadHorror(run, meta, kind, rnd = Math.random, opts = {}) {
   if (kind === 'tunnel_through') {
     run.redLights.tunnel = (run.redLights.tunnel || 0) + 1;
     lobbyReact(run, 'tunnel_through');
-    const rn = ruleVerify(run, 'r_tunnel', 'true', '灯全灭了，你没停，从它身上开了过去，它散了。') || ruleVerify(run, 'f_tunnel', 'false', '灯灭了你没停，什么事也没有。');
+    const r1 = ruleVerify(run, 'r_tunnel', 'true', '灯全灭了，你没停，从它身上开了过去，它散了。');
+    const r2 = ruleVerify(run, 'f_tunnel', 'false', '灯灭了你没停，什么事也没有。');
+    const rn = r1 || r2;   // 两条都记上，只提示一条
     pushLog(run, '[隧道] 前面的灯一盏一盏灭了，车道正中站着一个很高的东西。你没松油门，开了过去。它像一团黑烟一样散开了。');
     return { text: '开了过去，它散了', rule: rn };
   }
@@ -1584,7 +1588,9 @@ export function applyRoadHorror(run, meta, kind, rnd = Math.random, opts = {}) {
     run.otherworldMark = Math.max(run.otherworldMark || 0, 2);
     run.lastDamageSource = 'road';
     lobbyReact(run, 'tunnel_stop');
-    const rn = ruleVerify(run, 'f_tunnel', 'false', '灯灭了你停下来等，它走到了挡风玻璃前面。') || ruleVerify(run, 'r_tunnel', 'true', '你停车了，它就过来了。');
+    const r1 = ruleVerify(run, 'f_tunnel', 'false', '灯灭了你停下来等，它走到了挡风玻璃前面。');
+    const r2 = ruleVerify(run, 'r_tunnel', 'true', '你停车了，它就过来了。');
+    const rn = r1 || r2;
     pushLog(run, `[隧道] 灯灭了你停了车。它慢慢走过来，弯下腰隔着挡风玻璃看你。灯再亮的时候，玻璃上全是手印。车甲 -${dmg}，士气 -12。`);
     return { text: `它走到了挡风玻璃前面 · 车甲 -${dmg} 士气 -12`, bad: true, rule: rn };
   }
@@ -1607,7 +1613,9 @@ export function applyRoadHorror(run, meta, kind, rnd = Math.random, opts = {}) {
     run.otherworldMark = Math.max(run.otherworldMark || 0, 2);
     lobbyReact(run, 'hitch_it');
     const prev = run.lobby?.rules?.r_hitch?.status;
-    const rn = (lobbyIt && ruleVerify(run, 'r_lobby', 'half', '大厅里明明有人在这求救，站在那里的却不是他。')) || ruleVerify(run, 'r_hitch', prev === 'half' ? 'half' : 'true', prev === 'half' ? '真人和「它」你都遇到过。' : '你停过一次，上来的不是人。');
+    const r1 = lobbyIt ? ruleVerify(run, 'r_lobby', 'half', '大厅里明明有人在这求救，站在那里的却不是他。') : '';
+    const r2 = ruleVerify(run, 'r_hitch', prev === 'half' ? 'half' : 'true', prev === 'half' ? '真人和「它」你都遇到过。' : '你停过一次，上来的不是人。');
+    const rn = r1 || r2;
     pushLog(run, '[路边] 停车载了招手的人。上车的不是人，它在后座坐了一路，下车时没开门。');
     return { text: `上车的不是人 · 车甲 -${dmg} 士气 -10`, it: true, bad: true, rule: rn };
   }

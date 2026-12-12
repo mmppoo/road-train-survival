@@ -300,9 +300,11 @@ function makePost(run, c, rnd, now) {
   let r = rnd() * total, kind = 'chat';
   for (const k of kinds) { r -= weightOf(k, c); if (r <= 0) { kind = k; break; } }
   const who = others('', rnd, 1)[0];
-  const km = posOf(run, who, c, rnd);
+  let km = posOf(run, who, c, rnd);
 
   if (kind === 'help') {
+    // 近两成的求救就在你前面不远：开下一两段路就会经过他
+    if (!c.prep && rnd() < 0.18) { km = c.km + ri(6, 30, rnd); ensureLobby(run).pos[who] = { km, day: c.day }; }
     const need = pick(HELP_NEEDS, rnd);
     const qty = ri(need.qty[0], need.qty[1], rnd);
     const text = lineFrom(who, pick(HELP_LINES[need.res], rnd)(km, qty, c), rnd);
@@ -444,6 +446,8 @@ function helpFollow(run, c, f, rnd, now) {
   const L = ensureLobby(run);
   const p = L.posts.find((x) => x.id === f.replyTo);
   if (!p || p.state !== 'open') return 0;
+  // 你正开往他那里：先别让帖子自己结束（被别人救走 / 被揭穿），等你开到再说
+  if (p.pinUntil && now < p.pinUntil) { later(run, 30000, f, now); return 0; }
   if (ARC_PEOPLE.has(p.who)) { p.state = 'closed'; return 0; }
   const step = (p.follow || 0) + 1;
   p.follow = step;
@@ -701,11 +705,12 @@ export function lobbyAgo(at, now = Date.now()) {
 // ================= 大厅和公路接上 =================
 // 在大厅里求助、人还困在路边的锚点：你这一段路正好开过他报的公里数，就会在路边真的看见他。
 // （钓鱼帖例外：帖子是真的，站在那里的不是发帖的人。）
-export function lobbyRoadsideFor(run, legKm) {
+export function lobbyRoadsideFor(run, legKm, now = Date.now()) {
   const L = run?.lobby; if (!L || run.phase !== 'highway') return null;
   const km = run.km || 0;
   const p = L.posts.find((x) => x.kind === 'help' && x.state === 'open' && !L.done.includes(x.id) && x.km > km + 2 && x.km <= km + legKm && !(L.lost || []).includes(x.who));
   if (!p) return null;
+  p.pinUntil = now + 8 * 60 * 1000;   // 这段路开完之前帖子不会自己结束
   const e = PEOPLE.find((x) => x[0] === p.who) || EXTRA.find((x) => x[0] === p.who);
   return { postId: p.id, who: p.who, km: p.km, car: e ? e[1] : '', scam: !!p.scam, need: p.need };
 }

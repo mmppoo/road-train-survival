@@ -1,5 +1,5 @@
-import { weatherMaterial } from './weathering.js?v=133';
-import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=133';
+import { weatherMaterial } from './weathering.js?v=134';
+import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=134';
 // 《这车我改定了》实时 3D 公路驾驶画面（three.js）
 // 追尾视角：弯道与起伏、车灯投影、路灯光池、暴风雪、路边物资（开过去即拾取）。
 // 由 vehicleCanvas.js 动态加载；加载失败或设备不支持 WebGL 时，自动退回原 2D 画面。
@@ -230,11 +230,11 @@ export async function createRoadScene3D(container, hooks = {}) {
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 1400);
   scene.add(camera);   // 镜头挂进场景，它的子物体才会被画出来
   // 后期：辉光 + 电影感调色 + 暗角（取代原来贴在镜头前的暗角片）；加载失败就直接画
-  const postFx = await import('./postFx.js?v=133').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
+  const postFx = await import('./postFx.js?v=134').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
   camera.position.set(1.5, 3, 7);
   // 路边遭遇舞台（怪物、人物、宝箱、路边摊）：停车后接管镜头
-  const { createEncounterStage } = await import('./encounterStage.js?v=133');
-  const voxelMod = await import('./voxelCars.js?v=133').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
+  const { createEncounterStage } = await import('./encounterStage.js?v=134');
+  const voxelMod = await import('./voxelCars.js?v=134').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
   const stage = createEncounterStage(THREE, scene, camera);
 
   const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 } };
@@ -260,16 +260,16 @@ export async function createRoadScene3D(container, hooks = {}) {
     return out;
   }
   // 红绿灯路口和过马路的异界之物
-  const signal = await import('./trafficSignal.js?v=133')
+  const signal = await import('./trafficSignal.js?v=134')
     .then((m) => m.createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HALF, hooks }))
     .catch((e) => { console.warn('红绿灯模块加载失败：', e); return null; });
   // 招手的人、镜像车（镜像车要连骨骼一起复制，不然会画回原车的位置）
   const SKU = await import('../../vendor/three/addons/utils/SkeletonUtils.js').catch(() => null);
-  const horror = await import('./roadHorror.js?v=133')
+  const horror = await import('./roadHorror.js?v=134')
     .then((m) => m.createRoadHorror(THREE, { scene, bendify, ROAD_HALF, hooks, cloneVehicle: () => (vehicle?.group ? (SKU ? SKU.clone(vehicle.group) : vehicle.group.clone(true)) : null), getSedan: () => ({ body: wreckBodyGeo, top: wreckTopGeo, snow: wreckSnowGeo }) }))
     .catch((e) => { console.warn('公路怪事模块加载失败：', e); return null; });
   // 回合车战：敌人在旁边车道追着车跑，每回合在画面里一来一回
-  const chase = await import('./combatChase.js?v=133')
+  const chase = await import('./combatChase.js?v=134')
     .then((m) => m.createCombatChase(THREE, { scene, ROAD_HALF }))
     .catch((e) => { console.warn('车战演出模块加载失败：', e); return null; });
   let sigOut = { hold: false, blackout: 0, shake: 0 };
@@ -2095,6 +2095,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     const evNow = !!(signal?.active() || horror?.active());
     if (evNow && !evPrev) clearHazards();
     evPrev = evNow;
+    // 隧道里不下雪
+    { const indoor = !!o2.indoor; snowPoints.visible = !indoor; streaks.visible = !indoor; }
     sigOut = {
       hold: o1.hold || o2.hold,
       limit: Math.min(o1.hold ? (o1.limit ?? 0) : Infinity, o2.hold ? (o2.limit ?? 0) : Infinity),

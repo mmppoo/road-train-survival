@@ -1,12 +1,12 @@
 // 选择题事件和上方画面同步：每个事件都能配出场景，用到的模型都存在。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventSceneFor } from '../src/ui/eventScenes.js?v=133';
-import { HIGHWAY_EVENTS } from '../src/data/events.js?v=133';
-import { CREATURE_KINDS } from '../src/ui/creatureModels.js?v=133';
-import { PROP_KINDS } from '../src/ui/roadsideProps.js?v=133';
-import { EVENT_PROP_KINDS } from '../src/ui/eventProps.js?v=133';
-import { HERO_COATS, HERO_WEAPONS } from '../src/ui/heroModel.js?v=133';
+import { eventSceneFor } from '../src/ui/eventScenes.js?v=134';
+import { HIGHWAY_EVENTS } from '../src/data/events.js?v=134';
+import { CREATURE_KINDS } from '../src/ui/creatureModels.js?v=134';
+import { PROP_KINDS } from '../src/ui/roadsideProps.js?v=134';
+import { EVENT_PROP_KINDS } from '../src/ui/eventProps.js?v=134';
+import { HERO_COATS, HERO_WEAPONS } from '../src/ui/heroModel.js?v=134';
 
 function check(desc, label) {
   assert.ok(desc && desc.kind === 'scene' && desc.actors.length > 0, `${label} 没有场景`);
@@ -46,9 +46,9 @@ test('没专门配过的事件按配图和文字兜底，不会空着', () => {
 });
 
 test('真实的守关、无尽霸主、残骸、其他锚点车队事件：派系对、不掉到篝火兜底', async () => {
-  const g = await import('../src/engine/gameEngine.js?v=133');
-  const { HIGHWAY_ZONES } = await import('../src/data/catalog.js?v=133');
-  const { WRECK_NOTES, PLAYER_MIRRORS } = await import('../src/data/events.js?v=133');
+  const g = await import('../src/engine/gameEngine.js?v=134');
+  const { HIGHWAY_ZONES } = await import('../src/data/catalog.js?v=134');
+  const { WRECK_NOTES, PLAYER_MIRRORS } = await import('../src/data/events.js?v=134');
   const meta = g.createInitialMeta();
   const run = g.createNewRun(meta, { originId: 'worker', fingerId: 'space', carId: 'wuling' });
   run.phase = 'highway';

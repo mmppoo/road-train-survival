@@ -1,7 +1,7 @@
 // 第四战区 · 暗红血雾（600–820km）：10 座 100% 独立手写多层副本（绝无模板批量生成！）
 // 每座副本均具备专属环境机制、独特解谜/情报/改装件捷径、独立精英与关底 Boss！
 
-import { SCENE_ASSETS } from './catalog.js?v=133';
+import { SCENE_ASSETS } from './catalog.js?v=134';
 
 export const DUNGEONS_S4 = [
   {

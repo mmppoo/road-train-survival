@@ -4,8 +4,8 @@
 // 对外接口和 heroModel.buildHero 完全一样：buildHero(THREE, {coat, weapon}) → { group, setGear, update, dispose }。
 // 精细模型没加载好（或加载失败）时自动退回程序化人物。
 
-import * as Proc from './heroModel.js?v=133';
-import { weatherMaterial } from './weathering.js?v=133';
+import * as Proc from './heroModel.js?v=134';
+import { weatherMaterial } from './weathering.js?v=134';
 
 export const HERO_COATS = Proc.HERO_COATS;
 export const HERO_WEAPONS = Proc.HERO_WEAPONS;
@@ -14,16 +14,16 @@ export const HERO_STATE_DURATIONS = Proc.HERO_STATE_DURATIONS;
 const HERO_HEIGHT = 1.76; // 和程序化人物一样高，武器、站位、镜头都不用改
 // 人形模板：主角 + 人形怪（劫匪、冻僵尸）共用这套「借程序化动作」的做法
 const TEMPLATE_URLS = {
-  hero: '../../assets/models/hero/model.glb?v=133',
-  raider: '../../assets/models/creatures/raider.glb?v=133',
-  zombie: '../../assets/models/creatures/zombie.glb?v=133',
+  hero: '../../assets/models/hero/model.glb?v=134',
+  raider: '../../assets/models/creatures/raider.glb?v=134',
+  zombie: '../../assets/models/creatures/zombie.glb?v=134',
 };
 const templates = {};      // key -> { scene, SU }
 const loadings = {};
 let libs = null;
 const loadLibs = () => libs || (libs = Promise.all([
   import('../../vendor/three/addons/loaders/GLTFLoader.js'),
-  import('../../vendor/three/addons/utils/SkeletonUtils.js?v=133'),
+  import('../../vendor/three/addons/utils/SkeletonUtils.js?v=134'),
 ]));
 
 /** 预加载某个人形模板；失败不抛错，之后退回程序化模型 */

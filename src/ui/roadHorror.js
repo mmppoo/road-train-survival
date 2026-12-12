@@ -25,7 +25,7 @@ export function createRoadHorror(THREE, opts) {
   const flash = new THREE.PointLight('#ff9a2a', 0, 0, 2);
   scene.add(flash);
   let HG = null;           // 精细人物（大厅里求救的真人用）
-  import('./heroGlb.js?v=133').then((m) => { HG = m; if (realInfo && !realInfo.scam) m.preloadHero?.(); }).catch(() => {});
+  import('./heroGlb.js?v=134').then((m) => { HG = m; if (realInfo && !realInfo.scam) m.preloadHero?.(); }).catch(() => {});
   let realInfo = null;     // 下一个招手的人是大厅里的谁 { postId, who, scam }
   let realWait = 0;
   let cur = null;          // 当前的怪事
@@ -75,11 +75,11 @@ export function createRoadHorror(THREE, opts) {
   function buildTunnel() {
     const g = new THREE.Group();
     // 拱顶：半个圆柱压扁一点，轴线顺着路（z 从 0 到 -长度）
-    const vault = new THREE.Mesh(new THREE.CylinderGeometry(TUN_R, TUN_R, TUN_LEN, 28, 12, true, -Math.PI / 2, Math.PI), TM.wall);
+    const vault = new THREE.Mesh(new THREE.CylinderGeometry(TUN_R, TUN_R, TUN_LEN, 28, 40, true, -Math.PI / 2, Math.PI), TM.wall);
     vault.rotation.x = -Math.PI / 2; vault.scale.set(1, 1, 0.74); vault.position.z = -TUN_LEN / 2;
     g.add(vault);
     // 两侧墙上一道黄色反光带
-    for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, TUN_LEN), TM.band); b.position.set(sx * (TUN_R - 0.12), 0.9, -TUN_LEN / 2); g.add(b); }
+    for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, TUN_LEN, 1, 1, 40), TM.band); b.position.set(sx * (TUN_R - 0.12), 0.9, -TUN_LEN / 2); g.add(b); }
     // 洞口：门框 + 顶上的雪坡（远看是一座压着雪的山）
     for (const z of [0, -TUN_LEN]) {
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(TUN_R * 2 + 3, 2.2, 1.2), TM.portal); lintel.position.set(0, TUN_R * 0.74 + 0.6, z); g.add(lintel);
@@ -119,6 +119,7 @@ export function createRoadHorror(THREE, opts) {
     const z0 = -(cur.s0 - carS);                 // 入口在车前方多远（负数 = 还没进）
     cur.g.position.z = z0;
     const inside = z0 > 0 && z0 - TUN_LEN < 0;
+    out.indoor = z0 > 4 && z0 - TUN_LEN < -4;      // 车在隧道里：外面的雪不该落进来
     const depth = z0;                             // 进去了多少米
     // 进去 55 米：前面的灯开始一盏一盏灭
     if (cur.state === 'approach' && depth > 55) {
@@ -243,6 +244,9 @@ export function createRoadHorror(THREE, opts) {
     update(ctx) {
       const { dt, carS, carX, speedMs, thr, driving, carHalfL } = ctx;
       const out = { hold: false, limit: undefined, blackout: 0, shake: 0 };
+      // 灯只在用得上的时候打开（亮度为 0 的灯每个像素照样要算）
+      flash.visible = !!cur && cur.kind === 'hitch';
+      for (const l of tunLights) l.visible = !!cur && cur.kind === 'tunnel';
       if (!driving) { end(); return out; }
       if (!cur && legTimer > 0 && !ctx.busy && (ctx.legRemainKm || 0) > 1.2) {
         // 真人模型还没下载好：最多再等 8 秒，别让真人变成披斗篷的那个

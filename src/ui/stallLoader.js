@@ -9,7 +9,7 @@ const loads = {};
 export function preloadStalls(kinds = KINDS) {
   return Promise.all(kinds.filter((k) => KINDS.includes(k)).map((kind) => {
     if (!loads[kind]) {
-      loads[kind] = import(`./stalls/${kind}.js?v=133`)
+      loads[kind] = import(`./stalls/${kind}.js?v=134`)
         .then((m) => { if (typeof m.build === 'function') mods[kind] = m; return !!mods[kind]; })
         .catch((e) => { console.warn('摊位模块加载失败：', kind, e); return false; });
     }
@@ -19,7 +19,7 @@ export function preloadStalls(kinds = KINDS) {
 export const hasStall = (kind) => !!mods[kind];
 
 export async function weatherKit() {
-  const w = await import('./weathering.js?v=133');
+  const w = await import('./weathering.js?v=134');
   return { weatherMaterial: w.weatherMaterial };
 }
 

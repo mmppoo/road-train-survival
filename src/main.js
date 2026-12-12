@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=133';
+} from './data/catalog.js?v=134';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=133';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=133';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=133';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=133';
+} from './data/worldContent.js?v=134';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=134';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=134';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=134';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -149,10 +149,10 @@ import {
   useAutoDriveCard,
   useAutoLootCard,
   autoLootLeg,
-} from './engine/gameEngine.js?v=133';
-import { lobbyTick, lobbyAct, lobbySay, lobbyLatest, lobbyAgo, lobbyCarTag, lobbyDm, lobbyDmAct, dmThreads, dmRead, dmUnreadTotal, lobbyProfile, relLabel, lobbySyncQuests, lobbyQuestDone, lobbyRules, RULE_STATUS, lobbyRoadsideFor } from './engine/lobbyChat.js?v=133';
-import { GLOBAL_CHAT_INTERACTIVE } from './data/worldContent.js?v=133';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=133';
+} from './engine/gameEngine.js?v=134';
+import { lobbyTick, lobbyAct, lobbySay, lobbyLatest, lobbyAgo, lobbyCarTag, lobbyDm, lobbyDmAct, dmThreads, dmRead, dmUnreadTotal, lobbyProfile, relLabel, lobbySyncQuests, lobbyQuestDone, lobbyRules, RULE_STATUS, lobbyRoadsideFor } from './engine/lobbyChat.js?v=134';
+import { GLOBAL_CHAT_INTERACTIVE } from './data/worldContent.js?v=134';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=134';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -168,15 +168,15 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=133';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=133';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=133';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=133';
-import { icon } from './ui/icons.js?v=133';
-import { createEncounterUI, ROLL_KMH } from './ui/encounterUI.js?v=133';
-import { eventSceneFor } from './ui/eventScenes.js?v=133';
-import { SUPPLY_POOLS } from './data/heroItems.js?v=133';
-import { SEASONS, SEASON_START_DAY, SEASON_YEAR_DAYS, seasonOfDay, seasonDef } from './engine/seasons.js?v=133';
+} from './platform/platformBridge.js?v=134';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=134';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=134';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=134';
+import { icon } from './ui/icons.js?v=134';
+import { createEncounterUI, ROLL_KMH } from './ui/encounterUI.js?v=134';
+import { eventSceneFor } from './ui/eventScenes.js?v=134';
+import { SUPPLY_POOLS } from './data/heroItems.js?v=134';
+import { SEASONS, SEASON_START_DAY, SEASON_YEAR_DAYS, seasonOfDay, seasonDef } from './engine/seasons.js?v=134';
 
 initPlatform();
 
@@ -2266,6 +2266,7 @@ function renderCombatArena(stats) {
 
   elTerminal.innerHTML = `
     <div class="combat-arena">
+      ${viewportMode === 'live' && renderer.is3dActive() ? '' : `<div class="combat-banner-wrap compact"><img class="combat-banner-img" src="${c.banner}" alt="${c.enemyName}" /></div>`}
       <div class="combat-head ${hitFb ? 'hit-shake' : ''}">
         <div class="combat-top-row">
           <span class="combat-enemy-name">${c.enemyName}</span>
@@ -2351,7 +2352,7 @@ function renderCombatArena(stats) {
           </div>
         ` : ''}
 
-        <div class="combat-util-row">
+        <div class="combat-util-row" ${showCombatItems && totalItems > 0 ? 'hidden' : ''}>
           <button class="btn-secondary" id="btnCbFlee" style="flex:1;min-height:40px" ${run.fuel < 6 ? 'disabled' : ''}>拉烟撤退 (-6L油)</button>
           <button class="btn-secondary" id="btnCbAuto" style="flex:1;min-height:40px;border-color:rgba(121, 196, 242,0.5);color:#b4defa">${icon('bolt', 12)} 自动托管本战</button>
         </div>

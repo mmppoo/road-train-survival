@@ -7,7 +7,7 @@
 export function createCombatChase(THREE, { scene, ROAD_HALF }) {
   let C = null;                           // creatureGlb 模块
   let loading = null;
-  const load = () => (loading ||= import('./creatureGlb.js?v=133').then((m) => { C = m; }).catch((e) => console.warn('车战怪物模型加载失败：', e)));
+  const load = () => (loading ||= import('./creatureGlb.js?v=134').then((m) => { C = m; }).catch((e) => console.warn('车战怪物模型加载失败：', e)));
 
   let cfg = null;          // 当前车战 { key, faction, name, isBoss, intent, hpPct }
   let actors = [];         // { kind, g, api, offX, offZ, relZ, x, state, st, role, buggy }
@@ -444,6 +444,8 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
     if (eShield.visible) { const e = enemyCenter(); const m = main(); eShield.position.set(e.x, e.y, e.z); const r = m.buggy ? 2.6 : (m.api.height || 1.6) * 0.9; eShield.scale.set(r * (m.buggy ? 0.6 : 1), r * 0.7, r); eShieldMat.uniforms.uA.value = Math.min(1, enemyShieldT); eShieldMat.uniforms.uT.value = clock; }
     out.shake = shakeOut;
     out.active = !!cfg || !!dying;
+    // 没在车战时把这两盏灯整个关掉（亮度为 0 的灯每个像素照样要算，手机吃不消）
+    flash.visible = warn.visible = out.active || flashI > 0.05;
     // 车战时车贴着远离敌人的那侧路肩走（撞过去之后会被拉回来）
     out.homeX = cfg ? -side * (ROAD_HALF - 1.2) : null;
     return out;
