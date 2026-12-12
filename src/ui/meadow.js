@@ -80,8 +80,8 @@ void fieldPlace(out float x, out float z, out vec2 fld) {
     for (let i = 0; i < count; i++) {
       // 横向：一成长在路面上（路肩被草吞掉、裂缝里冒出一丛丛草），其余铺满两边
       const side = r() < 0.5 ? -1 : 1;
-      const onRoad = r() < 0.2;   // 两成长在被草吞掉的路边上
-      const d = onRoad ? 1.3 + r() * (ROAD_HALF - 1.3) : ROAD_HALF + Math.pow(r(), 0.8) * (R - ROAD_HALF);
+      const onRoad = r() < 0.12;   // 一成多长在被草吞掉的路边上
+      const d = onRoad ? 2.75 + r() * (ROAD_HALF - 2.75) : ROAD_HALF + Math.pow(r(), 0.8) * (R - ROAD_HALF);
       off[i * 2] = side * d; off[i * 2 + 1] = r() * LEN;
       rnd[i * 4] = r(); rnd[i * 4 + 1] = r(); rnd[i * 4 + 2] = r(); rnd[i * 4 + 3] = r();
     }
@@ -111,7 +111,7 @@ float crack = smoothstep(0.62, 0.78, mNoise(fld * 0.35 + 11.0));
 // 和路面着色里「被吞掉的边」用同一个噪声，草正好长在那片绿上
 vec2 rp = vec2(fx, W);
 float vn = mNoiseR(rp * vec2(0.9, 0.35)) * 0.9 + mNoiseR(rp * vec2(3.0, 1.4)) * 0.35;
-float shoulder = smoothstep(1.35, 2.0, abs(fx) + (vn - 0.6) * 1.1);
+float shoulder = smoothstep(2.8, 3.35, abs(fx) + (vn - 0.6) * 0.8);
 float edge = dRoad > 0.0 ? smoothstep(0.0, 1.2, dRoad) * 0.3 + 0.7 : shoulder * (0.55 + 0.35 * crack);
 float fade = 1.0 - smoothstep(uAhead + uLen * 0.5 - 28.0, uAhead + uLen * 0.5 - 2.0, -fz);   // 远处慢慢没入地面
 fade *= smoothstep(-28.0, -18.0, fz) * 0.6 + 0.4;

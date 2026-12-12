@@ -215,7 +215,7 @@ export function createDaylight(THREE, { scene, BGU }) {
           const tw = u * 1.6 + wave * 0.5;                    // 围巾在风里打着转：侧面、背面都看得见
           const w = bx * (1 - u * 0.3);
           // 侧风把它往一边吹开（从背后看是斜着飘出去的一条，不会挡住头）
-          sPos.setXYZ(i, w * Math.cos(tw) + wave * 0.07 * u * (0.4 + sp) + u * len * 0.55, w * Math.sin(tw) - u * u * len * droop + wave * 0.05 * u + u * len * 0.12 * sp, u * len * (0.45 + 0.4 * sp));
+          sPos.setXYZ(i, w * Math.cos(tw) + wave * 0.07 * u * (0.4 + sp) + u * len * 0.55, w * Math.sin(tw) - u * len * (0.26 + droop * u) + wave * 0.05 * u, /* 一直往下斜着飘，不会翘到头顶上 */ u * len * (0.45 + 0.4 * sp));
         }
         sPos.needsUpdate = true;
         scarfGeo.computeVertexNormals();

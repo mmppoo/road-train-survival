@@ -762,9 +762,9 @@ export async function createRoadScene3D(container, hooks = {}) {
         vec3 bleached = uBleachCol * (0.62 + 0.9 * rl);
         bleached = mix(bleached, diffuseColor.rgb * 1.6, smoothstep(0.45, 0.7, max(diffuseColor.r, diffuseColor.g) - diffuseColor.b + rl * 0.3) * 0.6);   // 黄色标线留着
         diffuseColor.rgb = mix(diffuseColor.rgb, bleached, uBleach);
-        // 路两边被草 / 雪吞掉：边沿参差不齐，偶尔有一块伸进路中间
+        // 路两边被草 / 雪吞掉：边沿参差不齐；左右两条车道（±2.3 米，障碍和补给都放在那）保持干净
         float vn = rvN(vRoadP * vec2(0.9, 0.35)) * 0.9 + rvN(vRoadP * vec2(3.0, 1.4)) * 0.35;
-        float verge = smoothstep(1.3, 1.95, abs(vRoadP.x) + (vn - 0.6) * 1.1) * uVergeOn;
+        float verge = smoothstep(2.75, 3.3, abs(vRoadP.x) + (vn - 0.6) * 0.8) * uVergeOn;
         vec3 vc = uVerge * (0.82 + 0.3 * rvN(vRoadP * 1.7));
         diffuseColor.rgb = mix(diffuseColor.rgb, vc, verge);`);
     };
@@ -2730,7 +2730,7 @@ export async function createRoadScene3D(container, hooks = {}) {
           riderTopRel = riderBox.max.y - vp0.y; riderXRel = (riderBox.min.x + riderBox.max.x) / 2 - vp0.x; riderBoxT = time;
         }
         const vp = vehicle.group.position;
-        rider = { x: vp.x + riderXRel + 0.06, y: vp.y + riderTopRel - 0.5, z: vp.z + 0.22 };   // 脖子后面
+        rider = { x: vp.x + riderXRel + 0.06, y: vp.y + riderTopRel - 0.62, z: vp.z + 0.24 };   // 脖子后面、肩膀上
       }
       daylight.update({ camera, heading, time, dayAmt, tv, km: drive.displayKm ?? run?.km ?? 0, speedMs, rider, overcast: weather === 'blizzard_spike' || weather === 'thunder_rain' ? 1 : 0, visibleArk: false });
       farLand.update({ camera, heading, carS, season: seasonId, dayAmt, tv, show: 1 });
@@ -2785,7 +2785,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
     // 出错后的保底：关后期、关投影、最低清晰度
     safeMode() { qual.level = 3; applyQuality(); renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } }); },
-    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, chase, daylight, getDay: () => ({ dayAmt, eerie }), renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
+    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, chase, daylight, getDay: () => ({ dayAmt, eerie }), skipReveal: () => { revealT = 0; }, renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
     setEncounter(enc) { stage.set(enc); },
     // 回合车战：c = { key, faction, name, isBoss, intent, hpPct } 或 null；beat = 一回合的结果
     setCombat(c) { chase?.set(c); },
