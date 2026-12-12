@@ -640,6 +640,7 @@ export const CHASSIS_UPGRADES = [
   { id: 'armor_plate',    phase: 'highway', name: '双层复合防爆装甲',   slot: 'body',   rarity: 'gold',   prepCostCash: 0, scrapCost: 32, armorBonus: 88, attackBonus: 14, warmthBonus: 12, desc: '【末日武装】全车包焊军规防爆钢板与防腐涂层，硬扛狙击弹与第三战区强酸雨。' },
   { id: 'reactive_armor', phase: 'highway', name: '爆裂反应复合重甲',   slot: 'react',  rarity: 'red',    prepCostCash: 0, scrapCost: 56, armorBonus: 130,attackBonus: 28, warmthBonus: 14, desc: '【顶级重甲】外挂军规爆反装甲模块，战损直降 25%，肉盾与冲锋神装！' },
   { id: 'emp_shield',     phase: 'highway', name: '磁暴法拉第护罩',     slot: 'elec',   rarity: 'gold',   prepCostCash: 0, scrapCost: 42, armorBonus: 32, attackBonus: 26, warmthBonus: 10, counterFactions: ['mech'], desc: '【末日黑科技】铜网电磁屏蔽层，免疫第 55 天太阳磁暴停摆并克制失控机甲。' },
+  { id: 'coolant',        phase: 'highway', name: '液氮循环冷却系统',   slot: 'cool',   rarity: 'gold',   prepCostCash: 0, scrapCost: 38, armorBonus: 10, attackBonus: 0,  warmthBonus: 0, coolBonus: 30, desc: '【末日武装】车底盘管加装液氮循环泵与隔热夹层：隔热冷却 +30，酷暑百度高温下车内仍能保持凉爽，车甲 +10。' },
   { id: 'nitro',          phase: 'highway', name: '极寒涡轮氮气增压',   slot: 'engine', rarity: 'red',    prepCostCash: 0, scrapCost: 50, armorBonus: 16, attackBonus: 42, warmthBonus: 8, speedBonus: 9, desc: '【末日黑科技】改装航空煤油涡轮增压，极寒冰雪上照样飙出残影，每日推进 +9km。' },
 ];
 
@@ -793,14 +794,20 @@ export const TRAILER_SYNERGIES = [
   { id: 'syn_brotherhood', pair: ['tr_tavern', 'tr_barracks'],   name: '死忠铁卫', color: '#f59e0b', attackBonus: 50, moraleLock: true, desc: '酒馆×兵营铁血士气：战力 +50，车队士气锁底 78 永不叛变！' },
 ];
 
+// 天灾按四季排（第几天触发）。outsideTemp 是城区那天大概的气温，用来显示；真实气温由 seasons.js 的季节曲线算。
+// check：没准备好就吃亏 —— heater 柴暖、tires 雪地胎、armor 复合装甲、cool 冷却能力、emp 法拉第护罩
 export const DISASTER_TIMELINE = [
-  { day: 8,  name: '骤雪断电',     outsideTemp: -42, desc: '全城电网彻底崩溃，暴风雪封死高架，货币沦为废纸。' },
-  { day: 14, name: '冻雨冰封',     outsideTemp: -52, desc: '冻雨砸在车顶结出厚冰，低趴未改悬架与无柴暖的车辆危机重重。' },
-  { day: 20, name: '零下六十度极寒',outsideTemp: -62, desc: '第一波灭世寒潮降临，普通柴油挂蜡，弱小车队成片熄火。' },
-  { day: 30, name: '强酸雨走廊',   outsideTemp: -54, desc: '重工业区化工厂泄露，腐蚀酸雪狂啃无防爆装甲车身。' },
-  { day: 42, name: '血雾异变潮',   outsideTemp: -60, desc: '冻土升起暗红雾气，变异兽群与冻尸开始成群围猎车灯。' },
-  { day: 55, name: '太阳磁暴停摆', outsideTemp: -65, desc: '强地磁暴摧毁未防护电子元件，法拉第护罩与柴油机械封神。' },
-  { day: 68, name: '极夜永冻',     outsideTemp: -72, desc: '太阳彻底消失于地平线，唯有赤道一号热能方舟仍亮着灯塔。' },
+  { day: 8,  season: 'winter', name: '骤雪断电',       outsideTemp: -42,  desc: '全城电网彻底崩溃，暴风雪封死高架，货币沦为废纸。' },
+  { day: 14, season: 'winter', name: '冻雨冰封',       outsideTemp: -66,  desc: '冻雨砸在车顶结出厚冰，低趴未改悬架与无柴暖的车辆危机重重。' },
+  { day: 19, season: 'winter', name: '零下百度灭世寒潮', outsideTemp: -90, check: 'heater', desc: '寒潮跌破零下九十度，普通柴油挂蜡结块，没有柴暖的车成片熄火。' },
+  { day: 26, season: 'spring', name: '冰河崩解春汛',   outsideTemp: -75,  check: 'tires', desc: '冻了一冬的河面同时炸裂，洪水漫过公路，没换雪地胎的车陷进泥里。' },
+  { day: 30, season: 'spring', name: '强酸融雪',       outsideTemp: -5,   check: 'armor', desc: '化工区的积雪化成酸水顺路流淌，狂啃没有防爆装甲的车身。' },
+  { day: 36, season: 'summer', name: '焦土热浪',       outsideTemp: 68,   desc: '太阳磁暴后的反常高温到来，路面沥青开始冒泡，车内空调全线告急。' },
+  { day: 39, season: 'summer', name: '赤日灼城',       outsideTemp: 98,   check: 'cool', desc: '城区外温逼近一百度，越往南越热。隔热冷却不够的车被活活烤坏。' },
+  { day: 44, season: 'summer', name: '太阳磁暴停摆',   outsideTemp: 75,   check: 'emp', desc: '强地磁暴摧毁未防护电子元件，法拉第护罩与柴油机械封神。' },
+  { day: 49, season: 'autumn', name: '灰烬风暴',       outsideTemp: 23,   desc: '热浪烧尽的森林化成灰，铺天盖地压下来，能见度不到十米。' },
+  { day: 53, season: 'autumn', name: '血雾异变潮',     outsideTemp: -34,  desc: '冻土升起暗红雾气，变异兽群与冻尸开始成群围猎车灯。' },
+  { day: 58, season: 'winter', name: '极夜永冻',       outsideTemp: -67,  desc: '第二个寒冬比第一个更冷，太阳消失在地平线下，唯有赤道方舟仍亮着灯塔。' },
 ];
 
 export const MILEAGE_PASS = [
@@ -1036,6 +1043,7 @@ export const VEHICLE_ULTIMATES = {
 export const HIGHWAY_WEATHERS = [
   {
     id: 'clear_ice',
+    seasons: ['winter', 'spring', 'autumn'],
     name: '晴朗冰原',
     color: '#38bdf8',
     tempDelta: 4,
@@ -1047,6 +1055,7 @@ export const HIGHWAY_WEATHERS = [
   },
   {
     id: 'blizzard_spike',
+    seasons: ['winter'],
     name: '暴雪极寒峰',
     color: '#93c5fd',
     tempDelta: -10,
@@ -1058,6 +1067,7 @@ export const HIGHWAY_WEATHERS = [
   },
   {
     id: 'blood_moon',
+    seasons: ['winter', 'spring', 'summer', 'autumn'],
     name: '血月异变潮',
     color: '#f43f5e',
     tempDelta: -4,
@@ -1069,6 +1079,7 @@ export const HIGHWAY_WEATHERS = [
   },
   {
     id: 'emp_fog',
+    seasons: ['winter', 'summer', 'autumn'],
     name: '磁暴极光雾',
     color: '#c084fc',
     tempDelta: -2,
@@ -1080,6 +1091,7 @@ export const HIGHWAY_WEATHERS = [
   },
   {
     id: 'caravan_fair',
+    seasons: ['winter', 'spring', 'summer', 'autumn'],
     name: '冰原商队大集',
     color: '#f59e0b',
     tempDelta: 2,
@@ -1088,6 +1100,79 @@ export const HIGHWAY_WEATHERS = [
     shopDisc: 0.2,
     lootMult: 1,
     desc: '北方大商队沿途扎营！今日【废土五大商店】全商品额外再打 8 折（可与声望叠加）！',
+  },
+  // —— 四季专属天气 ——
+  {
+    id: 'thaw_flood',
+    seasons: ['spring'],
+    name: '春汛融雪',
+    color: '#5eead4',
+    tempDelta: 3,
+    speedDelta: -5,
+    fuelMult: 1.08,
+    shopDisc: 0,
+    lootMult: 1.2,
+    desc: '河道涨水漫上公路，推进 -5km、油耗 +8%；冲上岸的残骸里能多翻出 20% 物资。',
+  },
+  {
+    id: 'spring_sun',
+    seasons: ['spring', 'autumn'],
+    name: '回暖晴天',
+    color: '#86efac',
+    tempDelta: 6,
+    speedDelta: 5,
+    fuelMult: 0.9,
+    shopDisc: 0,
+    lootMult: 1,
+    desc: '难得的好太阳，外界 +6℃，推进 +5km、油耗 -10%。',
+  },
+  {
+    id: 'scorch_sun',
+    seasons: ['summer'],
+    name: '烈日焦阳',
+    color: '#fb923c',
+    tempDelta: 9,
+    speedDelta: 0,
+    fuelMult: 1.12,
+    shopDisc: 0,
+    lootMult: 1,
+    desc: '万里无云，外界再 +9℃、空调油耗 +12%。隔热不够的车今天最好夜里潜行赶路。',
+  },
+  {
+    id: 'thunder_rain',
+    seasons: ['summer'],
+    name: '雷暴骤雨',
+    color: '#60a5fa',
+    tempDelta: -16,
+    speedDelta: -3,
+    fuelMult: 1.0,
+    shopDisc: 0,
+    lootMult: 1,
+    desc: '酷暑里难得的一场大雨，外界 -16℃，车里终于能喘口气；雷暴让推进 -3km。',
+  },
+  {
+    id: 'dust_wind',
+    seasons: ['summer', 'autumn'],
+    name: '热风沙暴',
+    color: '#d6a35c',
+    tempDelta: 5,
+    speedDelta: -7,
+    fuelMult: 1.1,
+    shopDisc: 0,
+    lootMult: 1.3,
+    desc: '滚烫的风卷着沙土，推进 -7km、外界 +5℃；风沙刮开的废墟里能多翻出 30% 物资。',
+  },
+  {
+    id: 'ash_fall',
+    seasons: ['autumn'],
+    name: '灰烬落雪',
+    color: '#a8a29e',
+    tempDelta: -6,
+    speedDelta: -2,
+    fuelMult: 1.0,
+    shopDisc: 0.1,
+    lootMult: 1,
+    desc: '烧尽的灰和初雪一起落下，外界 -6℃；流浪商人趁着天色出摊，商店 9 折。',
   },
 ];
 

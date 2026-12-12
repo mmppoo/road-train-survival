@@ -42,7 +42,7 @@ export const HERO_COATS = [
 
 // ---------- 消耗品（吃食、医疗） ----------
 // 效果字段：food 口粮天数、morale 士气、heal 人物回血（打架时也能吃）、med 车上药品、warmDays/warm 几天内车里更暖、
-// cleanse 清掉打架时的冻伤减速、adrenaline 打架时倒地自动爬起一次
+// cleanse 清掉打架时的冻伤减速、adrenaline 打架时倒地自动爬起一次、cool/coolDays 几天内隔热冷却 +（酷暑用）
 export const CONSUMABLES = [
   // 吃食
   { id: 'c_biscuit',  cat: 'food', name: '压缩饼干',   rarity: 'blue',   food: 2, desc: '口粮 +2 天。' },
@@ -64,6 +64,11 @@ export const CONSUMABLES = [
   { id: 'c_medkit',   cat: 'med', name: '军用急救包', rarity: 'gold',   heal: 70, med: 1, desc: '人物回血 70，车上药品 +1。' },
   { id: 'c_antibio',  cat: 'med', name: '抗生素',     rarity: 'gold',   med: 2, morale: 4, desc: '车上药品 +2（给车队治病）。' },
   { id: 'c_adrenal',  cat: 'med', name: '肾上腺素针', rarity: 'red',    heal: 40, adrenaline: true, desc: '回血 40；这场打架倒地时自动爬起来一次。' },
+  // 玄物：路边玄门商人才有的东西，扛寒暑的硬通货（cool/coolDays：几天内隔热冷却 +）
+  { id: 'c_icecore',   cat: 'arcane', name: '玄冰灵核', rarity: 'red',    cool: 22, coolDays: 3, desc: '极北冰渊里凝出的灵核，放进车里三天，隔热冷却 +22，酷暑里车内凉下来二十多度。' },
+  { id: 'c_frostlotus',cat: 'arcane', name: '冰魄雪莲', rarity: 'gold',   heal: 50, cool: 12, coolDays: 2, cleanse: true, desc: '人物回血 50；两天内隔热冷却 +12。' },
+  { id: 'c_suncore',   cat: 'arcane', name: '炎阳火种', rarity: 'red',    warm: 9, warmDays: 3, morale: 8, desc: '封在琉璃里的一点太阳真火：三天内车里 +9℃，士气 +8。' },
+  { id: 'c_jadedew',   cat: 'arcane', name: '回春玉露', rarity: 'red',    heal: 80, morale: 18, med: 1, desc: '人物回血 80，士气 +18，车上药品 +1。' },
 ];
 
 // ---------- 床被（铺在车里，长期生效，按车的大小有铺位上限） ----------
@@ -122,20 +127,20 @@ export const ROAD_MONSTERS = [
 ];
 export const MIMIC_CHANCE = 0.22;
 
-// ---------- 路边摊（六家，其中四家是怪物开的） ----------
+// ---------- 路边摊（六家玄门摊位，其中四家是妖物开的） ----------
 // stock：可能上架的货（每次路过随机摆 4 样）；price：[货币, 基础价]；货币 scrap 废铁、goldLoot 黄金、bioCrystals 晶核、techChips 芯片、food 口粮
 export const ROADSIDE_SHOPS = [
-  { id: 'rs_yeti',  prop: 'shop_yeti',  merchant: 'yeti_merchant', name: '雪人杂货铺',   desc: '毛茸茸的老板只收废铁和腊肉，嗓门大，货实在。',
-    stock: [['c_biscuit', 'scrap', 8], ['c_spam', 'scrap', 14], ['c_sausage', 'scrap', 15], ['c_noodle', 'scrap', 7], ['b_quilt', 'scrap', 40], ['b_wool', 'goldLoot', 4], ['b_blanket', 'scrap', 22], ['c_pear', 'scrap', 6]] },
-  { id: 'rs_rat',   prop: 'shop_rat',   merchant: 'rat_doctor',    name: '鼠王地下药铺', desc: '戴单片眼镜的大老鼠，药是真的，价也是真的黑。',
-    stock: [['c_bandage', 'scrap', 9], ['c_frostgel', 'scrap', 10], ['c_painkill', 'bioCrystals', 1], ['c_splint', 'bioCrystals', 1], ['c_medkit', 'goldLoot', 3], ['c_antibio', 'goldLoot', 3], ['c_adrenal', 'bioCrystals', 4]] },
-  { id: 'rs_scrap', prop: 'shop_scrap', merchant: 'scrap_bot',     name: '废件摊机器人', desc: '显像管脑袋的拼装机器人，收芯片，卖各车的升级碎片。',
+  { id: 'rs_yeti',  prop: 'shop_yeti',  merchant: 'yeti_merchant', name: '冰渊雪妖坊',   desc: '从极北冰渊走出来的雪妖，背着一整座冰窖出摊。只收废铁和腊肉，玄冰灵核只卖有缘人。',
+    stock: [['c_icecore', 'goldLoot', 6], ['c_suncore', 'goldLoot', 5], ['c_biscuit', 'scrap', 8], ['c_spam', 'scrap', 14], ['c_sausage', 'scrap', 15], ['c_noodle', 'scrap', 7], ['b_quilt', 'scrap', 40], ['b_wool', 'goldLoot', 4], ['b_blanket', 'scrap', 22], ['c_pear', 'scrap', 6]] },
+  { id: 'rs_rat',   prop: 'shop_rat',   merchant: 'rat_doctor',    name: '鼠王丹房',     desc: '戴单片眼镜的鼠王守着一座炼丹炉，丹是真的，价也是真的黑。',
+    stock: [['c_frostlotus', 'bioCrystals', 3], ['c_jadedew', 'goldLoot', 6], ['c_bandage', 'scrap', 9], ['c_frostgel', 'scrap', 10], ['c_painkill', 'bioCrystals', 1], ['c_splint', 'bioCrystals', 1], ['c_medkit', 'goldLoot', 3], ['c_antibio', 'goldLoot', 3], ['c_adrenal', 'bioCrystals', 4]] },
+  { id: 'rs_scrap', prop: 'shop_scrap', merchant: 'scrap_bot',     name: '天工机巧阁',   desc: '显像管脑袋的机关傀儡，周身悬着一圈齿轮法阵。收芯片，卖各车的升级碎片。',
     stock: [['shard:any', 'techChips', 1], ['shard:any', 'scrap', 30], ['shard:pixel', 'techChips', 3], ['shard:current', 'scrap', 24], ['ticket', 'techChips', 2]] },
-  { id: 'rs_fog',   prop: 'shop_fog',   merchant: 'fog_pawn',      name: '雾中当铺',     desc: '看不清脸的掌柜，只收黄金和晶核，什么稀罕东西都有。',
-    stock: [['ticket', 'goldLoot', 2], ['ticket3', 'goldLoot', 5], ['w:random', 'goldLoot', 6], ['coat:random', 'goldLoot', 6], ['c_feast', 'bioCrystals', 4], ['b_stove', 'goldLoot', 8], ['it_autodrive', 'goldLoot', 2]] },
-  { id: 'rs_cook',  prop: 'shop_cook',  merchant: null,            name: '流浪炊车',     desc: '一口大锅，一锅热汤，老板是个话不多的老头。',
-    stock: [['c_hotpot', 'scrap', 22], ['c_cocoa', 'scrap', 10], ['c_ginger', 'scrap', 12], ['c_noodle', 'scrap', 6], ['c_feast', 'goldLoot', 4], ['c_jerky', 'scrap', 9], ['c_choco', 'scrap', 12]] },
-  { id: 'rs_army',  prop: 'shop_army',  merchant: null,            name: '军需倒爷帐篷', desc: '退役军需官倒卖库存：大衣、睡袋、行军床。',
+  { id: 'rs_fog',   prop: 'shop_fog',   merchant: 'fog_pawn',      name: '雾隐当铺',     desc: '掌柜的脸藏在雾里，身后是一道不知通向哪里的光门。只收黄金和晶核，什么稀罕东西都有。',
+    stock: [['c_icecore', 'bioCrystals', 5], ['c_jadedew', 'bioCrystals', 4], ['ticket', 'goldLoot', 2], ['ticket3', 'goldLoot', 5], ['w:random', 'goldLoot', 6], ['coat:random', 'goldLoot', 6], ['c_feast', 'bioCrystals', 4], ['b_stove', 'goldLoot', 8], ['it_autodrive', 'goldLoot', 2]] },
+  { id: 'rs_cook',  prop: 'shop_cook',  merchant: null,            name: '灶神炊车',     desc: '一口青铜古鼎煨着热汤，老头一句话不说，鼎下的火据说从来没灭过。',
+    stock: [['c_suncore', 'goldLoot', 5], ['c_hotpot', 'scrap', 22], ['c_cocoa', 'scrap', 10], ['c_ginger', 'scrap', 12], ['c_noodle', 'scrap', 6], ['c_feast', 'goldLoot', 4], ['c_jerky', 'scrap', 9], ['c_choco', 'scrap', 12]] },
+  { id: 'rs_army',  prop: 'shop_army',  merchant: null,            name: '玄甲军需营',   desc: '退役军需官守着一座刻满符纹的帐篷，倒卖库存：大衣、睡袋、行军床。',
     stock: [['coat:army', 'scrap', 45], ['coat:down', 'goldLoot', 5], ['coat:heated', 'goldLoot', 6], ['b_cot', 'scrap', 18], ['b_sleepbag', 'goldLoot', 4], ['b_mattress', 'scrap', 32], ['w:baton', 'scrap', 40], ['w:spear', 'scrap', 42]] },
 ];
 

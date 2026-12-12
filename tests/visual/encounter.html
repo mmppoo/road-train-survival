@@ -18,11 +18,11 @@
 -->
 <div class="cell" id="cell"><canvas id="vehicleCanvas"></canvas></div>
 <script type="module">
-import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=131';
-import * as G from '../../src/engine/gameEngine.js?v=131';
-import * as H from '../../src/engine/heroEngine.js?v=131';
-import { eventSceneFor } from '../../src/ui/eventScenes.js?v=131';
-import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=131';
+import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=132';
+import * as G from '../../src/engine/gameEngine.js?v=132';
+import * as H from '../../src/engine/heroEngine.js?v=132';
+import { eventSceneFor } from '../../src/ui/eventScenes.js?v=132';
+import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=132';
 const p = new URLSearchParams(location.search);
 const cell = document.getElementById('cell');
 if (p.get('size')) { const [w, h] = p.get('size').split('x').map(Number); cell.style.width = w + 'px'; cell.style.height = h + 'px'; }
@@ -65,7 +65,7 @@ window.__step = (sec, forceState) => {
 };
 window.__cap = () => {
   const d = sc.debug();
-  d.renderer.render(d.scene, d.camera);
+  d.renderNow ? d.renderNow() : d.renderer.render(d.scene, d.camera);
   const c = document.createElement('canvas'); c.width = d.renderer.domElement.width; c.height = d.renderer.domElement.height;
   c.getContext('2d').drawImage(d.renderer.domElement, 0, 0);
   return c.toDataURL('image/jpeg', 0.86);

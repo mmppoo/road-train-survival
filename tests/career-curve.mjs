@@ -2,6 +2,11 @@
 // v4.0 机器人深度长线游玩测试（500+ 局模拟 + 100小时+ 游玩时长与难度曲线量化验证）
 // 模拟真实玩家从零开号 → 征服灾变 0→10 级 → 收集 12 车 / 24 分支 / 12 T3 / 6 故事链 / 16 怪图鉴与大师 / 12 科技树 / 14 结局 / 无尽极夜深渊！
 import assert from 'node:assert/strict';
+// SEED=数字：固定随机数，前后改动可以对比（不设就是真随机）
+if (process.env.SEED) {
+  let a = Number(process.env.SEED) >>> 0;
+  Math.random = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 import {
   ORIGINS,
   GOLDEN_FINGERS,
@@ -55,9 +60,9 @@ import {
   isOriginUnlocked,
 } from '../src/engine/gameEngine.js';
 
-import { botResolveLeg } from '../src/ui/encounterUI.js?v=131';
-import { rollSupplyPool } from '../src/engine/heroEngine.js?v=131';
-import { HERO_WEAPONS, HERO_COATS, BEDDING } from '../src/data/heroItems.js?v=131';
+import { botResolveLeg } from '../src/ui/encounterUI.js?v=132';
+import { rollSupplyPool } from '../src/engine/heroEngine.js?v=132';
+import { HERO_WEAPONS, HERO_COATS, BEDDING } from '../src/data/heroItems.js?v=132';
 
 function assertHealthy(run, meta, tag) {
   const nums = ['hoursLeft', 'day', 'km', 'cash', 'armor', 'fuel', 'food', 'scrap', 'med', 'morale', 'goldLoot', 'bioCrystals', 'techChips'];
@@ -170,7 +175,14 @@ function playOneRun(meta, { originId, fingerId, carId, ascension, tryEndless = f
     }
 
     // 焊装武装 & 挂车厢
-    const milMods = CHASSIS_UPGRADES.filter((u) => u.phase === 'highway' && !run.installedUpgrades.includes(u.id));
+    // 真人看得到「距酷暑 N 天」的提示：酷暑前几天优先焊液氮冷却
+    let milMods = CHASSIS_UPGRADES.filter((u) => u.phase === 'highway' && !run.installedUpgrades.includes(u.id));
+    const sea = computeVehicleStats(run, meta).season;
+    if (sea && ((sea.nextId === 'summer' && sea.daysToNext <= 5) || sea.id === 'summer')) milMods = [...milMods.filter((u) => u.id === 'coolant'), ...milMods.filter((u) => u.id !== 'coolant')];
+    // 酷暑里车内太热、又有夜行这一招：切到熄灯潜行赶路
+    if (sea?.id === 'summer' && computeVehicleStats(run, meta).heatRisk && run.stance !== 'stealth') run.stance = 'stealth';
+    if (sea && sea.id !== 'summer' && run.stance === 'stealth' && run.__heatStealth) run.stance = 'cruise';
+    if (sea?.id === 'summer' && run.stance === 'stealth') run.__heatStealth = true;
     if (milMods.length > 0 && run.scrap >= milMods[0].scrapCost) {
       installChassisUpgrade(run, meta, milMods[0].id);
       humanSec += 8;
@@ -290,6 +302,11 @@ let maxEndlessKm = 0;
 const bestKmAtAsc = {};
 const doneAt = {};
 const powAt = {};
+const winDays = [], loseDays = [];
+let firstSummer = null, summerRuns = 0;
+const seasonDeathCount = {};
+const deathCause = {};
+const pct = (a, q) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
 for (let r = 0; r < N_RUNS; r++) {
   const targetAsc = (r % 5 === 4 && careerMeta.maxAscensionUnlocked >= 3)
     ? Math.max(0, careerMeta.maxAscensionUnlocked - 2)
@@ -314,6 +331,11 @@ for (let r = 0; r < N_RUNS; r++) {
   ascTries[targetAsc] = (ascTries[targetAsc] || 0) + 1;
   if (process.env.TRACE && (r < 8 || r >= Number(process.env.TRACE))) console.error('第', r + 1, '局', pickCar, finger.id, origin.id, '灾变', targetAsc, res.run.ending?.victory ? '通关' : '死于' + res.run.km + 'km', '战力', computeVehicleStats(res.run, careerMeta).combatPower, '死因', res.run.lastDamageSource, res.run.ending?.id, '士气', res.run.morale, '车甲', res.run.armor, '外温', computeVehicleStats(res.run, careerMeta).outsideTemp, '车内', computeVehicleStats(res.run, careerMeta).insideTemp, '油', res.run.fuel, '粮', res.run.food);
   const won = !!res.run.ending?.victory;
+  (won ? winDays : loseDays).push(res.run.day || 0);
+  if (firstSummer === null && (res.run.day || 0) >= 33) firstSummer = { 局: r + 1, 小时: Math.round(careerHumanSec / 360) / 10, 阶位: res.run.t3Unlocked ? 'T3' : res.run.evolved ? 'T2' : 'T1', 车: res.run.carId };
+  if ((res.run.day || 0) >= 33) summerRuns++;
+  if (res.run.seasonDeaths) for (const [k, v] of Object.entries(res.run.seasonDeaths)) seasonDeathCount[k] = (seasonDeathCount[k] || 0) + v;
+  if (!won && res.run.lastDamageSource) deathCause[res.run.lastDamageSource] = (deathCause[res.run.lastDamageSource] || 0) + 1;
   if (won && firstWinRun === null) firstWinRun = r + 1;
   if (won && ascFirstClear[targetAsc] === undefined) ascFirstClear[targetAsc] = r + 1;
   if (!won) {
@@ -362,6 +384,11 @@ console.log(JSON.stringify({
   各级灾变第几局首次通关: ascFirstClear,
   各级灾变尝试局数: ascTries,
   最高解锁灾变: careerMeta.maxAscensionUnlocked,
+  通关用了几天: { 最快: pct(winDays, 0), 中位: pct(winDays, 0.5), 九成以内: pct(winDays, 0.9), 最慢: pct(winDays, 1) },
+  战败时第几天: { 中位: pct(loseDays, 0.5), 最慢: pct(loseDays, 1) },
+  战败死因: deathCause,
+  第一次遇到酷暑: firstSummer,
+  遇到酷暑的局数: summerRuns,
   到达小时数时是第几局: hoursAt,
   最长连续没有新解锁的局数: longestDrought,
   发生在第几局: longestDroughtAt,

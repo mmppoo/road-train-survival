@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>玄门摊位 · 单独检查页</title>
+<style>
+  html, body { margin: 0; background: #05070b; }
+  #view { width: 750px; height: 500px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<script type="module">
+// 用法：stall.html?kind=shop_yeti&orbit=30&dist=9&h=3&fx=1&season=winter
+//   orbit：绕摊子转的角度（0 = 正对摊子开口，正数往左转）；dist 距离；h 镜头高度；fx=1 加法阵光柱；season=summer 收起积雪
+// 截图：await window.__cap('文件名.jpg') → 发到本地 127.0.0.1:8777，存进草稿目录 shots/
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { createPostFx } from '../../src/ui/postFx.js?v=132';
+import { preloadStalls, buildStall } from '../../src/ui/stallLoader.js?v=132';
+import { buildXuanFx } from '../../src/ui/xuanFx.js?v=132';
+
+const p = new URLSearchParams(location.search);
+const kind = p.get('kind') || 'shop_yeti';
+const W = 750, H = 500;
+const el = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+el.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b1220');
+scene.fog = new THREE.FogExp2('#16202e', 0.02);
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 500);
+scene.add(camera);
+// 和游戏里差不多的夜间光照：冷色天光 + 月光投影
+scene.add(new THREE.HemisphereLight('#5d7696', '#1a1f26', 0.55));
+const moon = new THREE.DirectionalLight('#9fb6d6', 0.6);
+moon.position.set(-8, 14, 6); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
+Object.assign(moon.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 });
+scene.add(moon);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#c9d6e2', roughness: 0.92 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+await preloadStalls([kind]);
+await new Promise((r) => setTimeout(r, 300));
+const api = buildStall(THREE, kind);
+if (!api) { document.body.insertAdjacentHTML('beforeend', '<p style="color:#f88">摊位模块没加载成功，看控制台</p>'); }
+else {
+  api.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(api.group);
+  if (p.get('season')) api.setSeason(p.get('season'));
+}
+let fx = null;
+if (p.get('fx') === '1') { fx = buildXuanFx(THREE, kind); scene.add(fx.group); }
+const post = await createPostFx(THREE, renderer, scene, camera, {});
+post.setSize(W, H);
+post.setGrade({ contrast: 1.1, saturation: 0.9, shadowTint: [0.42, 0.48, 0.6], highTint: [0.52, 0.54, 0.58], vignette: 0.45, bloom: 0.6, heat: 0, frost: 0, exposure: 1.08 }, true);
+
+function placeCam() {
+  const a = (+(p.get('orbit') || 25)) * Math.PI / 180, d = +(p.get('dist') || 9), h = +(p.get('h') || 3);
+  // 摊位开口朝局部 +X：orbit=0 就是正对开口
+  camera.position.set(Math.cos(a) * d, h, Math.sin(a) * d);
+  camera.lookAt(0, +(p.get('ly') || 1.6), 0);
+}
+let t = 0, last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  placeCam();
+  api?.update(dt, t); fx?.update(dt, t, 1);
+  post.render(dt, t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__stall = api;
+window.__info = () => { let meshes = 0, tris = 0; api?.group.traverse((o) => { if (o.isMesh) { meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return { meshes, tris: Math.round(tris), size: api && [api.depth, api.height, api.width] }; };
+window.__cap = async (name = kind + '.jpg') => { post.render(0, t); const url = renderer.domElement.toDataURL('image/jpeg', 0.9); await fetch('http://127.0.0.1:8777', { method: 'POST', body: name + '|' + url }); return name; };
+window.__ready = true;
+</script>
+</body>
+</html>

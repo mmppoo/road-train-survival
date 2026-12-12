@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=131';
+} from './data/catalog.js?v=132';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=131';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=131';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=131';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=131';
+} from './data/worldContent.js?v=132';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=132';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=132';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=132';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -123,6 +123,7 @@ import {
   dismissPendingEvent,
   getWorldChronicleState,
   refreshGlobalChat,
+  applyRedLight,
   sendGlobalChatAction,
   interactGlobalChatPost,
   getNpcConversation,
@@ -147,8 +148,9 @@ import {
   useAutoDriveCard,
   useAutoLootCard,
   autoLootLeg,
-} from './engine/gameEngine.js?v=131';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=131';
+} from './engine/gameEngine.js?v=132';
+import { lobbyTick, lobbyAct, lobbySay, lobbyLatest, lobbyAgo, lobbyCarTag } from './engine/lobbyChat.js?v=132';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=132';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -164,14 +166,15 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=131';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=131';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=131';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=131';
-import { icon } from './ui/icons.js?v=131';
-import { createEncounterUI, ROLL_KMH } from './ui/encounterUI.js?v=131';
-import { eventSceneFor } from './ui/eventScenes.js?v=131';
-import { SUPPLY_POOLS } from './data/heroItems.js?v=131';
+} from './platform/platformBridge.js?v=132';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=132';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=132';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=132';
+import { icon } from './ui/icons.js?v=132';
+import { createEncounterUI, ROLL_KMH } from './ui/encounterUI.js?v=132';
+import { eventSceneFor } from './ui/eventScenes.js?v=132';
+import { SUPPLY_POOLS } from './data/heroItems.js?v=132';
+import { SEASONS, SEASON_START_DAY, SEASON_YEAR_DAYS, seasonOfDay, seasonDef } from './engine/seasons.js?v=132';
 
 initPlatform();
 
@@ -263,6 +266,22 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
     renderHud();
   },
   // 路上的弃车、路障、雪堆、冰面：撞上掉车甲，躲开记一笔，到站结算
+  onRoadSignal: (ev) => {
+    if (!run || !activeJourney) return null;
+    if (ev.type === 'ran') {
+      const r = applyRedLight(run, meta, { ran: true });
+      haptic('heavy'); SFX.hit?.(); renderHud(); persistState();
+      showToast('闯了红灯。后座好像多了一个人。');
+      return r;
+    }
+    if (ev.type === 'waited') {
+      const r = applyRedLight(run, meta, { ran: false, count: ev.count });
+      haptic('light'); renderHud(); persistState();
+      return r;
+    }
+    if (ev.type === 'red') { haptic('medium'); showToast('前方红灯：踩住刹车，停在停止线后面'); }
+    return null;
+  },
   onRoadHazard: (ev) => {
     if (!run || !activeJourney) return null;
     if (ev.hit) {
@@ -651,7 +670,7 @@ function startHomeFxCanvas() {
     const g = ctx.createLinearGradient(0, 0, cv.width, cv.height * 0.42);
     const pulse = 0.09 + Math.sin(t * 0.9) * 0.04;
     g.addColorStop(0, `rgba(16, 185, 129, ${pulse})`);
-    g.addColorStop(0.5, `rgba(56, 189, 248, ${pulse * 1.2})`);
+    g.addColorStop(0.5, `rgba(121, 196, 242, ${pulse * 1.2})`);
     g.addColorStop(1, 'rgba(139, 92, 246, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, cv.width, cv.height * 0.45);
@@ -677,7 +696,7 @@ function startHomeFxCanvas() {
         e.x = cv.width * (0.2 + Math.random() * 0.6);
       }
       ctx.beginPath();
-      ctx.fillStyle = `rgba(251, 191, 36, ${e.a})`;
+      ctx.fillStyle = `rgba(229, 162, 62, ${e.a})`;
       ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
       ctx.fill();
     }
@@ -695,7 +714,7 @@ function openDiamondModal() {
         <div class="sheet-handle"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
           <div>
-            <div class="event-speaker">DIAMOND VAULT // 钻石补给站</div>
+            <div class="event-speaker">钻石补给站</div>
             <h3 class="modal-title" style="margin:2px 0 0">当前持有：${icon('diamond', 15)} ${meta.diamonds || 0} 钻石</h3>
           </div>
           <button id="btnCloseDiaX" class="ios-icon-btn">${icon('close', 16)}</button>
@@ -705,7 +724,7 @@ function openDiamondModal() {
           每世结算、达成成就与里程碑均可免费获得大量钻石。
         </div>
         <div class="option-list" style="margin-bottom:12px">
-          <div class="list-card" style="border-color:rgba(56,189,248,0.55)">
+          <div class="list-card" style="border-color:rgba(121, 196, 242,0.55)">
             <div class="list-card-info">
               <div class="list-card-title">${icon('play', 12)} 激励补给 · 免费领 80 钻石</div>
               <div class="list-card-desc">观看本地 3 秒激励视频（海外月卡免看直领），助你抢先解锁心仪出身/金手指</div>
@@ -713,14 +732,14 @@ function openDiamondModal() {
             <button id="btnAdDiamond" class="small-action-btn">+80 钻</button>
           </div>
           ${isHybrid ? `
-            <div class="list-card" style="border-color:rgba(245,158,11,0.65)">
+            <div class="list-card" style="border-color:rgba(229, 162, 62,0.65)">
               <div class="list-card-info">
                 <div class="list-card-title">${icon('crown', 12)} 极寒首充大礼包（海外演示 $0.99）</div>
                 <div class="list-card-desc">立得 320 钻石 + 绝密黑盒钥匙 ×2</div>
               </div>
               <button class="small-action-btn" data-iap-dia="320" data-iap-bb="2">$0.99</button>
             </div>
-            <div class="list-card" style="border-color:rgba(192,132,252,0.65)">
+            <div class="list-card" style="border-color:rgba(181, 156, 240,0.65)">
               <div class="list-card-info">
                 <div class="list-card-title">${icon('diamond', 12)} 车神钻石箱（海外演示 $4.99）</div>
                 <div class="list-card-desc">立得 1,280 钻石（一步解锁神话金手指或顶级豪车资格）</div>
@@ -807,7 +826,7 @@ function openSimulatedAdModal({ reason, onComplete }) {
     elModal.innerHTML = `
       <div class="modal-box">
         <div class="sheet-handle"></div>
-        <div class="event-speaker">REWARDED VIDEO // 本地 3 秒速播预览</div>
+        <div class="event-speaker">本地 3 秒速播预览</div>
         <h3 class="modal-title">${reason}</h3>
         <p class="event-text">上线 TapTap H5 或海外 App Store 时此处拉起原生激励视频；开通海外「免广告月卡」后全部奖励免看直领。</p>
         <div style="text-align:center;font-family:var(--font-mono);font-size:19px;color:var(--amber-hi);margin:10px 0;">
@@ -853,10 +872,10 @@ function openHeirloomModal() {
     elModal.innerHTML = `
       <div class="modal-box">
         <div class="sheet-handle"></div>
-        <div class="event-speaker">REINCARNATION ARCHIVE // 跨世永久传承</div>
+        <div class="event-speaker">跨世永久传承</div>
         <h3 class="modal-title">轮回遗产库（剩余轮回点：${meta.reincarnationPts || 0}）</h3>
         <div class="radio-feed" style="margin-bottom:10px">
-          跨世暗账当前可用余额：<strong style="color:#fde68a">¥${(meta.vaultCash || 0).toLocaleString()}</strong><br/>
+          跨世暗账当前可用余额：<strong style="color:#f5c773">¥${(meta.vaultCash || 0).toLocaleString()}</strong><br/>
           每世结算继承金与托管信托均自动汇入于此，逐步解锁 12 款品牌神车直至 <strong>兰博超跑 (¥36万)</strong>、<strong>乌尼莫克 (¥62万)</strong> 与 <strong>卡特彼勒矿山巨兽 (¥98万)</strong>！
         </div>
         <div class="option-list" style="margin-bottom:12px">
@@ -903,7 +922,7 @@ function openTechTreeModal() {
     elModal.innerHTML = `
       <div class="modal-box">
         <div class="sheet-handle"></div>
-        <div class="event-speaker">BLUEPRINT RESEARCH // 跨世蓝图科技树（12项）</div>
+        <div class="event-speaker">跨世蓝图科技树（12项）</div>
         <h3 class="modal-title">跨世蓝图研发（剩余蓝图积分：${meta.blueprintPts || 0}）</h3>
         <div class="radio-feed" style="margin-bottom:9px">
           通关赤道方舟、征服高阶灾变难度（0→10级）、击败无尽极夜环带霸主与达成故事链成就均可获得海量蓝图积分！
@@ -960,7 +979,7 @@ function openStartGachaModal() {
     elModal.innerHTML = `
       <div class="modal-box">
         <div class="sheet-handle"></div>
-        <div class="event-speaker">SUPPLY DROP // 跨世蓝图与金手指补给</div>
+        <div class="event-speaker">跨世蓝图与金手指补给</div>
         <h3 class="modal-title">${pool.name}（钥匙：${keys}）</h3>
         <div class="action-grid" style="margin-bottom:8px">
           <button class="act-btn ${!isBB ? 'ad-btn' : ''}" id="mPoolSupply">
@@ -987,9 +1006,9 @@ function openStartGachaModal() {
                 const rm = RARITY_META[d.rarity] || RARITY_META.blue;
                 return `
                   <div class="drop-item" style="border-color:${rm.color};background:${rm.bg}">
-                    <div style="font-size:9.5px;color:${rm.color};font-weight:800">[${rm.label}] ${d.isNew ? 'NEW' : ''}</div>
+                    <div style="font-size:9.5px;color:${rm.color};font-weight:800">[${rm.label}] ${d.isNew ? '新获得' : ''}</div>
                     <div style="font-size:11.5px;font-weight:800;margin:2px 0">${d.name}</div>
-                    <div style="font-size:9.5px;color:#e2e8f0;line-height:1.3">${d.detail}</div>
+                    <div style="font-size:9.5px;color:#e4e8ee;line-height:1.3">${d.detail}</div>
                   </div>
                 `;
               }).join('')}
@@ -1071,7 +1090,7 @@ function openSettingsModal() {
         <div class="sheet-handle"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
           <div>
-            <div class="event-speaker">SYSTEM SETTINGS // iOS 原生游戏设置</div>
+            <div class="event-speaker">系统设置</div>
             <h3 class="modal-title" style="margin:2px 0 0">游戏设置与存档管理</h3>
           </div>
           <button id="btnCloseSetX" class="ios-icon-btn" aria-label="关闭">${icon('close', 16)}</button>
@@ -1088,7 +1107,7 @@ function openSettingsModal() {
           <div class="setting-row">
             <div>
               <div class="setting-label">主音量（${volPct}%）</div>
-              <div class="setting-sub">拖动调节 WebAudio 合成音效响度</div>
+              <div class="setting-sub">拖动调节音效响度</div>
             </div>
             <input id="rngVol" class="ios-range" type="range" min="0" max="100" value="${volPct}" />
           </div>
@@ -1148,10 +1167,10 @@ function openSettingsModal() {
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label" style="color:#fda4af">清除全部本地存档</div>
+              <div class="setting-label" style="color:#f3938d">清除全部本地存档</div>
               <div class="setting-sub">清空暗账、蓝图、成就与所有轮回记录</div>
             </div>
-            <button id="btnClearAll" class="small-action-btn" style="background:rgba(239,68,68,0.2);border-color:#ef4444;color:#fecaca">
+            <button id="btnClearAll" class="small-action-btn" style="background:rgba(224, 82, 79,0.2);border-color:#e0524f;color:#f6c6c2">
               ${confirmClear ? '再次点击确认清空' : '重置存档'}
             </button>
           </div>
@@ -1257,116 +1276,163 @@ function openSettingsModal() {
 // ==========================================
 function renderGlobalChatTickerHtml() {
   if (!run) return '';
-  const msgs = refreshGlobalChat(run, meta);
-  const topMsg = msgs[0];
-  const pendingInteractive = msgs.filter((m) => m.interactiveId && !(run.chatClaimedIds || []).includes(m.interactiveId)).length;
+  startLobbyClock();
+  lobbyTick(run, meta, computeVehicleStats(run, meta));
+  const top = lobbyLatest(run);
+  const unread = run.lobby?.unread || 0;
+  const open = (run.lobby?.posts || []).filter((p) => p.state === 'open' && ['help', 'team', 'trade', 'ask'].includes(p.kind)).length;
   return `
     <button class="chat-ticker-bar" id="btnOpenGlobalChat">
       <span class="chat-live-dot"></span>
-      <span class="chat-ticker-text">
-        <strong>全球频道</strong> · ${topMsg ? `${topMsg.sender}：${topMsg.text}` : '短波信号搜索中...'}
+      <span class="chat-ticker-text" id="lobbyTickerText">
+        <strong>大厅</strong> · ${top ? `${escapeHtml(top.who)}：${escapeHtml(top.text)}` : '短波信号搜索中'}
       </span>
-      <span class="chat-ticker-badge ${pendingInteractive > 0 ? 'hot' : ''}">${pendingInteractive > 0 ? `${pendingInteractive}条委托` : '打开'}</span>
+      <span class="chat-ticker-badge ${unread > 0 ? 'hot' : ''}" id="lobbyTickerBadge">${unread > 0 ? `${Math.min(99, unread)} 条新消息` : open ? `${open} 件待回应` : '打开'}</span>
     </button>
   `;
+}
+function escapeHtml(t) { return String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// 大厅频道：真实时间里一直有人说话；关掉面板也在跑（顶上一行滚动）
+let lobbyTimer = 0;
+let lobbyRedraw = null;
+let lobbySaveAt = 0;
+function startLobbyClock() {
+  if (lobbyTimer) return;
+  lobbyTimer = setInterval(() => {
+    if (!run || run.phase === 'ended' || document.hidden) return;
+    const n = lobbyTick(run, meta, computeVehicleStats(run, meta));
+    if (!n) return;
+    if (lobbyRedraw) lobbyRedraw();
+    const top = lobbyLatest(run);
+    const tt = document.getElementById('lobbyTickerText');
+    if (tt && top) tt.innerHTML = `<strong>大厅</strong> · ${escapeHtml(top.who)}：${escapeHtml(top.text)}`;
+    const tb = document.getElementById('lobbyTickerBadge');
+    if (tb) { const u = run.lobby?.unread || 0; tb.textContent = u > 0 ? `${Math.min(99, u)} 条新消息` : '打开'; tb.classList.toggle('hot', u > 0); }
+    const now = Date.now();
+    if (now - lobbySaveAt > 20000) { lobbySaveAt = now; persistState(); }
+  }, 3000);
+}
+
+const LOBBY_KIND = {
+  help: ['求助', 'k-help'], ask: ['问询', 'k-ask'], team: ['组队', 'k-team'], trade: ['交易', 'k-trade'],
+  sight: ['目击', 'k-sight'], chat: ['', ''], reply: ['', ''], convoy: ['车队', 'k-team'], me: ['', ''], sys: ['', ''],
+};
+let lobbyFilter = 'all';
+function lobbyPostHtml(p, now) {
+  if (p.kind === 'sys') return `<div class="lb-sys">${escapeHtml(p.text)}</div>`;
+  const me = !!p.me;
+  const [kname, kcls] = LOBBY_KIND[p.kind] || ['', ''];
+  const myName = run.lobby?.me || '';
+  const toMe = !me && (p.toMe || (myName && p.text.includes('@' + myName)));
+  const done = (run.lobby?.done || []).includes(p.id);
+  let act = '';
+  if (!me && p.state === 'open' && !done) {
+    if (p.kind === 'help') act = `<button class="lb-act" data-lb="${p.id}" data-lb-act="help">援助 ${p.need.qty}${p.need.unit}${p.need.label}</button>`;
+    else if (p.kind === 'ask') act = `<button class="lb-act" data-lb="${p.id}" data-lb-act="answer">回答</button>`;
+    else if (p.kind === 'team') act = `<button class="lb-act" data-lb="${p.id}" data-lb-act="join">申请入队</button>`;
+    else if (p.kind === 'trade') act = `<button class="lb-act" data-lb="${p.id}" data-lb-act="trade">成交</button>`;
+  }
+  const status = p.state === 'lost' ? '<span class="lb-st lost">已失联</span>' : (p.state === 'closed' && ['help', 'team', 'trade', 'ask'].includes(p.kind)) ? '<span class="lb-st">已结束</span>' : '';
+  const who = me ? '我' : escapeHtml(p.who);
+  return `
+    <div class="lb-msg ${me ? 'me' : ''} ${toMe ? 'tome' : ''} ${p.kind === 'sight' ? 'eerie' : ''}">
+      <div class="lb-av">${me ? '我' : escapeHtml(p.who.slice(0, 1))}</div>
+      <div class="lb-body">
+        <div class="lb-head">
+          <span class="lb-who">${who}</span>
+          ${me ? '' : `<span class="lb-car">${escapeHtml(lobbyCarTag(p.who))}</span>`}
+          <span class="lb-km">${p.km}km</span>
+          ${kname ? `<span class="lb-kind ${kcls}">${kname}</span>` : ''}
+          ${status}
+          <span class="lb-ago">${lobbyAgo(p.at, now)}</span>
+        </div>
+        ${p.replyTo && !p.text.startsWith('@') ? (() => { const root = (run.lobby?.posts || []).find((x) => x.id === p.replyTo); return root ? `<div class="lb-quote">回复 ${root.me ? '我' : escapeHtml(root.who)}：${escapeHtml(root.text.slice(0, 22))}${root.text.length > 22 ? '…' : ''}</div>` : ''; })() : ''}
+        <div class="lb-text">${escapeHtml(p.text)}</div>
+        ${p.gain ? `<div class="lb-gain">收到：${escapeHtml(p.gain)}</div>` : ''}
+        ${act ? `<div class="lb-acts">${act}</div>` : ''}
+      </div>
+    </div>`;
 }
 
 function openGlobalChatModal() {
   if (!run) return;
-  const draw = () => {
-    const msgs = refreshGlobalChat(run, meta);
-    const stats = computeVehicleStats(run, meta);
-    const stageName = run.phase === 'prep' ? `灾变前第 ${run.day} 天` : `第 ${run.day} 天 · ${stats.zone.short}`;
-    const onlineCnt = run.phase === 'prep' ? 84210 : Math.max(412, 18900 - run.day * 260);
-    elModal.classList.remove('hidden');
-    elModal.innerHTML = `
-      <div class="modal-box" style="text-align:left">
-        <div class="sheet-handle"></div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <div>
-            <div style="font-size:15px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px">
-              <span class="chat-live-dot"></span> 全球短波频道 · ${stageName}
-            </div>
-            <div style="font-size:10.5px;color:#94a3b8;font-family:var(--font-mono)">在线电台 ${onlineCnt.toLocaleString()} ｜ 随时间线与当前战区实时演进</div>
-          </div>
-          <button id="btnCloseChatX" class="ios-icon-btn" aria-label="关闭">${icon('close', 16)}</button>
+  startLobbyClock();
+  const stats0 = computeVehicleStats(run, meta);
+  lobbyTick(run, meta, stats0);
+  const tier = run.t3Unlocked ? 3 : run.evolved ? 2 : 1;
+  const quick = run.phase === 'prep'
+    ? ['有人吗', '第 8 天真的会断电吗', '哪里还能买到柴油', '出口粮，换柴油']
+    : ['有人吗', `求组队，T${tier}，现在 ${Math.round(run.km)}km`, `${Math.round(run.km)}km 外面 ${stats0.outsideTemp}℃`, '红灯的规矩到底是什么', '车里太冷了怎么办'];
+  elModal.classList.remove('hidden');
+  elModal.innerHTML = `
+    <div class="modal-box lobby-box">
+      <div class="sheet-handle"></div>
+      <div class="lb-top">
+        <div>
+          <div class="lb-title"><span class="chat-live-dot"></span> 大厅 · 短波公共频道</div>
+          <div class="lb-sub" id="lbSub"></div>
         </div>
-
-        <div class="chat-actions-row">
-          <button class="small-action-btn ice" data-chat-act="flex_car">晒座驾(+士气)</button>
-          <button class="small-action-btn" data-chat-act="sos_broadcast">报路况(+声望粮)</button>
-          <button class="small-action-btn" data-chat-act="buy_rumor" ${(run.goldLoot || 0) < 1 ? 'disabled' : ''}>1金买暗网情报</button>
-        </div>
-
-        <div class="chat-feed-list">
-          ${msgs.map((m) => {
-            const claimed = m.interactiveId && (run.chatClaimedIds || []).includes(m.interactiveId);
-            return `
-              <div class="chat-bubble ${m.isPlayer ? 'me' : ''} ${m.highlight ? 'hi' : ''} ${m.interactiveId ? 'interactive' : ''}">
-                <div class="chat-bubble-head">
-                  <span class="chat-sender">${m.sender} <span class="pick-tag">${m.tag}</span></span>
-                  <span class="chat-time">${m.timeTag || ''}</span>
-                </div>
-                <div class="chat-bubble-text">${m.text}</div>
-                ${m.interactiveId ? `
-                  <div style="margin-top:6px;display:flex;justify-content:flex-end">
-                    <button class="small-action-btn" data-chat-inter="${m.interactiveId}" ${claimed ? 'disabled' : ''}>
-                      ${claimed ? '已响应完成' : m.btnLabel}
-                    </button>
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')}
-        </div>
-
-        <div class="mention-chips">
-          ${['@鸦爷 怎么暴富', '@雷震 Boss怎么打', '@陆沉 缺油怎么办', '@林清 车里好冷', '@老王 评价下我车', '@白教授 副本和真相'].map((q) => `
-            <button class="mention-chip" data-quick-gchat="${q}">${q}</button>
-          `).join('')}
-        </div>
-
-        <div class="chat-input-row">
-          <input id="inputGlobalChat" class="chat-input" type="text" maxlength="120" placeholder="输入发言内容（支持 @鸦爷/@雷震/@陆沉/@老王）..." />
-          <button id="btnSendGlobalChat" class="chat-send-btn">发送</button>
-        </div>
-
-        <button id="btnCloseChat" class="btn-secondary" style="width:100%;min-height:40px;margin-top:8px">关闭短波频道</button>
+        <button id="btnCloseChatX" class="ios-icon-btn" aria-label="关闭">${icon('close', 16)}</button>
       </div>
-    `;
-    const close = () => { elModal.classList.add('hidden'); render(); };
-    const cx = document.getElementById('btnCloseChatX'); if (cx) cx.onclick = close;
-    const cb = document.getElementById('btnCloseChat'); if (cb) cb.onclick = close;
-    const doSendFree = (txt) => {
-      const res = sendGlobalChatMessage(run, meta, txt);
-      if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-      SFX.crateOpen('blue'); haptic('light'); showToast(res.msg); persistState(); draw();
-    };
-    const inp = document.getElementById('inputGlobalChat');
-    const btnSend = document.getElementById('btnSendGlobalChat');
-    if (btnSend && inp) {
-      btnSend.onclick = () => doSendFree(inp.value);
-      inp.onkeydown = (e) => { if (e.key === 'Enter') doSendFree(inp.value); };
-    }
-    elModal.querySelectorAll('[data-quick-gchat]').forEach((b) => {
-      b.onclick = () => doSendFree(b.dataset.quickGchat);
+      <div class="lb-filter">
+        ${[['all', '全部'], ['help', '求助'], ['ask', '问询'], ['team', '组队'], ['trade', '交易'], ['sight', '目击']].map(([k, n]) => `<button class="lb-f ${lobbyFilter === k ? 'on' : ''}" data-lbf="${k}">${n}</button>`).join('')}
+      </div>
+      <div class="lb-convoy" id="lbConvoy"></div>
+      <div class="lb-feed" id="lbFeed"></div>
+      <div class="lb-quick">${quick.map((q) => `<button class="mention-chip" data-lbq="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('')}</div>
+      <div class="chat-input-row">
+        <input id="inputGlobalChat" class="chat-input" type="text" maxlength="120" placeholder="在大厅里说点什么" />
+        <button id="btnSendGlobalChat" class="chat-send-btn">发送</button>
+      </div>
+    </div>
+  `;
+  const feed = document.getElementById('lbFeed');
+  const drawFeed = (forceBottom) => {
+    if (!run) return;
+    const now = Date.now();
+    const atBottom = forceBottom || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60;
+    const all = (run.lobby?.posts || []).slice().reverse();
+    const list = lobbyFilter === 'all' ? all : all.filter((p) => {
+      if (p.kind === lobbyFilter) return true;
+      if (p.replyTo) { const root = all.find((x) => x.id === p.replyTo); return root?.kind === lobbyFilter; }
+      return false;
     });
-    elModal.querySelectorAll('[data-chat-act]').forEach((b) => {
+    feed.innerHTML = list.length ? list.map((p) => lobbyPostHtml(p, now)).join('') : '<div class="lb-sys">这一类暂时没人说话</div>';
+    const online = run.phase === 'prep' ? 84210 - run.day * 1300 : Math.max(380, 18900 - run.day * 260 - Math.round(run.km * 3));
+    const sub = document.getElementById('lbSub');
+    if (sub) sub.textContent = `${run.phase === 'prep' ? `灾变前第 ${run.day} 天` : `第 ${run.day} 天 · ${Math.round(run.km)}km`} · 在线 ${online.toLocaleString()} · 我是 ${run.lobby?.me || ''}`;
+    const cv = run.lobby?.convoy;
+    const cvEl = document.getElementById('lbConvoy');
+    if (cvEl) { cvEl.innerHTML = cv ? `${icon('route', 13)} 车队 · 跟着 <b>${escapeHtml(cv.leader)}</b> 开到 ${cv.untilKm}km · 同行 ${cv.mates.map(escapeHtml).join('、')}${cv.lost ? `（${escapeHtml(cv.lost)} 已掉队）` : ''}` : ''; cvEl.style.display = cv ? '' : 'none'; }
+    run.lobby.unread = 0;
+    if (atBottom) feed.scrollTop = feed.scrollHeight;
+    feed.querySelectorAll('[data-lb]').forEach((b) => {
       b.onclick = () => {
-        const res = sendGlobalChatAction(run, meta, b.dataset.chatAct);
+        const res = lobbyAct(run, meta, computeVehicleStats(run, meta), b.dataset.lb, b.dataset.lbAct);
         if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-        SFX.crateOpen('blue'); haptic('light'); showToast(res.msg); persistState(); draw();
-      };
-    });
-    elModal.querySelectorAll('[data-chat-inter]').forEach((b) => {
-      b.onclick = () => {
-        const res = interactGlobalChatPost(run, meta, b.dataset.chatInter);
-        if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
-        SFX.crateOpen('gold'); haptic('medium'); showToast(res.msg); persistState(); draw();
+        SFX.crateOpen('blue'); haptic('light'); showToast(res.msg); renderHud(); persistState(); drawFeed(true);
       };
     });
   };
-  draw();
+  lobbyRedraw = () => drawFeed(false);
+  const close = () => { lobbyRedraw = null; elModal.classList.add('hidden'); persistState(); render(); };
+  document.getElementById('btnCloseChatX').onclick = close;
+  const say = (txt) => {
+    const res = lobbySay(run, meta, computeVehicleStats(run, meta), txt);
+    if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+    SFX.click(); haptic('light'); if (res.msg !== '发出去了') showToast(res.msg);
+    const inp = document.getElementById('inputGlobalChat'); if (inp) inp.value = '';
+    persistState(); drawFeed(true);
+  };
+  const inp = document.getElementById('inputGlobalChat');
+  document.getElementById('btnSendGlobalChat').onclick = () => say(inp.value);
+  inp.onkeydown = (e) => { if (e.key === 'Enter') say(inp.value); };
+  elModal.querySelectorAll('[data-lbq]').forEach((b) => { b.onclick = () => say(b.dataset.lbq); });
+  elModal.querySelectorAll('[data-lbf]').forEach((b) => {
+    b.onclick = () => { lobbyFilter = b.dataset.lbf; elModal.querySelectorAll('[data-lbf]').forEach((x) => x.classList.toggle('on', x === b)); drawFeed(true); };
+  });
+  drawFeed(true);
 }
 
 function openGuideModal() {
@@ -1376,7 +1442,7 @@ function openGuideModal() {
       <div class="sheet-handle"></div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
         <div>
-          <div class="event-speaker">SURVIVAL MANUAL // 极寒列车硬核玩法手册</div>
+          <div class="event-speaker">极寒列车硬核玩法手册</div>
           <h3 class="modal-title" style="margin:2px 0 0">核心物理逻辑与战术指南</h3>
         </div>
         <button id="btnCloseGuideX" class="ios-icon-btn" aria-label="关闭">${icon('close', 16)}</button>
@@ -1450,7 +1516,7 @@ function openGaragePreviewModal() {
                 <div class="car-card-body">
                   <div class="pick-desc" style="color:#fff;font-weight:800">${c.stockName}</div>
                   <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 货舱${c.maxCargo} · 挂钩${c.maxTrailers}</div>
-                  <div class="pick-desc" style="color:#7dd3fc;margin-top:2px">T2：${c.branches.map((b) => b.name).join(' / ')}</div>
+                  <div class="pick-desc" style="color:#b4defa;margin-top:2px">T2：${c.branches.map((b) => b.name).join(' / ')}</div>
                   <div class="pick-foot">¥${c.price.toLocaleString()}</div>
                 </div>
               </div>
@@ -1484,6 +1550,8 @@ function render() {
   stopHomeFx();
   elStart.classList.add('hidden');
   elCockpit.classList.remove('hidden');
+  // 当前页签写到 body 上：资料类页签把 3D 画面收矮一些，留位置给清单
+  document.body.dataset.tab = activeTab;
   renderer.setState(run, meta);
   syncEventStage();
   renderHud();
@@ -1534,17 +1602,17 @@ function renderStartView() {
         </div>
 
         <div class="home-center">
-          <div class="home-kicker">${icon('bolt', 12)} 极寒倒计时 168h · 陆地列车改装求生</div>
+          <div class="home-kicker">极寒倒计时 · 168 小时</div>
           <h1 class="home-title-glow">这车我改定了</h1>
-          <div class="home-sub">单车电驴起步 → 19款全谱系爆改（含跨次元像素车） · 16大金手指 · 多回合车战与肉鸽模组</div>
+          <div class="home-sub">从一辆电动车起步，改装十九款座驾<br/>十六种金手指 · 回合车战 · 车魂构筑</div>
 
           ${savedActiveRun ? `
             <div class="home-resume-pill">
               <div>
-                <div style="font-size:12px;font-weight:900;color:#7dd3fc">${icon('truck', 12)} 存档：第 ${savedActiveRun.runNumber} 世 · ${rDisp.shortName}</div>
-                <div style="font-size:11px;color:#cbd5e1;margin-top:2px">${resumeSub}</div>
+                <div style="font-size:12px;font-weight:900;color:#b4defa">${icon('truck', 12)} 存档：第 ${savedActiveRun.runNumber} 世 · ${rDisp.shortName}</div>
+                <div style="font-size:11px;color:#c3cad4;margin-top:2px">${resumeSub}</div>
               </div>
-              <button id="btnAbandonSaved" class="mini-btn" style="color:#fda4af;border-color:rgba(244,63,94,0.4)">放弃</button>
+              <button id="btnAbandonSaved" class="mini-btn" style="color:#f3938d;border-color:rgba(224, 82, 79,0.4)">放弃</button>
             </div>
           ` : ''}
         </div>
@@ -1648,7 +1716,7 @@ function renderStartView() {
       <div class="asc-box">
         <div class="asc-row">
           <div>
-            <div style="font-size:13px;font-weight:900;color:#fda4af">${icon('flame', 14)} ${ascCfg.name}</div>
+            <div style="font-size:13px;font-weight:900;color:#f3938d">${icon('flame', 14)} ${ascCfg.name}</div>
             <div style="font-size:11px;color:var(--text-dim);margin-top:2px">${ascCfg.desc}</div>
           </div>
           <div class="asc-stepper">
@@ -1669,7 +1737,7 @@ function renderStartView() {
 
       <div class="section-label">
         <span>选择前世出身（已解锁 ${meta.unlockedOrigins?.length || 1}/8）</span>
-        <span style="color:#7dd3fc">${icon('diamond', 11)} ${meta.diamonds || 0} 钻</span>
+        <span style="color:#b4defa">${icon('diamond', 11)} ${meta.diamonds || 0} 钻</span>
       </div>
       <div class="choice-grid">
         ${ORIGINS.map((o) => {
@@ -1696,7 +1764,7 @@ function renderStartView() {
     stepBodyHtml = `
       <div class="section-label">
         <span>激活随身金手指（16种 · 已解锁 ${unlockedCount}/16）</span>
-        <span style="color:#7dd3fc">${icon('diamond', 11)} ${meta.diamonds || 0} 钻</span>
+        <span style="color:#b4defa">${icon('diamond', 11)} ${meta.diamonds || 0} 钻</span>
       </div>
       <div class="choice-grid">
         ${GOLDEN_FINGERS.map((f) => {
@@ -1715,7 +1783,7 @@ function renderStartView() {
                 <button class="btn-diamond-unlock" data-buy-finger="${f.id}">
                   ${icon('diamond', 11)} ${upCost} 钻${locked ? '解锁' : `升Lv.${lv + 1}`}
                 </button>
-              ` : '<div class="pick-foot" style="color:#86efac">已满阶 Lv.5</div>'}
+              ` : '<div class="pick-foot" style="color:#9be0b6">已满阶 Lv.5</div>'}
             </div>
           `;
         }).join('')}
@@ -1725,7 +1793,7 @@ function renderStartView() {
     stepBodyHtml = `
       <div class="section-label">
         <span>选择初始座驾（已解锁 ${meta.unlockedCars?.length || 4}/15 · 真实扣款）</span>
-        <span style="color:#fde68a">余额 ¥${(cashInfo.total + vipBonus).toLocaleString()}</span>
+        <span style="color:#f5c773">余额 ¥${(cashInfo.total + vipBonus).toLocaleString()}</span>
       </div>
       <div class="cat-filter-bar">
         ${VEHICLE_CATEGORIES.map((cat) => `
@@ -1749,12 +1817,12 @@ function renderStartView() {
                 <div class="pick-desc" style="color:#fff;font-weight:800">${c.stockName}</div>
                 <div class="pick-desc">甲${c.maxArmor} · 攻${c.baseAttack} · 油耗${c.fuelBurn}L · 挂钩${c.maxTrailers}</div>
                 ${!unlocked ? `
-                  <div class="pick-desc" style="color:#fda4af;margin-top:2px">${c.unlockText}</div>
+                  <div class="pick-desc" style="color:#f3938d;margin-top:2px">${c.unlockText}</div>
                   ${c.unlockType === 'shard' ? `<div class="pick-desc" style="color:#f9a8d4">碎片 ${meta.carShards?.[c.id] || 0}/30（物资抽卡 · 载具碎片箱）</div>` : `<button class="btn-diamond-unlock" data-buy-car-unlock="${c.id}">
                     ${icon('diamond', 11)} ${c.diamondCost} 钻解锁资格
                   </button>`}
                 ` : `
-                  <div class="pick-foot" style="${!canBuy ? 'color:#fca5a5' : ''}">
+                  <div class="pick-foot" style="${!canBuy ? 'color:#f3938d' : ''}">
                     ${canBuy ? `提车实付 -¥${price.toLocaleString()}` : `现金差 ¥${(price - cashInfo.total - vipBonus).toLocaleString()}`}
                   </div>
                 `}
@@ -1901,61 +1969,74 @@ function renderHud() {
   const isPrep = run.phase === 'prep';
   const armorPct = Math.max(0, Math.min(100, Math.round((run.armor / stats.maxArmor) * 100)));
   const fuelPct = Math.max(0, Math.min(100, Math.round((run.fuel / stats.maxFuel) * 100)));
-  const kmPct = Math.min(100, Math.round((run.km / TARGET_SANCTUARY_KM) * 100));
+  const kmPct = Math.min(100, (run.km / TARGET_SANCTUARY_KM) * 100);
 
-  const ascTag = (run.ascension || 0) > 0 ? ` · 灾变${run.ascension}` : '';
-  const endlessTag = run.endlessMode ? ` · 无尽环${(run.endlessRing || 0) + 1}` : '';
+  const ascTag = (run.ascension || 0) > 0 ? ` · 灾变 ${run.ascension}` : '';
+  const endlessTag = run.endlessMode ? ` · 无尽第 ${(run.endlessRing || 0) + 1} 环` : '';
+
+  // 季节：名称 + 距下一季天数；筹备期显示「灾变前夜」
+  const season = stats.season || { id: 'prep', short: '深秋', color: '#c9a36b', daysToNext: 0, nextId: 'winter' };
+  const nextSeason = seasonDef(season.nextId || 'winter');
+  const seasonHtml = season.id === 'prep'
+    ? `<span class="hud-season" style="--sc:${season.color}"><i></i><b>${season.short}</b><em>筹备第 <span class="num">${run.day}</span>/7 天</em></span>`
+    : `<span class="hud-season" style="--sc:${season.color}"><i></i><b>${season.short}</b><em>距${nextSeason.short} <span class="num">${season.daysToNext}</span> 天</em></span>`;
+
+  // 车内温度警示：寒冬车内低于 0℃、酷暑车内过热
+  const coldWarn = !isPrep && stats.insideTemp < 0;
+  const heatWarn = !isPrep && !!stats.heatRisk;
+  const inCls = heatWarn ? 'warn-heat' : coldWarn ? 'warn-cold' : '';
+  const fmtT = (t) => `${t > 0 ? '+' : ''}${t}℃`;
+
+  let routeHtml;
+  if (isPrep) {
+    routeHtml = `
+      <div class="hud-route">
+        <span>手头 <b class="gold">¥${run.cash.toLocaleString()}</b></span>
+        <div class="hud-ruler amber"><i style="width:${Math.min(100, (run.hoursLeft / 168) * 100).toFixed(1)}%"></i></div>
+        <span>信托 <b class="ice">¥${(run.pendingVaultDeposit || 0).toLocaleString()}</b></span>
+      </div>`;
+  } else if (run.endlessMode) {
+    routeHtml = `
+      <div class="hud-route">
+        <b>${run.km}km</b>
+        <div class="hud-ruler violet"><i style="width:${Math.min(100, ((run.km - 1000) % 250) / 2.5)}%"></i></div>
+        <span>深渊霸主 <b>${1000 + ((run.endlessRing || 0) + 1) * 250}km</b></span>
+      </div>`;
+  } else {
+    routeHtml = `
+      <div class="hud-route">
+        <b>${run.km}km</b>
+        <div class="hud-ruler"><i style="width:${kmPct.toFixed(1)}%"></i></div>
+        <span>赤道方舟 <b>${TARGET_SANCTUARY_KM}km</b></span>
+      </div>`;
+  }
+
+  const gauge = (ico, label, val, unit, pct, color, low) => `
+    <div class="hud-g ${low ? 'low' : ''}" style="--gc:${color}">
+      <label>${icon(ico, 11)}${label}</label>
+      <b>${val}${unit ? `<small>${unit}</small>` : ''}</b>
+      <s><i style="width:${pct}%"></i></s>
+    </div>`;
 
   elHud.innerHTML = `
-    <div class="hud-row-top">
-      <span class="phase-chip ${isPrep ? 'prep' : 'highway'}">
-        ${isPrep ? `${icon('clock', 12)} 灾变倒计时 ${run.hoursLeft}h (第${run.day}天${ascTag})` : `${icon('route', 12)} 第 ${run.day} 天 · ${stats.zone.short}${ascTag}${endlessTag}`}
+    <div class="hud-a">
+      <span class="hud-day">${isPrep
+        ? `<span>距断电</span><b class="prep"><span class="num">${run.hoursLeft}</span>h</b>${ascTag ? `<span>${ascTag.replace(/^ · /, '')}</span>` : ''}`
+        : `<b>第<span class="num">${run.day}</span>天</b>${ascTag || endlessTag ? `<span>${(ascTag + endlessTag).replace(/^ · /, '')}</span>` : ''}`}</span>
+      <span class="hud-sep"></span>
+      ${seasonHtml}
+      <span class="hud-temp">
+        <span class="t-out ${stats.outsideTemp >= 35 ? 'hot' : ''}"><small>外</small>${fmtT(stats.outsideTemp)}</span>
+        <span class="hud-temp-div"></span>
+        <span class="t-in ${inCls}" title="${heatWarn ? '车内过热' : coldWarn ? '车内失温' : '车内温度'}"><small>${heatWarn ? '过热' : coldWarn ? '失温' : '内'}</small>${fmtT(stats.insideTemp)}</span>
       </span>
-      <div class="temp-box">
-        ${icon('temp', 12)}
-        <span class="temp-out">外 ${stats.outsideTemp}℃</span>
-        <span style="color:#475569">/</span>
-        <span class="temp-in ${stats.insideTemp < 0 ? 'cold-warn' : ''}">内 ${stats.insideTemp > 0 ? '+' : ''}${stats.insideTemp}℃</span>
-      </div>
     </div>
-
-    ${isPrep ? `
-      <div class="km-progress-wrap">
-        <span>手头 <strong style="color:#fde68a">¥${run.cash.toLocaleString()}</strong></span>
-        <div class="km-bar-bg"><div class="km-bar-fill" style="width:${Math.min(100, Math.round((run.hoursLeft / 168) * 100))}%"></div></div>
-        <span style="color:#7dd3fc">信托 ¥${(run.pendingVaultDeposit || 0).toLocaleString()}</span>
-      </div>
-    ` : run.endlessMode ? `
-      <div class="km-progress-wrap">
-        <span style="color:#c084fc">${run.km}km</span>
-        <div class="km-bar-bg"><div class="km-bar-fill" style="width:${Math.min(100, Math.round(((run.km - 1000) % 250) / 2.5))}%;background:linear-gradient(90deg,#c084fc,#f43f5e)"></div></div>
-        <span style="color:#fda4af">下个深渊霸主 ${1000 + ((run.endlessRing || 0) + 1) * 250}km</span>
-      </div>
-    ` : `
-      <div class="km-progress-wrap">
-        <span>${run.km}km</span>
-        <div class="km-bar-bg"><div class="km-bar-fill" style="width:${kmPct}%"></div></div>
-        <span>赤道方舟 ${TARGET_SANCTUARY_KM}km</span>
-      </div>
-    `}
-
-    <div class="gauge-grid">
-      <div class="gauge-item">
-        <div class="gauge-top"><span class="gauge-lbl">${icon('fuel', 11)}柴油</span><span class="gauge-val ${run.fuel < 15 ? 'low' : ''}">${run.fuel}L</span></div>
-        <div class="gauge-meter"><div class="gauge-fill" style="width:${fuelPct}%;background:#f59e0b"></div></div>
-      </div>
-      <div class="gauge-item">
-        <div class="gauge-top"><span class="gauge-lbl">${icon('armor', 11)}车甲</span><span class="gauge-val ${armorPct < 30 ? 'low' : ''}">${run.armor}/${stats.maxArmor}</span></div>
-        <div class="gauge-meter"><div class="gauge-fill" style="width:${armorPct}%;background:#38bdf8"></div></div>
-      </div>
-      <div class="gauge-item">
-        <div class="gauge-top"><span class="gauge-lbl">${icon('food', 11)}口粮</span><span class="gauge-val ${run.food <= 2 ? 'low' : ''}">${run.food}天</span></div>
-        <div class="gauge-meter"><div class="gauge-fill" style="width:${Math.min(100, run.food * 4)}%;background:#22c55e"></div></div>
-      </div>
-      <div class="gauge-item">
-        <div class="gauge-top"><span class="gauge-lbl">${icon('scrap', 11)}废铁</span><span class="gauge-val">${run.scrap}</span></div>
-        <div class="gauge-meter"><div class="gauge-fill" style="width:${Math.min(100, run.scrap * 2)}%;background:#fb923c"></div></div>
-      </div>
+    ${routeHtml}
+    <div class="hud-gauges">
+      ${gauge('fuel', '柴油', run.fuel, 'L', fuelPct, '#e5a23e', run.fuel < 15)}
+      ${gauge('armor', '车甲', run.armor, `/${stats.maxArmor}`, armorPct, '#79c4f2', armorPct < 30)}
+      ${gauge('food', '口粮', run.food, '天', Math.min(100, run.food * 4), '#5cbf86', run.food <= 2)}
+      ${gauge('scrap', '废铁', run.scrap, '', Math.min(100, run.scrap * 2), '#a3adbb', false)}
     </div>
   `;
 }
@@ -1982,18 +2063,20 @@ function renderViewportArt() {
   elViewportArtImg.classList.remove('driving');
 
   btnCabin.classList.toggle('hidden', !hasInterior(run));
-  btnCabin.innerHTML = `${icon('crate', 11)} 进入车厢`;
+  btnCabin.innerHTML = `${icon('crate', 12)} 车厢`;
   if (isPrep) {
     btnToggleView.classList.add('hidden');
   } else {
     btnToggleView.classList.remove('hidden');
     btnToggleView.innerHTML = showLive
-      ? `${icon('truck', 11)} 看座驾写真`
-      : `${icon('route', 11)} 回实时公路`;
+      ? `${icon('truck', 12)} 座驾图`
+      : `${icon('route', 12)} 回到公路`;
   }
 
   elViewportTopLeft.innerHTML = `
-    <span class="v-stage-tag">${showLive ? `${stats.zone.short} · [${disp.tierLabel}] ${stats.stageName}` : `[${disp.tierLabel}] ${stats.stageName} · 战力 ${stats.combatPower}`}</span>
+    <span class="v-stage-tag">${showLive
+      ? `<span class="dim">${stats.zone.short}</span> · <b>${disp.tierLabel}</b> ${stats.stageName}`
+      : `${isPrep ? '' : `<span class="dim">${stats.zone.short}</span> · `}<b>${disp.tierLabel}</b> ${stats.stageName} <span class="dim">· 战力 ${stats.combatPower}</span>`}</span>
   `;
 
   updateLiveTelemetryDom();
@@ -2001,7 +2084,7 @@ function renderViewportArt() {
   const badges = [
     { html: `${icon('morale', 10)} 士气 ${run.morale}` },
     { html: `${icon('med', 10)} 药 ${run.med}` },
-    { html: `${icon('cargo', 10)} 货舱 ${stats.cargoUsed}/${stats.maxCargo}${stats.isOverloaded ? ' 超载!' : ''}`, cls: stats.isOverloaded ? 'overload' : '' },
+    { html: `${icon('cargo', 10)} 货舱 ${stats.cargoUsed}/${stats.maxCargo}${stats.isOverloaded ? ' 超载' : ''}`, cls: stats.isOverloaded ? 'overload' : '' },
     { html: `${icon('train', 10)} 车厢 ${run.trailers.length}/${stats.maxTrailers}` },
   ];
   if (run.goldLoot > 0) badges.push({ html: `${icon('gold', 10)} 黄金 ${run.goldLoot}`, cls: 'gold' });
@@ -2009,10 +2092,13 @@ function renderViewportArt() {
   if ((run.techChips || 0) > 0) badges.push({ html: `${icon('chip', 10)} 芯片 ${run.techChips}`, cls: 'cyan' });
   if (stats.activeSynergies.length > 0) badges.push({ html: `${icon('bolt', 10)} 羁绊 ×${stats.activeSynergies.length}`, cls: 'purple' });
   if (!isPrep && stats.insideTemp < 0) {
-    badges.push({ html: `${icon('temp', 10)} 失温 ${stats.insideTemp}℃·快装柴暖`, cls: 'overload' });
+    badges.push({ html: `${icon('temp', 10)} 失温 · 需加装柴暖`, cls: 'overload' });
+  }
+  if (!isPrep && stats.heatRisk) {
+    badges.push({ html: `${icon('flame', 10)} 车内过热 · 需加装冷却`, cls: 'overload' });
   }
   if (!isPrep && stats.hasLowClearanceRisk) {
-    badges.push({ html: `${icon('warn', 10)} 低趴易托底·快装雪地胎`, cls: 'warn' });
+    badges.push({ html: `${icon('warn', 10)} 低趴易托底 · 需换雪地胎`, cls: 'warn' });
   }
 
   elViewportBadges.innerHTML = badges
@@ -2066,7 +2152,7 @@ function renderCombatArena(stats) {
           </div>
           <div>
             <div class="combat-enemy-name">${c.enemyName}</div>
-            <div style="font-size:11px;color:#cbd5e1;font-family:var(--font-mono)">
+            <div style="font-size:11px;color:#c3cad4;font-family:var(--font-mono)">
               敌方战力 ${c.enemyPower} ｜ 我方实战 ${cInfo.effectivePower}${cInfo.bonusPct > 0 ? ` (克制 +${cInfo.bonusPct}%)` : ''}
             </div>
           </div>
@@ -2076,14 +2162,14 @@ function renderCombatArena(stats) {
       <div class="combat-body">
         <div class="enemy-bars">
           <div class="bar-row">
-            <span style="color:#fda4af">敌方耐久</span>
+            <span style="color:#f3938d">敌方耐久</span>
             <span>${c.enemyHp} / ${c.enemyMaxHp}</span>
           </div>
           <div class="bar-track"><div class="bar-fill-hp" style="width:${hpPct}%"></div></div>
           ${c.enemyShield > 0 ? `
             <div class="bar-row" style="margin-top:2px">
-              <span style="color:#7dd3fc">${icon('shield', 11)} 能量护盾</span>
-              <span style="color:#7dd3fc">${c.enemyShield}</span>
+              <span style="color:#b4defa">${icon('shield', 11)} 能量护盾</span>
+              <span style="color:#b4defa">${c.enemyShield}</span>
             </div>
             <div class="bar-track"><div class="bar-fill-shield" style="width:${shieldPct}%"></div></div>
           ` : ''}
@@ -2099,9 +2185,9 @@ function renderCombatArena(stats) {
         <button class="ult-btn ${od >= 100 ? 'ready' : ''}" id="btnCbUlt" ${od < 100 ? 'disabled' : ''}>
           <div class="ult-top">
             <span>${icon('bolt', 14)} ${od >= 100 ? `点击释放绝技：${ult.name}！` : `座驾绝技：${ult.name}`}</span>
-            <span style="font-family:var(--font-mono);color:${od >= 100 ? '#fde047' : '#94a3b8'}">${od}% / 100%</span>
+            <span style="font-family:var(--font-mono);color:${od >= 100 ? '#f5c773' : '#a3adbb'}">${od}% / 100%</span>
           </div>
-          <div style="font-size:10.5px;color:${od >= 100 ? '#fef3c7' : '#94a3b8'}">${ult.tag}</div>
+          <div style="font-size:10.5px;color:${od >= 100 ? '#f8e2b4' : '#a3adbb'}">${ult.tag}</div>
           <div class="ult-track"><div class="ult-fill" style="width:${od}%"></div></div>
         </button>
 
@@ -2147,7 +2233,7 @@ function renderCombatArena(stats) {
 
         <div class="combat-util-row">
           <button class="btn-secondary" id="btnCbFlee" style="flex:1;min-height:40px" ${run.fuel < 6 ? 'disabled' : ''}>拉烟撤退 (-6L油)</button>
-          <button class="btn-secondary" id="btnCbAuto" style="flex:1;min-height:40px;border-color:rgba(56,189,248,0.5);color:#7dd3fc">${icon('bolt', 12)} 自动托管本战</button>
+          <button class="btn-secondary" id="btnCbAuto" style="flex:1;min-height:40px;border-color:rgba(121, 196, 242,0.5);color:#b4defa">${icon('bolt', 12)} 自动托管本战</button>
         </div>
 
         <div class="combat-log-box">
@@ -2202,6 +2288,12 @@ function renderCombatArena(stats) {
 }
 
 let pedalReleaseBound = false;
+function boostLabel(on) {
+  return on
+    ? `${icon('flame', 15)} 涡轮增压中 <small>点按关闭</small>`
+    : `${icon('flame', 15)} 涡轮增压 <small>1.58×</small>`;
+}
+
 function renderDrivingPanel() {
   if (!activeJourney || !run) return;
   const j = activeJourney;
@@ -2219,59 +2311,52 @@ function renderDrivingPanel() {
   const remain = Math.max(0, j.totalKm - j.traveledKm);
   const pct = Math.min(100, (j.traveledKm / Math.max(1, j.totalKm)) * 100);
 
+  const live3d = renderer.is3dActive();
   elTerminal.innerHTML = `
     <div class="driving-cockpit">
       <div class="trip-radar-card">
         <div class="trip-head">
-          <div class="trip-title">${icon('route', 15)} 正在驶向：${j.node.title}</div>
+          <div class="trip-title">${icon('route', 14)}<em>驶向</em>${j.node.title}</div>
           <span class="trip-dist-pill" id="tripRemainTxt">距目标 ${remain.toFixed(1)} km</span>
         </div>
         <div class="trip-progress-track">
           <div class="trip-progress-fill" id="tripProgFill" style="width:${pct.toFixed(1)}%"></div>
         </div>
         <div class="trip-sub-row">
-          <span id="tripSpeedTxt">实时车速 ${Math.max(18, renderer.getSpeedKmh())} km/h · 已推进 ${j.traveledKm.toFixed(1)}/${j.totalKm}km</span>
-          <span style="color:#7dd3fc">${stats.zone.short}</span>
-        </div>
-        ${renderer.is3dActive() ? `<div class="trip-sub-row"><span id="tripScoreTxt">${driveScoreText(j)}</span><span>直接冲抵 = 剩下的路自动驾驶，会撞上一部分障碍</span></div>` : ''}
-      </div>
-
-      <div class="drive-tip-bar">
-        ${icon('bolt', 12)} ${renderer.is3dActive()
-          ? '亲自驾驶：按住上方画面左右拖动换道（电脑用 ← → 或 A D），↑ / W 全油门，↓ / S 刹车。躲开弃车、路障、雪堆，冰面会打滑；开过【柴油桶 / 废铁箱 / 军粮箱】即可拾取。一段路零失误有额外废铁，偶尔还能翻出自动驾驶卡。不想开时可用自动驾驶卡，想省心捡东西可用自动拾取卡。'
-          : '实时行驶中：留意上方公路飘过的【柴油桶 / 废铁箱 / 军粮箱】，直接点击路面即可顺手捞取！'}
-      </div>
-
-      <div>
-        <div class="section-label"><span>行车档位（实时切换车速与车灯）</span><span>巡航 ${stats.cruiseSpeedKmh} km/h</span></div>
-        <div class="stance-bar">
-          ${DRIVING_STANCES.map((st) => `
-            <button class="stance-btn ${run.stance === st.id ? 'active' : ''}" data-live-stance="${st.id}">
-              ${icon(st.icon, 13)} ${st.name}
-            </button>
-          `).join('')}
+          ${live3d ? `<span id="tripScoreTxt">${driveScoreText(j)}</span>` : `<span id="tripSpeedTxt">实时车速 ${Math.max(18, renderer.getSpeedKmh())} km/h · 已推进 ${j.traveledKm.toFixed(1)}/${j.totalKm}km</span>`}
+          <span>巡航 ${stats.cruiseSpeedKmh} km/h</span>
         </div>
       </div>
 
-      ${renderer.is3dActive() ? `
-      <div class="drive-pedal-row">
-        <button class="pedal-btn" data-pedal="-1">${icon('shield', 14)} 按住刹车</button>
-        <button class="pedal-btn" data-pedal="1">${icon('bolt', 14)} 按住全油门</button>
+      ${live3d ? `
+      <div class="drive-pedal-row main">
+        <button class="pedal-btn" data-pedal="-1">${icon('shield', 16)} 刹车</button>
+        <button class="pedal-btn" data-pedal="1">${icon('bolt', 16)} 油门</button>
       </div>` : ''}
 
-      ${renderer.is3dActive() ? `
+      <div class="drive-action-row">
+        <button class="btn-boost ${j.boosting ? 'active' : ''}" id="btnTurboBoost">${boostLabel(j.boosting)}</button>
+        <button class="btn-arrive-now" id="btnArriveInstant">${icon('bolt', 13)} 直接冲抵</button>
+      </div>
+
+      <div class="stance-bar">
+        ${DRIVING_STANCES.map((st) => `
+          <button class="stance-btn ${run.stance === st.id ? 'active' : ''}" data-live-stance="${st.id}">
+            ${icon(st.icon, 13)} ${st.name}
+          </button>
+        `).join('')}
+      </div>
+
+      ${live3d ? `
       <div class="drive-pedal-row">
         <button class="pedal-btn card-btn" id="btnAutoDriveCard" ${nDrive ? '' : 'disabled'}>${icon('route', 14)} 自动驾驶卡 ×${nDrive}</button>
         <button class="pedal-btn card-btn ${j.autoLoot ? 'active' : ''}" id="btnAutoLootCard" ${nLoot && !j.autoLoot ? '' : 'disabled'}>${icon('star', 14)} ${j.autoLoot ? '自动拾取生效中' : `自动拾取卡 ×${nLoot}`}</button>
       </div>` : ''}
 
-      <div class="drive-action-row">
-        <button class="btn-boost ${j.boosting ? 'active' : ''}" id="btnTurboBoost">
-          ${icon('flame', 16)} ${j.boosting ? '涡轮全开加速中！(点此降速)' : '开启涡轮氮气加速 (1.58x)'}
-        </button>
-        <button class="btn-arrive-now" id="btnArriveInstant">
-          ${icon('bolt', 13)} 直接冲抵
-        </button>
+      <div class="drive-tip-bar">
+        ${live3d
+          ? '按住上方画面左右拖动换道（电脑用 ← → 或 A D），↑ / W 全油门，↓ / S 刹车。避开弃车、路障与雪堆，冰面会打滑；驶过柴油桶、废铁箱、军粮箱即可拾取。整段零失误另有废铁奖励，偶尔还能得到自动驾驶卡。「直接冲抵」会让剩下的路自动驾驶，会撞上一部分障碍。'
+          : '行驶途中留意上方公路上的柴油桶、废铁箱、军粮箱，点击路面即可拾取。'}
       </div>
     </div>
   `;
@@ -2289,7 +2374,7 @@ function renderDrivingPanel() {
       if (!activeJourney) return;
       activeJourney.boosting = !activeJourney.boosting;
       btnBoost.classList.toggle('active', activeJourney.boosting);
-      btnBoost.innerHTML = `${icon('flame', 16)} ${activeJourney.boosting ? '涡轮全开加速中！(点此降速)' : '开启涡轮氮气加速 (1.58x)'}`;
+      btnBoost.innerHTML = boostLabel(activeJourney.boosting);
       if (activeJourney.boosting) { SFX.engine(); haptic('medium'); }
       else { SFX.click(); }
     };
@@ -2332,6 +2417,8 @@ function renderDrivingPanel() {
 function renderMainTerminal() {
   const stats = computeVehicleStats(run, meta);
   const isPrep = run.phase === 'prep';
+  // 子页面（选路、狩猎、商路、工作台、副本）以清单为主，CSS 据此把 3D 画面收矮
+  document.body.dataset.sub = 'hub';
 
   // v9.0 实时公路行驶进行中 → 展示实时驾驶控制台（开到了才触发事件！）
   if (activeJourney) {
@@ -2360,14 +2447,14 @@ function renderMainTerminal() {
             <div class="loc-detail-overlay">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <span class="pick-tag" style="background:rgba(8,12,20,0.85);color:${diff.color};border:1px solid ${diff.color}">${dng.short} · ${diff.badge}</span>
-                <span class="pick-tag" style="background:rgba(245,158,11,0.22);color:#fde68a">进度 第 ${ad.roomIdx + 1}/${dng.rooms.length} 层</span>
+                <span class="pick-tag" style="background:rgba(229, 162, 62,0.22);color:#f5c773">进度 第 ${ad.roomIdx + 1}/${dng.rooms.length} 层</span>
               </div>
               <div style="font-size:15px;font-weight:900;color:#fff">${room.title}</div>
             </div>
           </div>
           <div class="event-body">
-            ${dng.envEffect ? `<div style="font-size:11px;line-height:1.45;padding:6px 8px;border-radius:8px;background:rgba(192,132,252,0.12);border:1px solid rgba(192,132,252,0.38);color:#e9d5ff;margin-bottom:6px"><strong>专属环境机制：</strong>${dng.envEffect}</div>` : ''}
-            ${bagPills ? `<div class="delta-grid">${bagPills}</div>` : '<div style="font-size:11px;color:#94a3b8">当前战利品袋：空（清剿房间即可装袋，随时可安全撤离）</div>'}
+            ${dng.envEffect ? `<div style="font-size:11px;line-height:1.45;padding:6px 8px;border-radius:8px;background:rgba(181, 156, 240,0.12);border:1px solid rgba(181, 156, 240,0.38);color:#d9cbf7;margin-bottom:6px"><strong>专属环境机制：</strong>${dng.envEffect}</div>` : ''}
+            ${bagPills ? `<div class="delta-grid">${bagPills}</div>` : '<div style="font-size:11px;color:#a3adbb">当前战利品袋：空（清剿房间即可装袋，随时可安全撤离）</div>'}
             <div class="event-text">${room.desc}</div>
             <div class="option-list">
               ${room.choices.map((ch, idx) => {
@@ -2383,16 +2470,16 @@ function renderMainTerminal() {
                     <span class="opt-main">${ch.label}</span>
                     <span class="opt-sub">
                       <span class="opt-tag">${ch.tag}</span>
-                      ${lackIntel ? '<span style="color:#fca5a5">缺少对应黑匣密码/情报</span>' : ''}
-                      ${lackFlag ? '<span style="color:#fca5a5">需先触发前置故事链</span>' : ''}
-                      ${lackUpgrade ? `<span style="color:#fca5a5">需先加装【${reqUpName}】</span>` : ''}
-                      ${lackFood ? `<span style="color:#fca5a5">口粮不足 ${ch.costFood} 天</span>` : ''}
-                      ${lackFuel ? `<span style="color:#fca5a5">柴油不足 ${ch.costFuel}L</span>` : ''}
+                      ${lackIntel ? '<span style="color:#f3938d">缺少对应黑匣密码/情报</span>' : ''}
+                      ${lackFlag ? '<span style="color:#f3938d">需先触发前置故事链</span>' : ''}
+                      ${lackUpgrade ? `<span style="color:#f3938d">需先加装【${reqUpName}】</span>` : ''}
+                      ${lackFood ? `<span style="color:#f3938d">口粮不足 ${ch.costFood} 天</span>` : ''}
+                      ${lackFuel ? `<span style="color:#f3938d">柴油不足 ${ch.costFuel}L</span>` : ''}
                     </span>
                   </button>
                 `;
               }).join('')}
-              <button class="btn-secondary" id="btnExtractDungeon" style="width:100%;min-height:40px;margin-top:4px;border-color:rgba(245,158,11,0.5);color:#fde68a">
+              <button class="btn-secondary" id="btnExtractDungeon" style="width:100%;min-height:40px;margin-top:4px;border-color:rgba(229, 162, 62,0.5);color:#f5c773">
                 见好就收 · 携当前战利品安全撤离副本
               </button>
             </div>
@@ -2443,7 +2530,7 @@ function renderMainTerminal() {
                     <span style="font-size:14px;font-weight:900;color:${rm.color}">${icon('bolt', 13)} ${r.name}</span>
                     <span class="pick-tag" style="background:${rm.bg};color:${rm.color}">${r.tag}</span>
                   </div>
-                  <div style="font-size:12px;color:#e2e8f0;line-height:1.45">${r.desc}</div>
+                  <div style="font-size:12px;color:#e4e8ee;line-height:1.45">${r.desc}</div>
                 </button>
               `;
             }).join('')}
@@ -2542,8 +2629,8 @@ function renderMainTerminal() {
                     ${c.tag ? `<span class="opt-tag">${c.tag}</span>` : ''}
                     ${counterHtml}
                     ${chanceHtml}
-                    ${lackCash ? `<span style="color:#fca5a5">现金不足 ¥${c.costCash.toLocaleString()}</span>` : ''}
-                    ${lackCond ? `<span style="color:#fca5a5">${c.failText}</span>` : ''}
+                    ${lackCash ? `<span style="color:#f3938d">现金不足 ¥${c.costCash.toLocaleString()}</span>` : ''}
+                    ${lackCond ? `<span style="color:#f3938d">${c.failText}</span>` : ''}
                   </span>
                 </button>
               `;
@@ -2610,7 +2697,7 @@ function renderMainTerminal() {
         <div class="outcome-hero">
           <img src="${out.banner || SCENE_ASSETS.prepGarage}" alt="${out.title}" />
           <div class="outcome-hero-overlay">
-            <span class="outcome-badge">${icon('check', 11)} 决定结算 · 得失清单</span>
+            <span class="outcome-badge">${icon('check', 12)} 结算</span>
             <div class="outcome-title">${out.title}</div>
           </div>
         </div>
@@ -2646,8 +2733,8 @@ function renderMainTerminal() {
 
           <div class="outcome-text">${out.text}</div>
 
-          <button class="btn-ignite" id="btnAckOutcome" style="min-height:44px;font-size:13.5px">
-            ${icon('check', 14)} 确认结果并继续
+          <button class="btn-ignite" id="btnAckOutcome">
+            ${icon('check', 15)} 确认，继续
           </button>
         </div>
       </div>
@@ -2688,6 +2775,7 @@ function renderHighwayCockpit(stats) {
   const claimableB = bounties.find((b) => !b.claimed && b.progress >= b.target);
   const nextB = claimableB || bounties.find((b) => !b.claimed);
 
+  document.body.dataset.sub = hwSubTab;
   // 公路主行动大厅（一屏清爽 2×2 实景大图行动卡！）
   if (hwSubTab === 'hub') {
     if (!Array.isArray(run.routeChoices) || run.routeChoices.length === 0) {
@@ -2695,6 +2783,14 @@ function renderHighwayCockpit(stats) {
     }
     const bossSoon = run.routeChoices.some((n) => n.kind === 'boss');
     elTerminal.innerHTML = `
+      <button class="quick-drive-bar" id="btnQuickDriveNow">
+        <div class="qd-main">
+          <div class="qd-title">${icon('play', 14)} 发车 · ${run.routeChoices[0]?.title || '继续南下'}</div>
+          <div class="qd-sub">巡航 ${stats.cruiseSpeedKmh} km/h · 前方约 ${run.routeChoices[0]?.kmDelta || 26} km 抵达据点</div>
+        </div>
+        <span class="qd-go">${icon('cruise', 16)}</span>
+      </button>
+
       ${renderGlobalChatTickerHtml()}
       ${myRelics.length > 0 ? `
         <div class="relic-strip">
@@ -2705,21 +2801,19 @@ function renderHighwayCockpit(stats) {
       ${nextB ? `
         <div class="bounty-banner ${claimableB ? 'claimable' : ''}">
           <div class="list-card-info">
-            <div style="font-size:11.5px;font-weight:900;color:${claimableB ? '#86efac' : '#fde68a'}">
-              ${icon('trophy', 12)} 悬赏：${nextB.title} (${nextB.progress}/${nextB.target})
-            </div>
-            <div style="font-size:10px;color:#cbd5e1">奖：${nextB.rewardText}</div>
+            <div>${icon('trophy', 12)} 悬赏 · ${nextB.title} <span class="num">${nextB.progress}/${nextB.target}</span></div>
+            <div>奖励：${nextB.rewardText}</div>
           </div>
-          ${claimableB ? `<button class="small-action-btn" id="btnClaimBounty" data-bounty-id="${claimableB.id}" style="background:#22c55e;color:#052e16;border-color:#86efac">领奖</button>` : `<span class="pick-tag">进行中</span>`}
+          ${claimableB ? `<button class="small-action-btn" id="btnClaimBounty" data-bounty-id="${claimableB.id}" style="color:var(--green-hi)">领奖</button>` : `<span class="pick-tag">进行中</span>`}
         </div>
       ` : ''}
 
       <div class="weather-strip">
         <div class="weather-row">
-          <span style="color:${todayW.color}"><span class="weather-dot" style="background:${todayW.color}"></span>今日：${todayW.name}</span>
-          <span style="color:#94a3b8;font-size:10.5px;font-family:var(--font-mono)">明日预报：${nextW.name}</span>
+          <span style="color:${todayW.color}"><span class="weather-dot" style="background:${todayW.color}"></span>今日 · ${todayW.name}</span>
+          <span>明日 · ${nextW.name}</span>
         </div>
-        <div style="font-size:10.5px;color:#cbd5e1;line-height:1.35">${todayW.desc}</div>
+        <div style="font-size:10.5px;color:#c3cad4;line-height:1.35">${todayW.desc}</div>
       </div>
 
       ${evoSt.canEvolve || t3St.canUnlock ? `
@@ -2728,13 +2822,7 @@ function renderHighwayCockpit(stats) {
         </button>
       ` : ''}
 
-      <button class="quick-drive-bar" id="btnQuickDriveNow">
-        <div>
-          <div style="font-size:13.5px;font-weight:900;color:#fde68a">${icon('flame', 14)} 踩下油门出发 · ${run.routeChoices[0]?.title || '继续南下'}</div>
-          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px;font-family:var(--font-mono)">巡航车速 ${stats.cruiseSpeedKmh} km/h · 预计行驶 ${run.routeChoices[0]?.kmDelta || 26}km 抵达前方据点</div>
-        </div>
-        <span class="loc-pill" style="background:rgba(245,158,11,0.3);border-color:#fde68a">发车 →</span>
-      </button>
+
 
       <div class="loc-action-grid">
         <button class="loc-action-card tall ${bossSoon ? 'highlight' : ''}" data-hw-tab="drive">
@@ -2794,15 +2882,15 @@ function renderHighwayCockpit(stats) {
         </button>
       </div>
 
-      <button class="quick-drive-bar" id="btnOpenDungeonHub" style="border-color:rgba(192,132,252,0.65);background:linear-gradient(90deg,rgba(168,85,247,0.22),rgba(56,189,248,0.14))">
-        <div>
-          <div style="font-size:13px;font-weight:900;color:#e9d5ff">${icon('skull', 14)} 极寒 55 座深度副本 · 普通 / 困难 / 炼狱</div>
-          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">六大战区 55 遗迹团本 × 3 阶难度（已首通 ${Object.keys(meta.dungeonClears || {}).filter((k) => k.startsWith('dng_')).length}/55 · 累计 ${meta.totalDungeonClears || 0} 次）</div>
+      <button class="quick-drive-bar alt" id="btnOpenDungeonHub">
+        <div class="qd-main">
+          <div class="qd-title">${icon('vault', 14)} 极寒遗迹副本 · 55 座</div>
+          <div class="qd-sub">普通 / 困难 / 炼狱 · 已首通 ${Object.keys(meta.dungeonClears || {}).filter((k) => k.startsWith('dng_')).length}/55 · 累计 ${meta.totalDungeonClears || 0} 次</div>
         </div>
-        <span class="loc-pill" style="background:rgba(168,85,247,0.3);border-color:#d8b4fe;color:#f3e8ff">55副本 →</span>
+        <span class="qd-go">${icon('cruise', 14)}</span>
       </button>
 
-      <div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>
+      <div class="radio-feed">${run.lastResultText}</div>
     `;
 
     const btnChatTicker = document.getElementById('btnOpenGlobalChat');
@@ -2886,9 +2974,9 @@ function renderHighwayCockpit(stats) {
     bodyHtml = `
       <div class="wallet-strip">
         <span class="wallet-pill">${icon('scrap', 11)} 废铁 ${run.scrap}</span>
-        <span class="wallet-pill" style="color:#fde68a">${icon('gold', 11)} 黄金 ${run.goldLoot}</span>
-        <span class="wallet-pill" style="color:#86efac">${icon('crystal', 11)} 晶核 ${run.bioCrystals || 0}</span>
-        <span class="wallet-pill" style="color:#7dd3fc">${icon('chip', 11)} 芯片 ${run.techChips || 0}</span>
+        <span class="wallet-pill" style="color:#f5c773">${icon('gold', 11)} 黄金 ${run.goldLoot}</span>
+        <span class="wallet-pill" style="color:#9be0b6">${icon('crystal', 11)} 晶核 ${run.bioCrystals || 0}</span>
+        <span class="wallet-pill" style="color:#b4defa">${icon('chip', 11)} 芯片 ${run.techChips || 0}</span>
         <span class="wallet-pill">${icon('med', 11)} 药 ${run.med}</span>
       </div>
 
@@ -2935,8 +3023,8 @@ function renderHighwayCockpit(stats) {
           <span class="act-sub">10废铁修甲 / 1药回士气</span>
         </button>
         ${nanoQty > 0 ? `
-          <button class="act-btn" id="btnUseNano" style="grid-column:span 2;border-color:var(--green);background:rgba(34,197,94,0.12)">
-            <span class="act-title" style="color:#86efac">${icon('armor', 13)} 使用军用纳米速修贴片（×${nanoQty}）</span>
+          <button class="act-btn" id="btnUseNano" style="grid-column:span 2;border-color:var(--green);background:rgba(92, 191, 134,0.12)">
+            <span class="act-title" style="color:#9be0b6">${icon('armor', 13)} 使用军用纳米速修贴片（×${nanoQty}）</span>
             <span class="act-sub">瞬回 +90 车甲与 +15 士气</span>
           </button>
         ` : ''}
@@ -2993,16 +3081,16 @@ function renderHighwayCockpit(stats) {
           const recPow = Math.round(dng.recommendedPower * diff.powerMult);
           const canEnter = kmUnlocked && tierUnlocked && run.fuel >= dng.fuelEntry;
           return `
-            <div class="list-card" style="${!kmUnlocked ? 'opacity:0.54' : 'border-color:rgba(192,132,252,0.4)'}">
+            <div class="list-card" style="${!kmUnlocked ? 'opacity:0.54' : 'border-color:rgba(181, 156, 240,0.4)'}">
               <img class="list-thumb" src="${dng.banner}" alt="${dng.name}" />
               <div class="list-card-info">
                 <div class="list-card-title">
                   <span>${dng.name}</span>
                   <span class="pick-tag">${dng.rooms.length}层·推战${recPow}</span>
-                  ${clearedTier > 0 ? `<span class="pick-tag" style="background:rgba(34,197,94,0.2);color:#86efac">已破T${clearedTier}</span>` : ''}
+                  ${clearedTier > 0 ? `<span class="pick-tag" style="background:rgba(92, 191, 134,0.2);color:#9be0b6">已破T${clearedTier}</span>` : ''}
                 </div>
-                <div class="list-card-desc" style="color:#e9d5ff">${dng.envEffect || ''}</div>
-                <div class="list-card-desc" style="color:#7dd3fc">${dng.storyLink}</div>
+                <div class="list-card-desc" style="color:#d9cbf7">${dng.envEffect || ''}</div>
+                <div class="list-card-desc" style="color:#b4defa">${dng.storyLink}</div>
                 <div class="list-card-desc">掉落：${dng.dropSummary}</div>
               </div>
               <button class="small-action-btn" data-enter-dng="${dng.id}" ${!canEnter ? 'disabled' : ''}>
@@ -3043,7 +3131,7 @@ function renderHighwayCockpit(stats) {
                 <div class="list-card-info">
                   <div class="list-card-title">
                     <span>${m.name}</span>
-                    ${m.elite ? '<span class="pick-tag" style="background:rgba(245,158,11,0.2);color:#fde68a">精英</span>' : ''}
+                    ${m.elite ? '<span class="pick-tag" style="background:rgba(229, 162, 62,0.2);color:#f5c773">精英</span>' : ''}
                     <span class="faction-badge" style="color:${fac.color};background:${fac.bg}">${icon(fac.icon, 10)} ${fac.name}</span>
                   </div>
                   <div class="list-card-desc">${m.trait}</div>
@@ -3076,7 +3164,7 @@ function renderHighwayCockpit(stats) {
         <button class="loc-back-btn" id="btnHwBackHub">${icon('back', 13)} 返回公路中控</button>
         <div>
           <div style="font-size:15px;font-weight:900;color:#fff">${heroTitle}</div>
-          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">${heroSub}</div>
+          <div style="font-size:10.5px;color:#d3dbe6;margin-top:2px">${heroSub}</div>
         </div>
       </div>
     </div>
@@ -3189,10 +3277,10 @@ function renderPrepMarketsView() {
     elTerminal.innerHTML = `
       ${renderGlobalChatTickerHtml()}
       <div class="readiness-bar" title="第8天极寒-42℃生存体检">
-        <div class="ready-pill ${ready.hasWarmth ? 'ok' : ''}">${ready.hasWarmth ? '柴暖已备' : '缺柴暖!'}</div>
+        <div class="ready-pill ${ready.hasWarmth ? 'ok' : ''}">${ready.hasWarmth ? '柴暖已备' : '缺柴暖'}</div>
         <div class="ready-pill ${ready.hasFood ? 'ok' : ''}">${ready.hasFood ? '口粮充足' : '口粮<10天'}</div>
         <div class="ready-pill ${ready.hasFuel ? 'ok' : ''}">${ready.hasFuel ? '柴油充足' : '柴油<45L'}</div>
-        <div class="ready-pill ${ready.noOverload ? 'ok' : ''}">${ready.noOverload ? '货舱健康' : '已超载!'}</div>
+        <div class="ready-pill ${ready.noOverload ? 'ok' : ''}">${ready.noOverload ? '货舱正常' : '已超载'}</div>
       </div>
 
       <div class="loc-action-grid">
@@ -3212,18 +3300,18 @@ function renderPrepMarketsView() {
         `).join('')}
       </div>
 
-      <div class="action-grid" style="margin-top:2px">
+      <div class="action-grid">
         <button class="act-btn ad-btn" id="btnExtraPrep" ${run.adExtraPrepUsed ? 'disabled' : ''}>
-          <span class="act-title">${hasMonthCard() ? `${icon('crown', 12)} 月卡直领` : `${icon('clock', 12)} 补给 +24h`}</span>
-          <span class="act-sub">${run.adExtraPrepUsed ? '本世已领' : '多挤一天狠囤货'}</span>
+          <span class="act-title">${hasMonthCard() ? `${icon('crown', 13)} 月卡直领` : `${icon('clock', 13)} 筹备 +24h`}</span>
+          <span class="act-sub">${run.adExtraPrepUsed ? '本世已领取' : '多争取一天筹备时间'}</span>
         </button>
-        <button class="act-btn" data-prep="skip_to_day8" style="border-color:var(--amber);background:var(--amber-soft)">
-          <span class="act-title" style="color:#fde68a">${icon('bolt', 12)} 直接进入第 8 天</span>
-          <span class="act-sub">余钱 30% 自动存信托</span>
+        <button class="act-btn primary" data-prep="skip_to_day8">
+          <span class="act-title">${icon('bolt', 13)} 进入第 8 天</span>
+          <span class="act-sub">余钱 30% 自动存入信托</span>
         </button>
       </div>
 
-      ${run.lastResultText ? `<div class="radio-feed" style="font-size:11px;padding:7px 9px">${run.lastResultText}</div>` : ''}
+      ${run.lastResultText ? `<div class="radio-feed">${run.lastResultText}</div>` : ''}
     `;
 
     const btnPrepChat = document.getElementById('btnOpenGlobalChat');
@@ -3261,7 +3349,7 @@ function renderPrepMarketsView() {
     bodyHtml = `
       <div class="section-label">
         <span>和平合法施工车间（改装消耗真实小时！）</span>
-        <span style="color:#fde68a">现金 ¥${run.cash.toLocaleString()}</span>
+        <span style="color:#f5c773">现金 ¥${run.cash.toLocaleString()}</span>
       </div>
       <div class="option-list">
         ${legalMods.map((u) => {
@@ -3290,7 +3378,7 @@ function renderPrepMarketsView() {
     bodyHtml = `
       <div class="section-label">
         <span>旧车抵扣 ¥${tradeIn.toLocaleString()} · 提车扣实付现金+18h</span>
-        <span style="color:#fde68a">余 ¥${run.cash.toLocaleString()}</span>
+        <span style="color:#f5c773">余 ¥${run.cash.toLocaleString()}</span>
       </div>
       <div class="cat-filter-bar">
         ${VEHICLE_CATEGORIES.map((cat) => `
@@ -3333,7 +3421,7 @@ function renderPrepMarketsView() {
       ${flashDeal ? `
         <div class="flash-deal-card ${flashDeal.bought ? 'bought' : ''}">
           <div class="list-card-info">
-            <div class="list-card-title" style="color:#fde68a">${flashDeal.title}</div>
+            <div class="list-card-title" style="color:#f5c773">${flashDeal.title}</div>
             <div class="list-card-desc">${flashDeal.desc}（耗 ${flashDeal.hours}h）</div>
           </div>
           <button class="small-action-btn" id="btnBuyFlashDeal" ${flashDeal.bought || run.cash < flashCost ? 'disabled' : ''}>
@@ -3342,8 +3430,8 @@ function renderPrepMarketsView() {
         </div>
       ` : ''}
 
-      <button class="act-btn" id="btnPrepHustle" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.1)" ${hustleLeft <= 0 || run.hoursLeft < 16 ? 'disabled' : ''}>
-        <span class="act-title" style="color:#7dd3fc">${icon('cargo', 13)} 接末日前急单包车货运（耗 16h · 净赚 +¥${hustleEarn.toLocaleString()}）</span>
+      <button class="act-btn" id="btnPrepHustle" style="border-color:rgba(121, 196, 242,0.55);background:rgba(121, 196, 242,0.1)" ${hustleLeft <= 0 || run.hoursLeft < 16 ? 'disabled' : ''}>
+        <span class="act-title" style="color:#b4defa">${icon('cargo', 13)} 接末日前急单包车货运（耗 16h · 净赚 +¥${hustleEarn.toLocaleString()}）</span>
         <span class="act-sub">${hustleLeft > 0 ? `利用当前货舱运力(${prepStats.maxCargo})抢赚快钱去4S店换车！余 ${hustleLeft}/3 次` : '前七天急单额度已跑满'}</span>
       </button>
 
@@ -3410,7 +3498,7 @@ function renderPrepMarketsView() {
         <button class="loc-back-btn" id="btnPrepBackMap">${icon('back', 13)} 返回都市地图</button>
         <div>
           <div style="font-size:15px;font-weight:900;color:#fff">${market.name} <span class="pick-tag">${market.badge}</span></div>
-          <div style="font-size:10.5px;color:#dbeafe;margin-top:2px">${market.desc}</div>
+          <div style="font-size:10.5px;color:#d3dbe6;margin-top:2px">${market.desc}</div>
         </div>
       </div>
     </div>
@@ -3533,7 +3621,7 @@ function renderTrainAssembly() {
           <div class="list-card-title">
             <span style="color:${rm.color}">${up.name}</span>
             ${counterTags}
-            ${done ? '<span class="pick-tag" style="background:rgba(34,197,94,0.18);color:#86efac">已装</span>' : isPrep && !lockedInPrep ? `<span class="pick-tag">施工 ${prepHours}h</span>` : ''}
+            ${done ? '<span class="pick-tag" style="background:rgba(92, 191, 134,0.18);color:#9be0b6">已装</span>' : isPrep && !lockedInPrep ? `<span class="pick-tag">施工 ${prepHours}h</span>` : ''}
             ${lockedInPrep ? '<span class="locked-tag">和平禁装</span>' : ''}
           </div>
           <div class="list-card-desc">${up.desc}</div>
@@ -3548,7 +3636,7 @@ function renderTrainAssembly() {
   elTerminal.innerHTML = `
     <div class="evolve-card ${run.evolved ? 'done' : ''}">
       <div class="list-card-title" style="justify-content:space-between">
-        <span style="color:${run.evolved ? '#86efac' : '#fde68a'}">${icon('branch', 14)} ${car.brand}专属升级树 · ${disp.tierLabel}</span>
+        <span style="color:${run.evolved ? '#9be0b6' : '#f5c773'}">${icon('branch', 14)} ${car.brand}专属升级树 · ${disp.tierLabel}</span>
         <span class="pick-tag">${run.evolved ? disp.shortName : `武装件 ${evoSt.milInstalled}/${evoSt.milNeed}`}</span>
       </div>
       <div class="evolve-preview-row">
@@ -3557,7 +3645,7 @@ function renderTrainAssembly() {
           <span class="evolve-thumb-lbl">T1 原厂 · ${car.shortName}</span>
         </div>
         <div class="evolve-arrow">&gt;&gt;</div>
-        <div class="evolve-thumb-box" style="${run.evolved ? 'border-color:#22c55e' : ''}">
+        <div class="evolve-thumb-box" style="${run.evolved ? 'border-color:#5cbf86' : ''}">
           <img src="${run.evolved ? disp.imageUrl : car.evoImageUrl}" alt="${car.evoName}" />
           <span class="evolve-thumb-lbl">T2/T3 重装 · ${car.evoShortName}</span>
         </div>
@@ -3587,20 +3675,20 @@ function renderTrainAssembly() {
     ${t3St.available ? `
       <div class="t3-card ${t3St.unlocked ? 'done' : ''}">
         <div class="list-card-title" style="justify-content:space-between">
-          <span style="color:${t3St.unlocked ? '#fde68a' : '#e9d5ff'}">${icon('crown', 14)} ${t3St.t3.name}</span>
+          <span style="color:${t3St.unlocked ? '#f5c773' : '#d9cbf7'}">${icon('crown', 14)} ${t3St.t3.name}</span>
           <span class="pick-tag">${t3St.unlocked ? 'T3 已达成' : '终极形态'}</span>
         </div>
         <div class="list-card-desc">${t3St.t3.desc}</div>
         <div class="wallet-strip" style="padding:4px 7px">
           <span>废铁 ${run.scrap}/${t3St.scrapNeed}</span>
-          <span style="color:#7dd3fc">芯片 ${run.techChips || 0}/${t3St.chipNeed}</span>
-          <span style="color:#86efac">晶核 ${run.bioCrystals || 0}/${t3St.crystalNeed}</span>
+          <span style="color:#b4defa">芯片 ${run.techChips || 0}/${t3St.chipNeed}</span>
+          <span style="color:#9be0b6">晶核 ${run.bioCrystals || 0}/${t3St.crystalNeed}</span>
         </div>
         ${!t3St.unlocked ? `
           <button id="btnUpgradeT3" class="btn-ignite" style="min-height:38px;font-size:12px" ${!t3St.canUnlock ? 'disabled' : ''}>
             ${!run.evolved ? '需先完成上方 T2 分支重装觉醒' : t3St.canUnlock ? `突破 T3 终极形态【${t3St.t3.t3Title}】` : '材料不足（去「荒野狩猎」打机械/变异怪掉芯片与晶核）'}
           </button>
-        ` : `<div style="font-size:11px;color:#fde68a;font-weight:800">终极车魂已融合：${t3St.t3.t3Title}</div>`}
+        ` : `<div style="font-size:11px;color:#f5c773;font-weight:800">终极车魂已融合：${t3St.t3.t3Title}</div>`}
       </div>
     ` : ''}
 
@@ -3748,16 +3836,16 @@ function renderSocialAndRank() {
       ${renderGlobalChatTickerHtml()}
       <div class="section-label"><span>极寒大世界编年史（已解锁 ${chr.unlockedCount}/${chr.totalCount} 纪元）</span><span>当前：${chr.currentChapter.tempTag}</span></div>
       ${chr.chapters.map((ch) => `
-        <div class="list-card" style="${ch.isCurrent ? 'border-color:rgba(245,158,11,0.65);background:rgba(245,158,11,0.08)' : !ch.unlocked ? 'opacity:0.52' : ''}">
+        <div class="list-card" style="${ch.isCurrent ? 'border-color:rgba(229, 162, 62,0.65);background:rgba(229, 162, 62,0.08)' : !ch.unlocked ? 'opacity:0.52' : ''}">
           <img class="list-thumb" src="${ch.banner}" alt="${ch.title}" />
           <div class="list-card-info">
             <div class="list-card-title">
-              <span style="color:${ch.isCurrent ? '#fde68a' : '#fff'}">${ch.era}</span>
+              <span style="color:${ch.isCurrent ? '#f5c773' : '#fff'}">${ch.era}</span>
               <span class="pick-tag">${ch.isCurrent ? '当前阶段' : ch.unlocked ? '已历经' : `第${ch.minDay}天`}</span>
             </div>
-            <div style="font-size:12px;font-weight:800;color:#7dd3fc;margin:2px 0">${ch.title}</div>
+            <div style="font-size:12px;font-weight:800;color:#b4defa;margin:2px 0">${ch.title}</div>
             <div class="list-card-desc">${ch.unlocked ? ch.broadcast : '继续推进天数与里程，解锁此纪元绝密世界档案。'}</div>
-            ${ch.unlocked ? `<div class="list-card-desc" style="color:#cbd5e1;margin-top:3px;border-left:2px solid #38bdf8;padding-left:6px">${ch.secretArchive}</div>` : ''}
+            ${ch.unlocked ? `<div class="list-card-desc" style="color:#c3cad4;margin-top:3px;border-left:2px solid #79c4f2;padding-left:6px">${ch.secretArchive}</div>` : ''}
           </div>
         </div>
       `).join('')}
@@ -3767,10 +3855,10 @@ function renderSocialAndRank() {
         const cur = run.arcProgress?.[arc.id] || 0;
         const done = cur >= arc.stages;
         return `
-          <div class="list-card" style="${done ? 'border-color:rgba(34,197,94,0.55)' : ''}">
+          <div class="list-card" style="${done ? 'border-color:rgba(92, 191, 134,0.55)' : ''}">
             <div class="list-card-info">
               <div class="list-card-title">
-                <span style="color:${done ? '#86efac' : '#fde68a'}">${arc.name}</span>
+                <span style="color:${done ? '#9be0b6' : '#f5c773'}">${arc.name}</span>
                 <span class="pick-tag">${cur}/${arc.stages} 幕</span>
               </div>
               <div class="list-card-desc">${arc.desc}</div>
@@ -3803,10 +3891,10 @@ function renderSocialAndRank() {
               <img class="crew-avatar" src="${conv.portrait}" alt="${conv.name}" />
               <div>
                 <div style="font-size:14px;font-weight:900;color:#fff">${conv.name} <span class="pick-tag">${conv.badge}</span></div>
-                <div style="font-size:11px;color:#94a3b8">${conv.role}</div>
+                <div style="font-size:11px;color:#a3adbb">${conv.role}</div>
               </div>
             </div>
-            <div class="outcome-choice-quote" style="color:#e2e8f0;font-size:12px;margin-top:4px">${conv.greeting}</div>
+            <div class="outcome-choice-quote" style="color:#e4e8ee;font-size:12px;margin-top:4px">${conv.greeting}</div>
 
             ${conv.chatLog?.length > 0 ? `
               <div class="npc-chat-history" id="npcChatHistory">
@@ -3835,7 +3923,7 @@ function renderSocialAndRank() {
                 <button class="opt-btn" data-npc-topic="${tp.id}" ${tp.done || tp.reqFail ? 'disabled' : ''}>
                   <span class="opt-main">${tp.label}</span>
                   <span class="opt-sub">
-                    ${tp.done ? '<span class="opt-tag" style="color:#86efac">本世已深聊</span>' : tp.reqFail ? `<span style="color:#fca5a5">${tp.reqFail}</span>` : '<span class="opt-tag">专属深度话题 · 领情报/补给</span>'}
+                    ${tp.done ? '<span class="opt-tag" style="color:#9be0b6">本世已深聊</span>' : tp.reqFail ? `<span style="color:#f3938d">${tp.reqFail}</span>` : '<span class="opt-tag">专属深度话题 · 领情报/补给</span>'}
                   </span>
                 </button>
               `).join('')}
@@ -3848,13 +3936,13 @@ function renderSocialAndRank() {
       ${CREW_CATALOG.map((def) => {
         const hired = run.crew.find((c) => c.id === def.id);
         return `
-          <div class="list-card" style="${!hired ? 'opacity:0.55' : 'border-color:rgba(245,158,11,0.45)'}">
+          <div class="list-card" style="${!hired ? 'opacity:0.55' : 'border-color:rgba(229, 162, 62,0.45)'}">
             <img class="crew-avatar" src="${def.portrait}" alt="${def.name}" />
             <div class="list-card-info">
               <div class="list-card-title">
                 <span>${def.name}</span>
                 <span class="pick-tag">${def.role}</span>
-                ${hired ? `<span class="pick-tag" style="color:#fde68a">好感 ${hired.bond}</span>` : '<span class="pick-tag">未招募</span>'}
+                ${hired ? `<span class="pick-tag" style="color:#f5c773">好感 ${hired.bond}</span>` : '<span class="pick-tag">未招募</span>'}
               </div>
               <div class="list-card-desc">${def.bio}</div>
             </div>
@@ -3877,8 +3965,8 @@ function renderSocialAndRank() {
               <span class="pick-tag" style="color:${fac.color}">${rankLabel} · ${val}</span>
             </div>
             <div class="rep-bar-bg"><div class="rep-bar-fill" style="width:${pct}%;background:${fac.color}"></div></div>
-            <div class="list-card-desc" style="${val >= 30 ? 'color:#86efac' : ''}">• ${fac.perk30}</div>
-            <div class="list-card-desc" style="${val >= 60 ? 'color:#fde68a' : ''}">• ${fac.perk60}</div>
+            <div class="list-card-desc" style="${val >= 30 ? 'color:#9be0b6' : ''}">• ${fac.perk30}</div>
+            <div class="list-card-desc" style="${val >= 60 ? 'color:#f5c773' : ''}">• ${fac.perk60}</div>
           </div>
         `;
       }).join('')}
@@ -3889,13 +3977,13 @@ function renderSocialAndRank() {
       ${CREW_CATALOG.map((def) => {
         const hired = run.crew.find((c) => c.id === def.id);
         return `
-          <div class="list-card" style="${!hired ? 'opacity:0.56' : 'border-color:rgba(245,158,11,0.45)'}">
+          <div class="list-card" style="${!hired ? 'opacity:0.56' : 'border-color:rgba(229, 162, 62,0.45)'}">
             <img class="crew-avatar" src="${def.portrait}" alt="${def.name}" />
             <div class="list-card-info">
               <div class="list-card-title">
                 <span>${def.name}</span>
                 <span class="pick-tag">${def.role}</span>
-                ${hired ? `<span class="pick-tag" style="background:rgba(245,158,11,0.18);color:#fde68a">好感 ${hired.bond}/100</span>` : '<span class="pick-tag">未招募</span>'}
+                ${hired ? `<span class="pick-tag" style="background:rgba(229, 162, 62,0.18);color:#f5c773">好感 ${hired.bond}/100</span>` : '<span class="pick-tag">未招募</span>'}
               </div>
               <div class="list-card-desc">${def.bio}</div>
               ${hired ? `
@@ -3981,7 +4069,7 @@ function renderSocialAndRank() {
       ${run.grudges.length > 0 ? run.grudges.map((g, idx) => `
         <div class="list-card">
           <div class="list-card-info">
-            <div class="list-card-title" style="color:${g.cleared ? '#86efac' : '#fca5a5'}">${g.name} <span class="pick-tag">${g.cleared ? '已清算' : `敌战力 ${g.power || 40}`}</span></div>
+            <div class="list-card-title" style="color:${g.cleared ? '#9be0b6' : '#f3938d'}">${g.name} <span class="pick-tag">${g.cleared ? '已清算' : `敌战力 ${g.power || 40}`}</span></div>
             <div class="list-card-desc">${g.note}</div>
           </div>
           <button class="small-action-btn" data-settle-g="${idx}" ${g.cleared || run.phase !== 'highway' ? 'disabled' : ''}>
@@ -4125,15 +4213,15 @@ function renderGachaPanelClassic() {
     <div class="crate-stage">
       <div class="event-speaker">${pool.subtitle}</div>
       <img id="crateArt" class="crate-art-img" src="${crateImg}" alt="${pool.name}" />
-      <div style="font-size:11.5px;color:var(--amber-hi);font-family:var(--font-mono);margin-bottom:9px">
+      <div class="supply-ticket">
         距离保底${isBB ? '红/金品' : '金品'}仅差 <strong>${Math.max(1, goldPityLeft)}</strong> 抽 ｜ 当前钥匙：<strong>${keys}</strong>
       </div>
       <div class="start-actions">
-        <button id="btnRoll1" class="btn-secondary" style="flex:1">撬开 1 次（1把）</button>
-        <button id="btnRoll5" class="btn-ignite" style="flex:1">${icon('bolt', 14)} 五连狂撬（5把）</button>
+        <button id="btnRoll1" class="btn-secondary" style="flex:1">开启 1 次 · 1 把</button>
+        <button id="btnRoll5" class="btn-ignite" style="flex:1">${icon('bolt', 14)} 五连开启 · 5 把</button>
       </div>
       <div style="margin-top:8px">
-        <button id="btnToggleRates" class="mini-btn">${icon('blackbox', 11)} 概率与保底公示（App Store 3.1.1）</button>
+        <button id="btnToggleRates" class="mini-btn">${icon('blackbox', 11)} 概率与保底公示</button>
       </div>
       ${showRateTable ? `
         <div class="rate-table">
@@ -4148,9 +4236,9 @@ function renderGachaPanelClassic() {
             const rm = RARITY_META[d.rarity] || RARITY_META.blue;
             return `
               <div class="drop-item" style="border-color:${rm.color};background:${rm.bg}">
-                <div style="font-size:9.5px;color:${rm.color};font-weight:800">[${rm.label}] ${d.isNew ? 'NEW' : ''}</div>
+                <div style="font-size:9.5px;color:${rm.color};font-weight:800">[${rm.label}] ${d.isNew ? '新获得' : ''}</div>
                 <div style="font-size:12px;font-weight:800;margin:2px 0">${d.name}</div>
-                <div style="font-size:10px;color:#e2e8f0;line-height:1.3">${d.detail}</div>
+                <div style="font-size:10px;color:#e4e8ee;line-height:1.3">${d.detail}</div>
               </div>
             `;
           }).join('')}
@@ -4172,23 +4260,23 @@ function renderGachaPanelClassic() {
       </div>
     ` : `
       <div class="section-label" style="margin-top:2px"><span>海外 App Store / 港澳台混变商店（演示）</span><span>USD / HKD</span></div>
-      <div class="list-card" style="border-color:#c084fc;background:rgba(192,132,252,0.09)">
+      <div class="list-card" style="border-color:#b59cf0;background:rgba(181, 156, 240,0.09)">
         <div class="list-card-info">
-          <div class="list-card-title" style="color:#e9d5ff">${icon('crown', 13)} 免广告特权月卡（主力爆款）</div>
+          <div class="list-card-title" style="color:#d9cbf7">${icon('crown', 13)} 免广告特权月卡（主力爆款）</div>
           <div class="list-card-desc">全部激励视频免看直领 + 立刻送空投钥匙 ×5、绝密黑盒 ×1</div>
         </div>
         <button class="small-action-btn" id="btnBuyMonthCard" ${hasMonthCard() ? 'disabled' : ''}>${hasMonthCard() ? '已生效' : '$3.99'}</button>
       </div>
       <div class="list-card">
         <div class="list-card-info">
-          <div class="list-card-title" style="color:#fbbf24">${icon('bolt', 13)} 新手破冰首充包</div>
+          <div class="list-card-title" style="color:#e5a23e">${icon('bolt', 13)} 新手破冰首充包</div>
           <div class="list-card-desc">空投钥匙 ×5 + 黑盒 ×2 + 跨世暗账立赠 ¥50,000</div>
         </div>
         <button class="small-action-btn" id="btnBuyFirst" ${meta.firstTopupClaimed ? 'disabled' : ''}>${meta.firstTopupClaimed ? '已购' : '$0.99'}</button>
       </div>
       <div class="list-card">
         <div class="list-card-info">
-          <div class="list-card-title" style="color:#38bdf8">${icon('crate', 13)} 军用空投十连补给箱</div>
+          <div class="list-card-title" style="color:#79c4f2">${icon('crate', 13)} 军用空投十连补给箱</div>
           <div class="list-card-desc">军用空投钥匙 ×10 + 绝密黑盒 ×2</div>
         </div>
         <button class="small-action-btn" id="btnBuyTen">$4.99</button>
@@ -4234,13 +4322,62 @@ function renderGachaPanelClassic() {
 // ==========================================
 // Tab 5：行车黑匣子（暗账遗产 / 成就结局 / 怪物图鉴 / 情报日志）
 // ==========================================
+// 四季日历：从第 8 天起按季节分段，每季列出属于它的天灾，并标出玩家现在走到哪一天
+const CHECK_NAMES = { heater: '柴暖', tires: '雪地胎', armor: '防爆装甲', cool: '隔热冷却', emp: '电磁防护' };
+function renderSeasonCalendarHtml() {
+  const today = run.day || 1;
+  const lastDisasterDay = DISASTER_TIMELINE.reduce((mx, d) => Math.max(mx, d.day), 0);
+  const horizon = Math.max(lastDisasterDay, today) + 1;
+  // 依次排出各季的起止天
+  const segs = [{ id: 'prep', name: '灾变前夜 · 筹备期', short: '筹备', color: '#c9a36b', from: 1, to: SEASON_START_DAY - 1,
+    desc: '断电之前的最后七天。囤物资、改车、换车，都要在这七天里做完。', tip: '柴暖、口粮、柴油三样缺一不可。' }];
+  let day = SEASON_START_DAY;
+  let guard = 0;
+  while (day <= horizon && guard++ < 40) {
+    const so = seasonOfDay(day, 'highway');
+    const def = seasonDef(so.id);
+    segs.push({ id: so.id, name: so.name, short: so.short, color: so.color, from: day, to: day + so.len - 1, desc: def.desc, tip: def.tip, year: so.year });
+    day += so.len;
+  }
+  const nextDisaster = DISASTER_TIMELINE.find((d) => d.day > today);
+  return `
+    <div class="season-cal">
+      ${segs.map((sg) => {
+        const isNow = today >= sg.from && today <= sg.to;
+        const isPast = today > sg.to;
+        const len = sg.to - sg.from + 1;
+        const evs = DISASTER_TIMELINE.filter((d) => d.day >= sg.from && d.day <= sg.to);
+        const yearTag = sg.year > 0 ? `第 ${sg.year + 1} 年 · ` : '';
+        return `
+          <div class="sc-season ${isNow ? 'now' : ''} ${isPast ? 'past' : ''}" style="--sc:${sg.color}">
+            <div class="sc-head">
+              <span class="sc-name">${sg.name}</span>
+              <span class="sc-days">${yearTag}第 ${sg.from}–${sg.to} 天 · ${len} 天</span>
+              ${isNow ? `<span class="sc-now">今天 · 本季第 ${today - sg.from + 1} 天</span>` : ''}
+            </div>
+            ${isNow ? `<div class="sc-track" style="--step:${(100 / len).toFixed(3)}%"><i style="width:${((today - sg.from + 1) / len * 100).toFixed(1)}%"></i><b style="left:${((today - sg.from + 0.5) / len * 100).toFixed(1)}%"></b></div>` : ''}
+            <div class="sc-desc">${sg.desc}</div>
+            ${sg.tip ? `<div class="sc-tip">${sg.tip}</div>` : ''}
+            ${evs.length ? `<div class="sc-events">${evs.map((d) => `
+              <div class="sc-ev ${today >= d.day ? 'done' : ''} ${nextDisaster && nextDisaster.day === d.day ? 'next' : ''}">
+                <span class="sc-ev-day">第 ${d.day} 天</span>
+                <span class="sc-ev-name">${d.name}${d.check && CHECK_NAMES[d.check] ? `<em class="sc-ev-check">考验 · ${CHECK_NAMES[d.check]}</em>` : ''}</span>
+                <span class="sc-ev-temp ${d.outsideTemp > 30 ? 'hot' : ''}">${d.outsideTemp > 0 ? '+' : ''}${d.outsideTemp}℃</span>
+                <span class="sc-ev-desc">${d.desc}</span>
+              </div>`).join('')}</div>` : (sg.id === 'prep' ? '' : '<div class="sc-empty">本季暂无记载的大型天灾。</div>')}
+          </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
 function renderBlackboxPanel() {
   let content = '';
   if (bbSubTab === 'vault') {
     content = `
-      <div class="list-card" style="border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.08)">
+      <div class="list-card" style="border-color:rgba(229, 162, 62,0.55);background:rgba(229, 162, 62,0.08)">
         <div class="list-card-info">
-          <div class="list-card-title" style="color:#fde68a">已生效暗账：¥${(meta.vaultCash || 0).toLocaleString()} ｜ 托管信托：¥${(run.pendingVaultDeposit || 0).toLocaleString()}</div>
+          <div class="list-card-title" style="color:#f5c773">已生效暗账：¥${(meta.vaultCash || 0).toLocaleString()} ｜ 托管信托：¥${(run.pendingVaultDeposit || 0).toLocaleString()}</div>
           <div class="list-card-desc">轮回点：${meta.reincarnationPts || 0} ｜ 黄金 ${run.goldLoot || 0}（每块结算 ¥2,800+）｜ 晶核 ${run.bioCrystals || 0} ｜ 芯片 ${run.techChips || 0}</div>
         </div>
       </div>
@@ -4265,9 +4402,9 @@ function renderBlackboxPanel() {
   } else if (bbSubTab === 'tech') {
     const branchNames = { chassis: '重工底盘系', trade: '商贸外交系', tactics: '末日战术系' };
     content = `
-      <div class="list-card" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.08)">
+      <div class="list-card" style="border-color:rgba(121, 196, 242,0.55);background:rgba(121, 196, 242,0.08)">
         <div class="list-card-info">
-          <div class="list-card-title" style="color:#7dd3fc">跨世蓝图积分：${meta.blueprintPts || 0} ｜ 最高已通灾变：${(meta.bestAscensionCleared ?? -1) >= 0 ? `灾变 ${meta.bestAscensionCleared} 级` : '尚未首通'}</div>
+          <div class="list-card-title" style="color:#b4defa">跨世蓝图积分：${meta.blueprintPts || 0} ｜ 最高已通灾变：${(meta.bestAscensionCleared ?? -1) >= 0 ? `灾变 ${meta.bestAscensionCleared} 级` : '尚未首通'}</div>
           <div class="list-card-desc">12 项永久跨世科技，越往上一级越贵。全部练满后开启「车魂精通」，之后每一局开的里程都会变成精通经验，没有上限。</div>
         </div>
       </div>
@@ -4311,11 +4448,11 @@ function renderBlackboxPanel() {
       ${ENDINGS_CATALOG.map((e) => {
         const got = meta.unlockedEndings.includes(e.id);
         return `
-          <div class="list-card" style="${!got ? 'opacity:0.5' : 'border-color:rgba(245,158,11,0.45)'}">
+          <div class="list-card" style="${!got ? 'opacity:0.5' : 'border-color:rgba(229, 162, 62,0.45)'}">
             <div class="list-card-info">
               <div class="list-card-title">${got ? e.title : '未解锁结局'} <span class="pick-tag">${e.tier}级</span></div>
             </div>
-            <span class="pick-tag" style="${got ? 'background:rgba(34,197,94,0.18);color:#86efac' : ''}">${got ? '已达成' : '待探索'}</span>
+            <span class="pick-tag" style="${got ? 'background:rgba(92, 191, 134,0.18);color:#9be0b6' : ''}">${got ? '已达成' : '待探索'}</span>
           </div>
         `;
       }).join('')}
@@ -4324,12 +4461,12 @@ function renderBlackboxPanel() {
       ${ACHIEVEMENTS.map((a) => {
         const got = meta.unlockedAchievements.includes(a.id);
         return `
-          <div class="list-card" style="${!got ? 'opacity:0.55' : 'border-color:rgba(56,189,248,0.45)'}">
+          <div class="list-card" style="${!got ? 'opacity:0.55' : 'border-color:rgba(121, 196, 242,0.45)'}">
             <div class="list-card-info">
               <div class="list-card-title">${a.name}</div>
               <div class="list-card-desc">${a.desc}</div>
             </div>
-            <span class="pick-tag" style="${got ? 'background:rgba(34,197,94,0.18);color:#86efac' : ''}">${got ? '已领奖' : '未达成'}</span>
+            <span class="pick-tag" style="${got ? 'background:rgba(92, 191, 134,0.18);color:#9be0b6' : ''}">${got ? '已领奖' : '未达成'}</span>
           </div>
         `;
       }).join('')}
@@ -4361,7 +4498,7 @@ function renderBlackboxPanel() {
               </div>
               <div class="list-card-desc">${m.trait}${mastery.kills > 0 ? ` ｜ 累计击杀 ${mastery.kills} 次${mastery.bonus > 0 ? `（${mastery.label}）` : ''}` : ''}</div>
             </div>
-            <span class="pick-tag" style="${seen ? 'background:rgba(34,197,94,0.18);color:#86efac' : ''}">${seen ? (mastery.level >= 2 ? '大师' : mastery.level >= 1 ? '精通' : '已录') : '未录'}</span>
+            <span class="pick-tag" style="${seen ? 'background:rgba(92, 191, 134,0.18);color:#9be0b6' : ''}">${seen ? (mastery.level >= 2 ? '大师' : mastery.level >= 1 ? '精通' : '已录') : '未录'}</span>
           </div>
         `;
       }).join('')}
@@ -4375,7 +4512,7 @@ function renderBlackboxPanel() {
         return `
           <div class="arc-progress-card ${done ? 'done' : ''}">
             <div class="list-card-title" style="justify-content:space-between">
-              <span style="color:${done ? '#86efac' : '#fde68a'}">${arc.name}</span>
+              <span style="color:${done ? '#9be0b6' : '#f5c773'}">${arc.name}</span>
               <span class="pick-tag">${done ? '已完结' : `进度 ${cur}/${arc.stages}`}</span>
             </div>
             <div class="list-card-desc">${arc.desc}</div>
@@ -4393,17 +4530,10 @@ function renderBlackboxPanel() {
             }).join('\n')
           : '暂未收录隐藏密钥。公路上留意「荒野路碑」、去「黑匣典当行」或培养沈秋好感即可解锁。'}
       </div>
-      <div class="section-label"><span>七大天灾与五大 1000km 战区</span></div>
-      ${DISASTER_TIMELINE.map((d) => `
-        <div class="list-card" style="${run.day >= d.day ? 'border-color:rgba(239,68,68,0.45)' : ''}">
-          <div class="list-card-info">
-            <div class="list-card-title">第 ${d.day} 天 · ${d.name} <span class="pick-tag">${d.outsideTemp}℃</span></div>
-            <div class="list-card-desc">${d.desc}</div>
-          </div>
-        </div>
-      `).join('')}
+      <div class="section-label"><span>四季日历 · 天灾时间表</span><span>今天 第 ${run.day} 天</span></div>
+      ${renderSeasonCalendarHtml()}
       <div class="section-label"><span>最近行车电台记录</span></div>
-      <div class="radio-feed" style="font-size:11px">${run.logs.slice(0, 14).join('\n')}</div>
+      <div class="radio-feed">${run.logs.slice(0, 14).join('\n')}</div>
     `;
   }
 
@@ -4499,24 +4629,24 @@ function renderEndingModal() {
       <h3 class="modal-title">${e.title}</h3>
       <p class="event-text" style="text-align:left">${e.desc}</p>
       ${Array.isArray(e.epilogue) && e.epilogue.length ? `<div class="ending-epilogue">${e.epilogue.map((t) => `<p>${t}</p>`).join('')}</div>` : ''}
-      ${e.legacyTitle ? `<div class="radio-feed" style="text-align:left;margin-bottom:8px">• 同时获得称号：<strong style="color:#fde68a">${e.legacyTitle}</strong></div>` : ''}
+      ${e.legacyTitle ? `<div class="radio-feed" style="text-align:left;margin-bottom:8px">• 同时获得称号：<strong style="color:#f5c773">${e.legacyTitle}</strong></div>` : ''}
       ${(e.masteryUps || (e.newTitles || []).length) ? `<div class="radio-feed" style="text-align:left;margin-bottom:8px">
-        ${e.masteryUps ? `• 车魂精通升到 <strong style="color:#7dd3fc">${e.masteryLv} 级</strong>（+${e.masteryUps}）<br/>` : ''}
-        ${(e.newTitles || []).map((t) => `• 新称号：<strong style="color:#fde68a">${t}</strong>`).join('<br/>')}
+        ${e.masteryUps ? `• 车魂精通升到 <strong style="color:#b4defa">${e.masteryLv} 级</strong>（+${e.masteryUps}）<br/>` : ''}
+        ${(e.newTitles || []).map((t) => `• 新称号：<strong style="color:#f5c773">${t}</strong>`).join('<br/>')}
       </div>` : ''}
       <div class="radio-feed" style="text-align:left;margin-bottom:8px">• 锚点排行：${myRanks(meta).filter((x) => x.rank).map((x) => `${x.name}第 ${x.rank} 名`).join('，') || '还没上榜'}</div>
       <div class="radio-feed" style="text-align:left;margin-bottom:12px">
         • 本世战绩：灾变 ${run.ascension || 0} 级 ｜ 第 ${run.day} 天 ｜ ${run.km}km ｜ 猎杀怪物 ${run.monsterKills || 0} 只<br/>
-        ${e.unlockedNextAsc ? `• <strong style="color:#fda4af">新难度解锁：已开启【灾变 ${e.newMaxAsc} 级】！</strong><br/>` : ''}
+        ${e.unlockedNextAsc ? `• <strong style="color:#f3938d">新难度解锁：已开启【灾变 ${e.newMaxAsc} 级】！</strong><br/>` : ''}
         ${!e.victory && gritStacksFor(meta, run.ascension || 0) ? `• 逆境加成：下一局再挑战灾变 ${run.ascension || 0} 级，战力和车甲上限 +${Math.round(gritStacksFor(meta, run.ascension || 0) * GRIT_PER_STACK * 100)}%（过关后清零）<br/>` : ''}
-        ${e.trustSettled > 0 ? `• <strong style="color:#7dd3fc">本世托管信托回传：+¥${e.trustSettled.toLocaleString()}</strong><br/>` : ''}
-        • <strong style="color:#fde68a">转世战绩继承金：+¥${(e.rewardInheritanceCash || 0).toLocaleString()}</strong>（下世暗账总额 ¥${(meta.vaultCash || 0).toLocaleString()}）<br/>
-        • <strong style="color:#7dd3fc">钻石奖励：+${e.rewardDiamonds || 0} 钻</strong> ｜ 轮回点 +${e.rewardReincarnationPts || 0} ｜ 蓝图点 +${e.rewardBlueprintPts || 0} ｜ 空投 +${e.rewardSupplyKeys}${e.rewardBlackboxKeys > 0 ? ` ｜ 黑盒 +${e.rewardBlackboxKeys}` : ''}${e.rewardTickets ? ` ｜ 物资券 +${e.rewardTickets}` : ''}${e.doubled ? '（已翻倍）' : ''}
+        ${e.trustSettled > 0 ? `• <strong style="color:#b4defa">本世托管信托回传：+¥${e.trustSettled.toLocaleString()}</strong><br/>` : ''}
+        • <strong style="color:#f5c773">转世战绩继承金：+¥${(e.rewardInheritanceCash || 0).toLocaleString()}</strong>（下世暗账总额 ¥${(meta.vaultCash || 0).toLocaleString()}）<br/>
+        • <strong style="color:#b4defa">钻石奖励：+${e.rewardDiamonds || 0} 钻</strong> ｜ 轮回点 +${e.rewardReincarnationPts || 0} ｜ 蓝图点 +${e.rewardBlueprintPts || 0} ｜ 空投 +${e.rewardSupplyKeys}${e.rewardBlackboxKeys > 0 ? ` ｜ 黑盒 +${e.rewardBlackboxKeys}` : ''}${e.rewardTickets ? ` ｜ 物资券 +${e.rewardTickets}` : ''}${e.doubled ? '（已翻倍）' : ''}
       </div>
       <div class="option-list">
         ${e.canEnterEndless ? `
-          <button id="btnEnterEndless" class="act-btn" style="align-items:center;text-align:center;border-color:#c084fc;background:rgba(192,132,252,0.18)">
-            <span class="act-title" style="color:#e9d5ff">${icon('flame', 13)} 冲破赤道巨门 · 开启无尽极夜远征 (1000km → ∞)</span>
+          <button id="btnEnterEndless" class="act-btn" style="align-items:center;text-align:center;border-color:#b59cf0;background:rgba(181, 156, 240,0.18)">
+            <span class="act-title" style="color:#d9cbf7">${icon('flame', 13)} 冲破赤道巨门 · 开启无尽极夜远征 (1000km → ∞)</span>
             <span class="act-sub">满甲补油继续冲击深渊环带霸主，狂刷蓝图积分与全服里程纪录！</span>
           </button>
         ` : ''}

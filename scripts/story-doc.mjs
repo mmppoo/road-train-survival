@@ -1,8 +1,8 @@
 // 从游戏数据导出主线「冷核」剧本，写到 docs/剧本_冷核.md，保证文档和游戏里一字不差。
 // 用法：node scripts/story-doc.mjs
 import fs from 'node:fs';
-import { GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=131';
-import { getNextMainStory, skipMissedStory, resolveStoryEnding } from '../src/data/mainStory.js?v=131';
+import { GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=132';
+import { getNextMainStory, skipMissedStory, resolveStoryEnding } from '../src/data/mainStory.js?v=132';
 import { createInitialMeta, createNewRun, chooseEventOption } from '../src/engine/gameEngine.js';
 
 const out = [];

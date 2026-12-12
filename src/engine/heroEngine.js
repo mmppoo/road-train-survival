@@ -1,12 +1,13 @@
 // 人物、下车打怪、路边遭遇、物资与抽卡的规则。
 // 数据在 src/data/heroItems.js；这里只依赖 gameEngine 的车况和难度配置（单向依赖，不回引）。
+import { seasonOfDay } from './seasons.js?v=132';
 import {
   HERO_BASE, HERO_PER_LEVEL, heroXpNeed, HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING,
   CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, SUPPLY_POOLS, ROAD_MONSTERS, MIMIC_CHANCE,
   ROADSIDE_SHOPS, ENCOUNTER_RATES, HERO_PERKS,
-} from '../data/heroItems.js?v=131';
-import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=131';
-import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=131';
+} from '../data/heroItems.js?v=132';
+import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=132';
+import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=132';
 
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
 const RARITY_ORDER = ['blue', 'purple', 'gold', 'red'];
@@ -205,6 +206,7 @@ export function useConsumable(run, meta, id, fight = null) {
   if (d.morale && run) { run.morale = Math.min(100, (run.morale || 0) + d.morale); notes.push(`士气 +${d.morale}`); }
   if (d.med && run) { run.med = (run.med || 0) + d.med; notes.push(`药品 +${d.med}`); }
   if (d.warm && run) { run.warmBuff = { warm: Math.max(d.warm, run.warmBuff?.untilDay >= run.day ? run.warmBuff.warm : 0), untilDay: (run.day || 0) + (d.warmDays || 1) - 1 }; notes.push(`车里 +${d.warm}℃`); }
+  if (d.cool && run) { run.coolBuff = { cool: Math.max(d.cool, run.coolBuff?.untilDay >= run.day ? run.coolBuff.cool : 0), untilDay: (run.day || 0) + (d.coolDays || 1) - 1 }; notes.push(`隔热冷却 +${d.cool}（${d.coolDays || 1} 天）`); }
   if (d.heal) {
     if (fight) {
       fight.hero.hp = Math.min(fight.hero.maxHp, fight.hero.hp + d.heal);
@@ -593,6 +595,12 @@ function offerFromKey(key) {
 export function roadsideShopDef(id) {
   return ROADSIDE_SHOPS.find((s) => s.id === id);
 }
+function seasonNeed(run) {
+  const sid = seasonOfDay(run?.day || 1, run?.phase).id;
+  if (sid === 'summer') return ['c_icecore', 'c_frostlotus'];
+  if (sid === 'winter') return ['c_suncore'];
+  return null;
+}
 export function makeShopVisit(run, meta, shopId, rnd = Math.random) {
   const shop = roadsideShopDef(shopId) || ROADSIDE_SHOPS[0];
   const zi = zoneIndex(run.km || 0);
@@ -603,6 +611,15 @@ export function makeShopVisit(run, meta, shopId, rnd = Math.random) {
     const [key, currency, base] = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
     const o = offerFromKey(key);
     offers.push({ ...o, key, currency, price: Math.max(1, Math.round(base * (currency === 'scrap' || currency === 'food' ? priceK : Math.sqrt(priceK)))), sold: false });
+  }
+  // 应季的货摆在最前：酷暑必有降温的玄物、寒冬必有取暖的玄物（这家摊子卖的话）
+  const want = seasonNeed(run);
+  if (want && !offers.some((x) => want.includes(x.key))) {
+    const hit = shop.stock.find(([key]) => want.includes(key));
+    if (hit && offers.length) {
+      const [key, currency, base] = hit;
+      offers[offers.length - 1] = { ...offerFromKey(key), key, currency, price: Math.max(1, Math.round(base * (currency === 'scrap' || currency === 'food' ? priceK : Math.sqrt(priceK)))), sold: false };
+    }
   }
   return { shopId: shop.id, name: shop.name, desc: shop.desc, prop: shop.prop, merchant: shop.merchant, offers };
 }

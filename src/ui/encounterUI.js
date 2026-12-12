@@ -8,15 +8,15 @@ import {
   autoResolveFootFight, ramRoadMonster, avoidRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, currencyName,
   heroStats, scaledMonster, ensureHeroMeta, equipHeroGear, layBedding, beddingSlots, useConsumable, regenHeroHp,
   rollSupplyPool, itemDef, comfortBonus, RARITY_NAME,
-} from '../engine/heroEngine.js?v=131';
+} from '../engine/heroEngine.js?v=132';
 import {
   HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
   ROAD_MONSTERS, ROADSIDE_SHOPS,
-} from '../data/heroItems.js?v=131';
-import { VEHICLE_CATALOG } from '../data/catalog.js?v=131';
-import { computeVehicleStats } from '../engine/gameEngine.js?v=131';
+} from '../data/heroItems.js?v=132';
+import { VEHICLE_CATALOG } from '../data/catalog.js?v=132';
+import { computeVehicleStats } from '../engine/gameEngine.js?v=132';
 
-const RARITY_COLOR = { blue: '#38bdf8', purple: '#c084fc', gold: '#f59e0b', red: '#f43f5e' };
+const RARITY_COLOR = { blue: '#79c4f2', purple: '#b59cf0', gold: '#e5a23e', red: '#e0524f' };
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
 
 /** 路边打怪时车的怠速（km/h）：车不停，人下车边跑边打 */
@@ -102,8 +102,12 @@ export function createEncounterUI(ctx) {
     h.querySelector('.fh-warn').classList.toggle('on', warn);
     const skillBtn = elTerminal.querySelector('[data-foot="skill"]');
     if (skillBtn) {
+      const cdFrac = f.hero.skillCd > 0 ? Math.min(1, f.hero.skillCd / (f.hero.skillCdMax || 10)) : 0;
       skillBtn.disabled = f.hero.skillCd > 0 || !!f.result;
-      skillBtn.querySelector('small').textContent = f.hero.skillCd > 0 ? `${Math.ceil(f.hero.skillCd)} 秒` : '可用';
+      skillBtn.style.setProperty('--cd', cdFrac.toFixed(3));
+      skillBtn.classList.toggle('ready', cdFrac === 0 && !f.result);
+      const sm = skillBtn.querySelector('small');
+      if (sm) sm.textContent = f.hero.skillCd > 0 ? `${Math.ceil(f.hero.skillCd)} 秒` : '就绪';
     }
   }
 
@@ -126,7 +130,7 @@ export function createEncounterUI(ctx) {
     const kinds = [];
     for (const e of j.encounters) {
       if (e.kind === 'monster') kinds.push(ROAD_MONSTERS.find((m) => m.id === e.id)?.model);
-      else if (e.kind === 'shop') kinds.push(ROADSIDE_SHOPS.find((x) => x.id === e.id)?.merchant);
+      else if (e.kind === 'shop') { const sh = ROADSIDE_SHOPS.find((x) => x.id === e.id); kinds.push(sh?.merchant, sh?.prop); }
     }
     renderer.preloadEncounter?.(kinds.filter(Boolean));
   }
@@ -170,6 +174,7 @@ export function createEncounterUI(ctx) {
     if (!j) return;
     j.encounter = null;
     auto = false;
+    document.body.classList.remove('enc-shop');
     updateHud(null);
     renderer.setEncounter(null);
     const st = computeVehicleStats(run(), meta());
@@ -228,13 +233,13 @@ export function createEncounterUI(ctx) {
       const wasResult = f.result;
       stepFootFight(f, dt);
       for (const ev of f.events) {
-        if (ev.type === 'monsterHit') { floatAt('monster', `${ev.crit ? '暴击 ' : ''}-${ev.dmg}`, ev.crit ? '#fde047' : '#f8fafc'); renderer.burstEncounter?.('monster', ev.crit ? 'crit' : 'hit'); }
+        if (ev.type === 'monsterHit') { floatAt('monster', `${ev.crit ? '暴击 ' : ''}-${ev.dmg}`, ev.crit ? '#f5c773' : '#eef1f5'); renderer.burstEncounter?.('monster', ev.crit ? 'crit' : 'hit'); }
         else if (ev.type === 'heroHit') { floatAt('hero', `-${ev.dmg}`, '#f87171'); SFX.hit(); haptic('heavy'); renderer.burstEncounter?.('hero', 'hit'); }
-        else if (ev.type === 'perfect') { banner('完美闪避 · 下两击必暴击', '#7dd3fc'); haptic('light'); }
-        else if (ev.type === 'dodged') floatAt('hero', '闪开', '#93c5fd');
-        else if (ev.type === 'interrupt') { banner('打断蓄力！', '#fbbf24'); SFX.shield(); }
-        else if (ev.type === 'heal') floatAt('hero', `+${ev.amount}`, '#4ade80');
-        else if (ev.type === 'revive') banner('肾上腺素：重新站起来了', '#4ade80');
+        else if (ev.type === 'perfect') { banner('完美闪避 · 下两击必暴击', '#b4defa'); haptic('light'); }
+        else if (ev.type === 'dodged') floatAt('hero', '闪开', '#a9cff0');
+        else if (ev.type === 'interrupt') { banner('打断蓄力！', '#e5a23e'); SFX.shield(); }
+        else if (ev.type === 'heal') floatAt('hero', `+${ev.amount}`, '#7fd9a3');
+        else if (ev.type === 'revive') banner('肾上腺素：重新站起来了', '#7fd9a3');
         else if (ev.type === 'kill') { SFX.crateOpen?.('gold'); haptic('heavy'); }
       }
       f.events.length = 0;
@@ -306,7 +311,7 @@ export function createEncounterUI(ctx) {
   // ---------- 面板 ----------
   function heroLine() {
     const st = heroStats(meta(), run());
-    return `人物 ${st.lv} 级 · 血 ${st.hp}/${st.maxHp} · 攻 ${st.atk} · 防 ${st.def} · ${st.weapon.name} / ${st.coat.name}`;
+    return `人物 ${st.lv} 级 · 血 ${Math.round(st.hp)}/${Math.round(st.maxHp)} · 攻 ${Math.round(st.atk)} · 防 ${Math.round(st.def)} · ${st.weapon.name} / ${st.coat.name}`;
   }
   function healItems() {
     const s = meta().stash || {};
@@ -315,6 +320,8 @@ export function createEncounterUI(ctx) {
   function renderPanel() {
     const j = ctx.getJourney();
     const e = j?.encounter;
+    // 逛路边摊时货架要多占一点位置：给 body 打个标记，CSS 据此把 3D 画面收矮
+    document.body.classList.toggle('enc-shop', !!(e && e.kind === 'shop' && e.browsing && e.stage !== 'result'));
     if (!e) return false;
     const r = run(); const m = meta();
     let html = '';
@@ -323,25 +330,28 @@ export function createEncounterUI(ctx) {
       const items = healItems().slice(0, 3);
       html = `
         <div class="foot-panel">
-          <div class="foot-tip">画面上<strong>左右滑动</strong>闪避、<strong>轻点</strong>攻击；怪物头上亮起红色「!」时赶紧闪。蓄力时打满破防能打断它，出招后的破绽挨打更疼。</div>
+          <div class="foot-tip">画面上<strong>左右滑动</strong>闪避、<strong>轻点</strong>攻击。怪物头上亮起红色警示时立即闪避；蓄力时连续命中可打断，出招后的破绽受到的伤害更高。</div>
           <div class="foot-pad">
-            <button class="foot-btn dodge" data-foot="dodgeL">${icon('back', 18)}<span>左闪</span></button>
-            <button class="foot-btn attack" data-foot="attack">${icon('crosshair', 22)}<span>攻击</span></button>
-            <button class="foot-btn dodge" data-foot="dodgeR"><span>右闪</span>${icon('play', 18)}</button>
+            <button class="foot-btn dodge" data-foot="dodgeL"><span class="fk-arrow">${icon('chevL', 20)}</span><span>左闪</span></button>
+            <button class="foot-btn attack" data-foot="attack">${icon('blade', 26)}<span>攻击</span></button>
+            <button class="foot-btn dodge" data-foot="dodgeR"><span class="fk-arrow">${icon('chevR', 20)}</span><span>右闪</span></button>
           </div>
           <div class="foot-row">
-            <button class="foot-btn skill" data-foot="skill">${icon('flame', 16)}<span>大招 <small>可用</small></span></button>
-            ${items.map((c) => `<button class="foot-btn item" data-item="${c.id}">${icon('med', 14)}<span>${c.name} ×${m.stash[c.id]}</span></button>`).join('')}
+            <button class="foot-btn skill" data-foot="skill" style="--cd:${f.hero.skillCd > 0 ? Math.min(1, f.hero.skillCd / (f.hero.skillCdMax || 10)).toFixed(3) : 0}">${icon('bolt', 16)}<span>大招<small>${f.hero.skillCd > 0 ? `${Math.ceil(f.hero.skillCd)} 秒` : '就绪'}</small></span></button>
+            ${items.map((c) => `<button class="foot-btn item" data-item="${c.id}"><span class="fi-name">${c.name}</span><b>${icon('med', 11)}×${m.stash[c.id]}</b></button>`).join('')}
           </div>
-          <div class="foot-row">
-            <button class="foot-btn small ${auto ? 'on' : ''}" data-foot="auto">${icon('cruise', 14)} 托管</button>
-            <button class="foot-btn small" data-foot="flee">${icon('truck', 14)} 逃回车上</button>
+          <div class="foot-row sys">
+            <button class="foot-btn small ${auto ? 'on' : ''}" data-foot="auto">${icon('auto', 14)} 托管</button>
+            <button class="foot-btn small" data-foot="flee">${icon('exit', 14)} 逃回车上</button>
           </div>
         </div>`;
     } else if (e.stage === 'result') {
       html = `
         <div class="enc-card ${e.win ? 'win' : 'lose'}">
-          <div class="enc-title">${e.win ? '收获' : '吃了亏'}</div>
+          <div class="enc-head">
+            <div class="enc-title">${icon(e.win ? 'check' : 'alert', 16)} ${e.win ? '收获' : '失利'}</div>
+            <span class="enc-kind ${e.win ? '' : 'danger'}">${e.win ? '战果结算' : '损失结算'}</span>
+          </div>
           <p class="enc-text">${e.resultText}</p>
           <div class="enc-sub">${heroLine()}</div>
           <button class="btn-ignite enc-go" data-enc="go">${icon('route', 15)} 继续赶路</button>
@@ -354,25 +364,40 @@ export function createEncounterUI(ctx) {
       const ramEasy = !two && cst.combatPower >= (sm.hp / 4) * 1.1;
       html = `
         <div class="enc-card">
-          <div class="enc-title">${icon('alert', 15)} 前方【${sm.name}】拦路</div>
-          <p class="enc-text">血 ${sm.hp} · 每下 ${sm.atk} 伤害 · ${{ single: '单击', double: '连扑两下', sweep: '横扫（闪避要更准）', spit: '远程吐酸（看到飞过来再闪）' }[sm.pattern]}</p>
+          <div class="enc-head">
+            <div class="enc-title">${icon('alert', 16)} ${sm.name}</div>
+            <span class="enc-kind danger">前方拦路</span>
+          </div>
+          <div class="enc-spec">
+            <span>血量<b class="red">${sm.hp}</b></span>
+            <span>单次伤害<b>${sm.atk}</b></span>
+            <span>出招<b class="txt">${{ single: '单击', double: '连扑两下', sweep: '横扫', spit: '远程吐酸' }[sm.pattern]}</b></span>
+          </div>
+          ${{ sweep: '<div class="enc-sub">横扫范围大，闪避时机要更准。</div>', spit: '<div class="enc-sub">酸液飞到身前再闪避。</div>' }[sm.pattern] || ''}
           <div class="enc-sub">${heroLine()}</div>
           <div class="enc-actions">
-            <button class="btn-ignite" data-enc="fight">${icon('human', 15)} 下车迎战<small>赢了拿全部战利品和人物经验</small></button>
-            <button class="btn-secondary" data-enc="autofight">${icon('cruise', 14)} 下车托管<small>自动打，闪避没你准</small></button>
-            <button class="btn-secondary" data-enc="ram">${icon('truck', 14)} 开车撞过去<small>${two ? '两轮车撞不死它，伤得更重' : ramEasy ? '车够硬，能撞死（战利品减半）' : '车不够硬，撞不死还掉甲'}</small></button>
-            <button class="btn-secondary" data-enc="avoid">${icon('route', 14)} 绕开<small>多烧约 4L 柴油</small></button>
+            <button class="btn-ignite" data-enc="fight"><span>${icon('blade', 16)} 下车迎战</span><small>获胜可得全部战利品与人物经验</small></button>
+            <div class="enc-alt">
+              <button class="btn-secondary" data-enc="autofight"><span>${icon('auto', 14)} 托管</span><small>自动作战</small></button>
+              <button class="btn-secondary" data-enc="ram"><span>${icon('truck', 14)} 撞过去</span><small>${two ? '撞不死，伤更重' : ramEasy ? '撞死，战利品减半' : '撞不死，掉车甲'}</small></button>
+              <button class="btn-secondary" data-enc="avoid"><span>${icon('route', 14)} 绕开</span><small>多耗约 4L 柴油</small></button>
+            </div>
           </div>
         </div>`;
     } else if (e.kind === 'chest') {
       html = `
         <div class="enc-card">
-          <div class="enc-title">${icon('crate', 15)} 路边有个军用物资箱</div>
-          <p class="enc-text">${e.opening ? '正在撬开……' : '看着是个普通的物资箱，但这条路上有宝箱怪。'}</p>
+          <div class="enc-head">
+            <div class="enc-title">${icon('crate', 16)} 军用物资箱</div>
+            <span class="enc-kind">路边</span>
+          </div>
+          <p class="enc-text">${e.opening ? '正在撬开……' : '看上去是普通的物资箱，但这条路上出没过宝箱怪。'}</p>
           ${e.opening ? '' : `<div class="enc-actions">
-            <button class="btn-ignite" data-enc="open">${icon('crate', 15)} 下车打开<small>是宝箱怪的话会被它先咬</small></button>
-            <button class="btn-secondary" data-enc="probe">${icon('wrench', 14)} 远远撬开<small>是宝箱怪就先手偷袭；普通箱子里的东西可能撬坏</small></button>
-            <button class="btn-secondary" data-enc="skip">${icon('route', 14)} 不管它</button>
+            <button class="btn-ignite" data-enc="open"><span>${icon('crate', 16)} 下车打开</span><small>若是宝箱怪，会被它先手攻击</small></button>
+            <div class="enc-alt" style="--n:2">
+              <button class="btn-secondary" data-enc="probe"><span>${icon('wrench', 14)} 远处撬开</span><small>宝箱怪可先手偷袭；普通物资可能损坏</small></button>
+              <button class="btn-secondary" data-enc="skip"><span>${icon('route', 14)} 不理会</span><small>直接继续赶路</small></button>
+            </div>
           </div>`}
         </div>`;
     } else if (e.kind === 'shop') {
@@ -380,22 +405,28 @@ export function createEncounterUI(ctx) {
       if (!e.browsing) {
         html = `
           <div class="enc-card">
-            <div class="enc-title">${icon('shop', 15)} 路边【${v.name}】</div>
+            <div class="enc-head">
+              <div class="enc-title">${icon('shop', 16)} ${v.name}</div>
+              <span class="enc-kind">路边摊</span>
+            </div>
             <p class="enc-text">${v.desc}</p>
             <div class="enc-actions">
-              <button class="btn-ignite" data-enc="browse">${icon('shop', 15)} 停车进店</button>
-              <button class="btn-secondary" data-enc="skip">${icon('route', 14)} 不停</button>
+              <button class="btn-ignite" data-enc="browse"><span>${icon('shop', 16)} 停车进店</span></button>
+              <button class="btn-secondary" data-enc="skip">${icon('route', 14)} 不停车</button>
             </div>
           </div>`;
       } else {
-        const wallet = ['scrap', 'goldLoot', 'bioCrystals', 'techChips'].map((c) => `${currencyName(c)} ${r[c] || 0}`).join(' · ');
+        const wallet = ['scrap', 'goldLoot', 'bioCrystals', 'techChips'].map((c) => `<span>${currencyName(c)}<b>${r[c] || 0}</b></span>`).join('');
         html = `
           <div class="enc-card shop">
-            <div class="enc-title">${icon('shop', 15)} ${v.name}</div>
-            <div class="enc-sub">手上：${wallet} · 物资券 ${m.tickets}</div>
+            <div class="enc-head">
+              <div class="enc-title">${icon('shop', 16)} ${v.name}</div>
+              <span class="enc-kind">货架</span>
+            </div>
+            <div class="shop-wallet">${wallet}<span>物资券<b>${m.tickets}</b></span></div>
             <div class="shop-offers">
               ${v.offers.map((o, i) => `
-                <div class="shop-offer ${o.sold ? 'sold' : ''}" style="--rar:${RARITY_COLOR[o.rarity] || '#94a3b8'}">
+                <div class="shop-offer ${o.sold ? 'sold' : ''}" style="--rar:${RARITY_COLOR[o.rarity] || '#a3adbb'}">
                   <div class="so-main"><strong>${o.label}</strong><span>${o.desc || ''}</span></div>
                   <button class="mini-btn" data-buy="${i}" ${o.sold || (r[o.currency] || 0) < o.price ? 'disabled' : ''}>${o.sold ? '已买' : `${o.price} ${currencyName(o.currency)}`}</button>
                 </div>`).join('')}
@@ -520,15 +551,15 @@ export function createEncounterUI(ctx) {
           const sh = m.carShards[c.id] || 0;
           const unlocked = (m.unlockedCars || []).includes(c.id) || c.unlockType === 'free';
           const prog = px && !unlocked ? `${sh}/${PIXEL_CAR_UNLOCK_SHARDS} 片解锁` : star >= CAR_STAR_MAX ? '满星' : `${sh}/${carShardsNeed(star)} 片升下一星`;
-          return `<div class="bag-item" style="--rar:${px ? '#f472b6' : '#64748b'}"><div><strong>${c.shortName} ${'★'.repeat(star)}</strong><span>${prog}</span></div></div>`;
+          return `<div class="bag-item" style="--rar:${px ? '#f472b6' : '#6b7583'}"><div><strong>${c.shortName} ${'★'.repeat(star)}</strong><span>${prog}</span></div></div>`;
         }).join('')}</div>`;
     }
     elTerminal.innerHTML = `
       <div class="hero-sheet">
         <div class="hero-head">
-          <div><div class="hero-lv">人物 ${h.lv} 级</div><div class="hero-xp"><i style="width:${Math.min(100, h.xp / need * 100)}%"></i></div><small>经验 ${h.xp}/${need} · 打过 ${h.fights} 场，赢 ${h.wins} 场</small></div>
+          <div><div class="hero-lv">人物 <b>${h.lv}</b> 级</div><div class="hero-xp"><i style="width:${Math.min(100, h.xp / need * 100)}%"></i></div><small>经验 ${h.xp}/${need} · 交战 ${h.fights} 场 · 胜 ${h.wins} 场</small></div>
           <div class="hero-stats">
-            <span>血 <b>${st.maxHp}</b></span><span>攻 <b>${st.atk}</b></span><span>防 <b>${st.def}</b></span><span>暴击 <b>${Math.round(st.crit * 100)}%</b></span>
+            <span>血 <b>${Math.round(st.maxHp)}</b></span><span>攻 <b>${Math.round(st.atk)}</b></span><span>防 <b>${Math.round(st.def)}</b></span><span>暴击 <b>${Math.round(st.crit * 100)}%</b></span>
           </div>
         </div>
         <div class="perk-row">${HERO_PERKS.map((p) => `<span class="perk ${h.lv >= p.lv ? 'on' : ''}" title="${p.desc}"><b>${p.lv} 级 · ${p.name}</b><small>${p.desc}</small></span>`).join('')}</div>
@@ -570,8 +601,8 @@ export function createEncounterUI(ctx) {
         <div class="event-speaker">${pool.subtitle}</div>
         <div class="supply-ticket">物资券 <strong>${m.tickets}</strong> 张 · 距保底传说还差 <strong>${Math.max(1, pool.hardGold - pity.g)}</strong> 抽</div>
         <div class="start-actions">
-          <button class="btn-secondary" data-supply="1" style="flex:1">开 1 次（1 张）</button>
-          <button class="btn-ignite" data-supply="10" style="flex:1">${icon('bolt', 14)} 十连（10 张）</button>
+          <button class="btn-secondary" data-supply="1" style="flex:1">开启 1 次 · 1 张</button>
+          <button class="btn-ignite" data-supply="10" style="flex:1">${icon('bolt', 14)} 十连开启 · 10 张</button>
         </div>
         <div class="rate-table" style="margin-top:8px">
           ${['red', 'gold', 'purple', 'blue'].map((k) => `${RARITY_NAME[k]} ${(pool.rates[k] * 100).toFixed(1)}%`).join(' · ')}<br/>
@@ -597,7 +628,7 @@ export function createEncounterUI(ctx) {
 
   return {
     schedule, maybeTrigger, tick, renderPanel, isActive: () => !!ctx.getJourney()?.encounter, resume,
-    renderHeroTab, renderSupplyGacha, bindSupplyGacha, hideHud: () => updateHud(null),
+    renderHeroTab, renderSupplyGacha, bindSupplyGacha, hideHud: () => { document.body.classList.remove('enc-shop'); updateHud(null); },
     instantResolveRemaining(j) {
       // 直接冲抵 / 自动驾驶时跳过剩下的遭遇
       j.encounters = [];

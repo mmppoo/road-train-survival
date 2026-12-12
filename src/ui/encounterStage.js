@@ -8,6 +8,7 @@ const FIGHT_HERO = { x: 1.5, z: -5.7 };
 const FIGHT_MON = { x: 0.0, z: -9.0 };
 const CHEST_POS = { x: 0.0, z: -9.0 }; // 和打架时怪物站的位置一样：宝箱怪就从箱子原地扑出来
 const SHOP_POS = { x: 7.6, z: -13 };
+const SHOP_FACE = Math.atan2(-0.96, -0.26);   // 摊位朝向：开口朝迎面来车、朝看摊镜头
 
 export function createEncounterStage(THREE, scene, camera) {
   let mods = null;
@@ -15,18 +16,23 @@ export function createEncounterStage(THREE, scene, camera) {
   const load = () => {
     if (!loading) {
       loading = Promise.all([
-        import('./creatureGlb.js?v=131'),   // 精细怪物（有 Tripo 模型的种类），其余自动退回程序化模型
-        import('./heroGlb.js?v=131'),       // 精细人物（Tripo 模型 + 借用程序化动作），没加载好时自动退回程序化人物
-        import('./roadsideProps.js?v=131'),
-        import('./eventProps.js?v=131'),
-      ]).then(async ([c, h, p, e]) => { await h.preloadHero?.(THREE); mods = { c, h, p, e }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
+        import('./creatureGlb.js?v=132'),   // 精细怪物（有 Tripo 模型的种类），其余自动退回程序化模型
+        import('./heroGlb.js?v=132'),       // 精细人物（Tripo 模型 + 借用程序化动作），没加载好时自动退回程序化人物
+        import('./roadsideProps.js?v=132'),
+        import('./eventProps.js?v=132'),
+        import('./xuanFx.js?v=132'),          // 玄门摊位的法阵、光柱、飘浮宝物
+        import('./stallLoader.js?v=132'),     // 玄门摊位（代码建模，没有就用原来的简单摊子）
+      ]).then(async ([c, h, p, e, x, sg]) => { await h.preloadHero?.(THREE); mods = { c, h, p, e, x, sg }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
     }
     return loading;
   };
   // 预加载：kinds 是这一段路会碰到的怪物 / 摊主种类（不传 = 全部，只给检查页用）
-  const preload = (kinds) => load().then(() => mods?.c.preloadCreatures?.(kinds));
+  const preload = (kinds) => load().then(() => Promise.all([
+    mods?.c.preloadCreatures?.(kinds),
+    mods?.sg.preloadStalls?.(kinds ? kinds.filter((k) => k.startsWith('shop_')) : undefined),
+  ]));
   // 路边摊：镜头（x≈5.7）到摊位（x≈7.6）之间那片路肩不能有东西挡着
-  const SHOP_CLEAR = { x0: 5.2, x1: 11, z0: SHOP_POS.z - 4.5, z1: -4.5 };
+  const SHOP_CLEAR = { x0: 5.2, x1: 11, z0: SHOP_POS.z - 4.5, z1: -1.5 };
   const clearBox = () => (enc && enc.kind === 'shop' ? SHOP_CLEAR : null);
   // 精细模型还没下载好时先用程序化模型；下载好之后下一次换上
   const stale = (o, kind) => o && o.kind === kind && !o.api.hd && mods.c.hasCreature?.(kind);
@@ -194,12 +200,17 @@ export function createEncounterStage(THREE, scene, camera) {
   }
   function ensureProp(kind) {
     if (!mods) return null;
-    if (prop && prop.kind === kind) return prop;
+    if (prop && prop.kind === kind && !(kind.startsWith('shop_') && !prop.api.hd && mods.sg?.hasStall(kind))) return prop;
     clearObj(prop);
-    const api = mods.p.buildRoadsideProp(THREE, kind);
+    if (kind.startsWith('shop_') && !mods.sg?.hasStall(kind)) mods.sg?.preloadStalls([kind]);
+    const api = (kind.startsWith('shop_') && mods.sg?.buildStall(THREE, kind)) || mods.p.buildRoadsideProp(THREE, kind);
     shadowify(api.group);
     scene.add(api.group);
     prop = { api, kind };
+    if (kind.startsWith('shop_') && mods.x) {
+      prop.fx = mods.x.buildXuanFx(THREE, kind, api.hd ? { pillarBase: Math.max(2.5, (api.height || 3.6) - 0.6), pillarBack: -1.6 } : {});
+      api.group.add(prop.fx.group);   // 跟着摊子走，清理摊子时一起释放
+    }
     return prop;
   }
   function ensureMerchant(kind) {
@@ -368,18 +379,25 @@ export function createEncounterStage(THREE, scene, camera) {
     } else if (enc.kind === 'shop') {
       const p = ensureProp(enc.prop);
       p.api.group.position.set(SHOP_POS.x, 0, SHOP_POS.z);
-      p.api.group.rotation.y = Math.PI; // 摊位开口（+X）朝向公路（-X）
+      // 摊位开口（局部 +X）转向迎面开来的车和看摊的镜头（世界方向约 (-0.26, 0.96)）
+      p.api.group.rotation.y = SHOP_FACE;
       p.api.update(dt, t, 0);
+      p.api.setSeason?.(ctx?.season);   // 酷暑、秋天收起摊子上的积雪
+      p.fx?.update(dt, t, 1);
       const m = ensureMerchant(enc.merchant);
       if (m) {
-        m.api.group.position.set(SHOP_POS.x - 1.7, 0, SHOP_POS.z + 0.2);
-        m.api.group.rotation.y = -0.55; // 正面（+Z）朝着停在路边的车和镜头，略偏向公路
+        // 摊主站在摊子正前方偏路边一侧，不挡柜台，正面对着镜头
+        const fx = Math.cos(SHOP_FACE), fz = -Math.sin(SHOP_FACE);       // 摊子朝向
+        const mx = SHOP_POS.x + fx * 2.0 - fz * 1.3, mz = SHOP_POS.z + fz * 2.0 + fx * 1.3;
+        m.api.group.position.set(mx, 0, mz);
+        m.api.group.rotation.y = Math.atan2(5.45 - mx, -3.4 - mz);   // 面朝看摊的镜头
         m.api.update(dt, t, localT < 1.6 && enc.browsing ? 'greet' : 'idle', localT);
       }
       if (enc.browsing) {
         // 镜头站到隔离墩（x≈4.95）外侧、摊位这一边：视线不再穿过水泥墩，摊主不会被挡住
-        camPos.set(5.7, 3.3, -5.9);
-        camLook.set(SHOP_POS.x - 0.8, 1.1, SHOP_POS.z - 0.2);
+        // 再退远、抬高一点：整座摊子（含屋脊、兽首）和摊主都在画面里
+        camPos.set(5.45, 4.3, -3.4);
+        camLook.set(SHOP_POS.x - 0.35, 1.9, SHOP_POS.z + 0.4);
         camOverride = { fov: 50 };
       } else camOverride = null;
     }

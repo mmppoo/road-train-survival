@@ -1,4 +1,4 @@
-// 零 Emoji 工业战术矢量 SVG 图标库 v3.0（统一 1.85px 线框，适配暗钢与琥珀/冰蓝仪表风格）
+// 零 Emoji 工业战术矢量 SVG 图标库 v4.0（统一 1.9px 线框，适配锻甲仪表界面的枪灰、琥珀与冰蓝）
 
 const SVG_DEFS = {
   truck: '<path d="M2 15V6h11v9M13 9h5l3 3v3h-8M5 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/>',
@@ -63,6 +63,14 @@ const SVG_DEFS = {
   home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
   diamond: '<path d="M6 3h12l4 6-10 12L2 9l4-6zM2 9h20M12 21L8 9l4-6 4 6-4 12z"/>',
   hospital: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/>',
+  // v4 锻甲仪表界面：打怪键盘与结算用图标
+  check: '<path d="M4.5 12.5l5 5L19.5 7"/>',
+  chevL: '<path d="M14.5 5l-7 7 7 7M19 5l-7 7 7 7" opacity=".45"/><path d="M14.5 5l-7 7 7 7"/>',
+  chevR: '<path d="M9.5 5l7 7-7 7M5 5l7 7-7 7" opacity=".45"/><path d="M9.5 5l7 7-7 7"/>',
+  blade: '<path d="M19.5 4.5L9 15l-2.2-.4-.4-2.2L17 2l2.5 2.5zM6.5 14.5l3 3M4 20l3.2-3.2M3.5 17.5l3 3"/>',
+  exit: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
+  auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2M4 4l2.5 2.5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
 };
 
 export function icon(name, size = 14, extraClass = '') {

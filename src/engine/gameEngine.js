@@ -5,7 +5,9 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
-import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=131';
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=132';
+import { normalizeLobby, convoyActive, lobbyReact } from './lobbyChat.js?v=132';
+import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=132';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -42,7 +44,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=131';
+} from '../data/catalog.js?v=132';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -54,8 +56,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=131';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=131';
+} from '../data/events.js?v=132';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=132';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -63,18 +65,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=131';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=131';
-import { getNextSagaChapter } from '../data/stories100.js?v=131';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=131';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=131';
+} from '../data/worldContent.js?v=132';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=132';
+import { getNextSagaChapter } from '../data/stories100.js?v=132';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=132';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=132';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=131';
+} from './worldSocialEngine.js?v=132';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -295,6 +297,7 @@ export function deserializeRun(raw) {
     grit: Math.max(0, Math.min(GRIT_MAX, Number(raw.grit) || 0)),
     heroHp: Number.isFinite(raw.heroHp) ? raw.heroHp : null,
     warmBuff: raw.warmBuff && typeof raw.warmBuff === 'object' ? { warm: Number(raw.warmBuff.warm) || 0, untilDay: Number(raw.warmBuff.untilDay) || 0 } : null,
+    coolBuff: raw.coolBuff && typeof raw.coolBuff === 'object' ? { cool: Number(raw.coolBuff.cool) || 0, untilDay: Number(raw.coolBuff.untilDay) || 0 } : null,
     heroTutorialDone: !!raw.heroTutorialDone,
     legEnc: raw.legEnc && typeof raw.legEnc === 'object' && Array.isArray(raw.legEnc.list)
       ? { key: String(raw.legEnc.key || ''), list: raw.legEnc.list.filter((x) => x && typeof x === 'object').slice(0, 2), done: Math.max(0, Number(raw.legEnc.done) || 0) }
@@ -307,6 +310,9 @@ export function deserializeRun(raw) {
     rep: { caravan: 0, military: 0, survivor: 0, syndicate: 0, ...(raw.rep || {}) },
     activeDungeon: raw.activeDungeon && typeof raw.activeDungeon === 'object' ? { ...raw.activeDungeon } : null,
     globalChat: Array.isArray(raw.globalChat) ? raw.globalChat : [],
+    lobby: normalizeLobby(raw.lobby),
+    otherworldMark: Math.max(0, Number(raw.otherworldMark) || 0),
+    redLights: { ran: 0, waited: 0, ...(raw.redLights || {}) },
     chatStageKey: raw.chatStageKey || '',
     chatUsedActions: Array.isArray(raw.chatUsedActions) ? raw.chatUsedActions : [],
     chatClaimedIds: Array.isArray(raw.chatClaimedIds) ? raw.chatClaimedIds : [],
@@ -843,6 +849,9 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
     rep: { caravan: initRep, military: initRep, survivor: initRep, syndicate: initRep },
     activeDungeon: null,
     globalChat: [],
+    lobby: null,
+    otherworldMark: 0,
+    redLights: { ran: 0, waited: 0 },
     chatStageKey: '',
     chatUsedActions: [],
     chatClaimedIds: [],
@@ -1075,17 +1084,30 @@ export function getVehicleUltimate(carId) {
   return VEHICLE_ULTIMATES.ram_rush;
 }
 
+/** 当前季节（筹备期返回 prep） */
+const CAR_STAR_MAX_FOR_COOL = 5;
+/** 车内超过这个温度就开始中暑、热伤 */
+export const HEAT_SAFE_TEMP = 40;
+
+const seasonDefText = (id) => seasonDef(id).desc;
+export function getSeason(run) {
+  return seasonOfDay(run?.day || 1, run?.phase);
+}
+
 export function getOutsideTemp(run) {
   if (run.phase === 'prep') return 16 - Math.floor(Math.max(0, 168 - run.hoursLeft) / 28);
-  const zone = getZoneForKm(run.km);
-  let temp = zone.baseTemp;
-  for (const d of DISASTER_TIMELINE) {
-    if (run.day >= d.day) temp = Math.min(temp, d.outsideTemp);
-  }
+  // 季节曲线（寒冬最冷零下一百度、酷暑最热上百度）+ 战区差异 + 灾变等级 + 无尽深渊 + 当天天气
+  const zoneIdx = Math.max(0, Math.min(4, (getZoneForKm(run.km).index || 1) - 1));
+  const base = seasonBaseTemp(run.day || 8);
+  const hot = base > 0;
+  const zoneOff = hot ? ZONE_HOT_OFFSET[zoneIdx] * Math.min(1, base / 60) : ZONE_COLD_OFFSET[zoneIdx];
   const asc = runAscConfig(run);
-  const endlessCold = run.endlessMode ? (run.endlessRing || 0) * -5 : 0;
+  const ascOff = hot ? Math.abs(asc.tempDelta || 0) * 0.5 : (asc.tempDelta || 0);
+  const ring = run.endlessMode ? (run.endlessRing || 0) : 0;
+  const endlessOff = hot ? ring * 3 : ring * -5;
   const wDef = getWeatherDef(run.weatherId);
-  return temp + asc.tempDelta + endlessCold + (wDef.tempDelta || 0);
+  const temp = base + zoneOff + ascOff + endlessOff + (wDef.tempDelta || 0);
+  return Math.round(Math.max(TEMP_MIN, Math.min(TEMP_MAX, temp)));
 }
 
 export function getActiveSynergies(trailers) {
@@ -1240,6 +1262,11 @@ export function computeVehicleStats(run, meta) {
     + (run.evolved ? (branchBonus.warmth || 14) : 0)
     + (t3Bonus.warmth || 0)
     + (sb.warmth || 0);
+  // 隔热冷却（酷暑用）：车型越大越扛热，阶位（进化、T3）和车辆星级是大头
+  let coolPower = 4 + (car.tier || 0) * 5
+    + (run.evolved ? 16 : 0)
+    + (run.t3Unlocked ? 24 : 0)
+    + Math.min(CAR_STAR_MAX_FOR_COOL, Number(meta?.carStars?.[run.carId]) || 0) * 2;
   let attack = car.baseAttack
     + (origin.initCombat || 0)
     + (meta?.heirlooms?.hl_armor_mem || 0) * 6
@@ -1287,6 +1314,7 @@ export function computeVehicleStats(run, meta) {
     maxArmor += up.armorBonus || 0;
     attack += up.attackBonus || 0;
     warmthPower += up.warmthBonus || 0;
+    coolPower += up.coolBonus || 0;
     fuelBurn -= up.fuelSave || 0;
     speedBonus += up.speedBonus || 0;
     maxTrailers += up.extraTrailerSlot || 0;
@@ -1301,6 +1329,7 @@ export function computeVehicleStats(run, meta) {
     maxArmor += Math.round((tr.stats.armor || 0) * mult);
     attack += Math.round((tr.stats.attack || 0) * mult);
     warmthPower += Math.round((tr.stats.warmth || 0) * mult);
+    coolPower += Math.round((tr.stats.cool || 0) * mult);
     fuelBurn -= tr.stats.fuelSave || 0;
     dailyFood += tr.stats.foodPerDay || 0;
     dailyScrap += tr.stats.scrapPerDay || 0;
@@ -1370,18 +1399,31 @@ export function computeVehicleStats(run, meta) {
   fuelBurn = Math.max(2, Math.round(fuelBurn * (1 - (origin.fuelSavePct || 0)) * stance.fuelMult * ascFuel * (wDef?.fuelMult || 1) * siphonMult * (1 + comfortBonus(run, meta).fuelBurnPct)));
 
   // v5.0 物理逻辑 3：真实极寒热力学（原厂无柴暖五菱在 -42℃ 会真实失温结冰！）
+  // v13 四季：酷暑外面上百度，车内温度看隔热冷却能力
   const outsideTemp = getOutsideTemp(run);
+  const season = getSeason(run);
   if (run.fingerId === 'frost_sovereign' && outsideTemp < 0) {
-    attack += Math.round(Math.abs(outsideTemp) * 1.8);
+    attack += Math.round(Math.min(80, Math.abs(outsideTemp)) * 1.8);
   }
+  if (run.fingerId === 'frost_sovereign') coolPower += 20;   // 冰霜之主自带寒气，酷暑也比别人好过
+  if (run.coolBuff && (run.coolBuff.untilDay || 0) >= (run.day || 0)) coolPower += run.coolBuff.cool || 0;
+  const nightRun = run.stance === 'stealth';                  // 熄灯潜行 = 夜里赶路，避开日头
   // 车里铺的床被、身上的外衣、吃过的热食（最多 +14℃）
   const comfort = comfortBonus(run, meta);
-  let insideTemp = run.phase === 'prep'
-    ? 22
-    : Math.min(26, Math.round(outsideTemp + warmthPower + comfort.warm + (run.fuel > 0 ? 18 : 0)));
-  if (run.fingerId === 'gene' && run.fingerLevel >= 5) insideTemp = Math.max(6, insideTemp);
-  if (run.fingerId === 'frost_sovereign') insideTemp = Math.max(16, insideTemp);
-  if (hasRelic(run, 'rl_frost_thorns')) insideTemp = Math.max(12, insideTemp);
+  const hotSide = run.phase !== 'prep' && outsideTemp >= 20;
+  let insideTemp;
+  if (run.phase === 'prep') insideTemp = 22;
+  else if (hotSide) {
+    // 空调要烧油：没油就只剩车身隔热
+    insideTemp = Math.max(22, Math.round(outsideTemp - coolPower - (run.fuel > 0 ? 16 : 0) - (nightRun ? 10 : 0)));
+  } else {
+    insideTemp = Math.min(26, Math.round(outsideTemp + warmthPower + comfort.warm + (run.fuel > 0 ? 18 : 0)));
+    if (run.fingerId === 'gene' && run.fingerLevel >= 5) insideTemp = Math.max(6, insideTemp);
+    if (run.fingerId === 'frost_sovereign') insideTemp = Math.max(16, insideTemp);
+    if (hasRelic(run, 'rl_frost_thorns')) insideTemp = Math.max(12, insideTemp);
+  }
+  // 酷暑：空调和冷却拉高油耗；阶位不够的车在 80℃ 以上路面沥青发软，开不快
+  if (hotSide && outsideTemp > 30) fuelBurn = Math.round(fuelBurn * (1 + Math.min(0.4, (outsideTemp - 30) / 220)));
 
   let stageName = disp.shortName;
   if (tCount >= 4) stageName = '陆地移动方舟';
@@ -1401,13 +1443,16 @@ export function computeVehicleStats(run, meta) {
   };
   const stanceMult = run.stance === 'stealth' ? 0.65 : run.stance === 'dominant' ? 1.28 : 1.0;
   const weatherMult = wDef?.id === 'blizzard_spike' ? 0.84 : wDef?.id === 'clear_ice' ? 1.08 : 1.0;
+  // 季节路况：春汛泥泞；酷暑 80℃ 以上，没进化的车轮胎和沥青都发软
+  const seasonMult = season.id === 'spring' ? 0.92
+    : (hotSide && outsideTemp >= 80 && !run.evolved) ? 0.85 : 1.0;
   const rawKmh = (baseKmhMap[car.id] || 68)
     + (run.evolved ? 18 : 0)
     + (run.t3Unlocked ? 16 : 0)
     + Math.max(-14, speedBonus * 2.1);
   const cruiseSpeedKmh = (run.fuel || 0) <= 0
     ? 14
-    : Math.max(18, Math.min(188, Math.round(rawKmh * stanceMult * weatherMult * (isOverloaded ? 0.86 : 1))));
+    : Math.max(18, Math.min(188, Math.round(rawKmh * stanceMult * weatherMult * seasonMult * (isOverloaded ? 0.86 : 1))));
 
   // 车魂精通：科技全满后用蓝图点继续升，每级战力、车甲上限各 +3%，没有上限
   // 再乘这台车的星级（载具碎片升星，每星 +6%）
@@ -1418,6 +1463,10 @@ export function computeVehicleStats(run, meta) {
     fuelBurn,
     outsideTemp,
     insideTemp,
+    warmthPower,
+    coolPower,
+    season,
+    heatRisk: hotSide && insideTemp > HEAT_SAFE_TEMP,
     cruiseSpeedKmh,
     combatPower: Math.max(12, Math.round(attack * masteryMult)),
     speedBonus,
@@ -1453,11 +1502,42 @@ export function applyRoadHazard(run, meta, kind) {
   if (!run || !h || !h.dmg) return 0;
   // 固定伤害（按战区、灾变加重），不按车甲上限的百分比：前期小车撞一下很疼，车升级以后就扛得住
   const zi = Math.max(0, HIGHWAY_ZONES.findIndex((x) => (run.km || 0) < x.kmEnd));
-  const dmg = Math.max(1, Math.round(h.dmg * (1 + 0.5 * zi) * (runAscConfig(run).dmgMult || 1)));
+  const dmg = Math.max(1, Math.round(h.dmg * (1 + 0.5 * zi) * (runAscConfig(run).dmgMult || 1) * (convoyActive(run) ? 0.75 : 1)));
   run.armor = Math.max(1, (run.armor || 0) - dmg); // 开车途中不会直接撞死，到站再算
   run.lastDamageSource = 'road';
   return dmg;
 }
+/**
+ * 路口红绿灯。ran=true 闯了红灯；否则是停在线后面等过马路的东西走完。
+ * 闯红灯：车甲、士气掉一截，「后座多一个人」吃掉一份口粮，被标记两天（每天士气 -5，夜里不得安宁）。
+ * 守规矩：大多数时候只是虚惊一场，偶尔斑马线上会留下东西。
+ */
+export function applyRedLight(run, meta, { ran = false, count = 0 } = {}, rnd = Math.random) {
+  if (!run) return { text: '' };
+  if (!run.redLights) run.redLights = { ran: 0, waited: 0 };
+  if (ran) {
+    const zi = Math.max(0, HIGHWAY_ZONES.findIndex((x) => (run.km || 0) < x.kmEnd));
+    const dmg = 10 + zi * 6;
+    run.armor = Math.max(1, (run.armor || 0) - dmg);
+    run.morale = Math.max(0, (run.morale || 0) - 12);
+    const ate = (run.food || 0) > 0 ? 1 : 0;
+    run.food = Math.max(0, (run.food || 0) - ate);
+    run.otherworldMark = 2;
+    run.redLights.ran += 1;
+    run.lastDamageSource = 'road';
+    lobbyReact(run, 'red_run');
+    pushLog(run, `[路口] 闯了红灯。车甲 -${dmg}，士气 -12${ate ? '，后座少了一份口粮' : ''}。`);
+    return { text: `闯红灯 · 车甲 -${dmg} 士气 -12${ate ? ' · 后座少了一份口粮' : ''}`, dmg, marked: true };
+  }
+  run.redLights.waited += 1;
+  lobbyReact(run, 'red_wait', { count });
+  const r = rnd();
+  if (r < 0.22) { run.bioCrystals = (run.bioCrystals || 0) + 1; return { text: '绿灯了。斑马线上留下一枚还温热的晶核', gift: 'bioCrystals' }; }
+  if (r < 0.42) { const s = 6 + Math.floor(rnd() * 8); run.scrap = (run.scrap || 0) + s; return { text: `绿灯了。斑马线上多了一堆废铁 +${s}`, gift: 'scrap' }; }
+  run.morale = Math.min(100, (run.morale || 0) + 2);
+  return { text: '绿灯了。它们过去了' };
+}
+
 /** 一段路开完：零失误有奖励。返回给到站结算卡看的一句话。 */
 export function settleDrivingLeg(run, meta, { hits = 0, dodged = 0, near = 0 } = {}, rnd = Math.random) {
   if (!run) return '';
@@ -1470,7 +1550,8 @@ export function settleDrivingLeg(run, meta, { hits = 0, dodged = 0, near = 0 } =
     if (card) run.items.it_autodrive = (run.items.it_autodrive || 0) + 1;
     return `零失误：躲过 ${dodged} 处障碍${near ? `（${near} 次擦身而过）` : ''}，顺手拆回废铁 +${scrap}，士气 +3${card ? '，还从弃车手套箱里翻出一张【自动驾驶卡】' : ''}。`;
   }
-  if (hits > 0) return `这段路撞上 ${hits} 处障碍，躲过 ${dodged} 处。`;
+  const cv = convoyActive(run) ? (run.scrap = (run.scrap || 0) + 3, ' 车队同行，分到废铁 +3。') : '';
+  if (hits > 0) return `这段路撞上 ${hits} 处障碍，躲过 ${dodged} 处。${cv}`;
   return dodged ? `躲过 ${dodged} 处障碍。` : '';
 }
 /** 跳过开车（直接冲抵）= 自动驾驶：按概率撞上一部分障碍，路边物资也捡不到。frac 是还没开的比例。 */
@@ -1881,6 +1962,7 @@ function finalizeTacticalVictory(run, meta, c) {
     const hl = `驾驶【${disp.name}】在 ${run.km}km 正面击毁强敌【${c.enemyName}】！`;
     recordWorldEvent(run, hl, 'boss_kill');
     pushReactiveBanterThread(run, meta, hl, 'boss_kill', disp.name, st);
+    lobbyReact(run, 'boss', { name: hl });
   }
 
   checkMilestoneUnlocks(meta);
@@ -2923,8 +3005,10 @@ export function driveForward(run, meta, routeNode = null) {
 
   // v6.0 推进天气预报：明日天气变为今日生效天气，并预告后天天气！
   run.weatherId = run.nextWeatherId || 'clear_ice';
-  const nextPool = HIGHWAY_WEATHERS.filter((w) => w.id !== run.weatherId);
-  run.nextWeatherId = nextPool[Math.floor(Math.random() * nextPool.length)].id;
+  // 天气跟着季节走：明天是什么季节，就从那个季节的天气里抽
+  const tomorrow = seasonOfDay((run.day || 0) + 1, 'highway').id;
+  const nextPool = HIGHWAY_WEATHERS.filter((w) => w.id !== run.weatherId && (!w.seasons || w.seasons.includes(tomorrow)));
+  run.nextWeatherId = (nextPool[Math.floor(Math.random() * nextPool.length)] || HIGHWAY_WEATHERS[0]).id;
 
   const newZone = getZoneForKm(run.km);
   let zoneNote = '';
@@ -2946,6 +3030,27 @@ export function driveForward(run, meta, routeNode = null) {
   if (run.fingerId === 'workbench') run.armor = Math.min(stats.maxArmor, run.armor + (run.fingerLevel >= 2 ? 10 : 6));
   if (run.fingerId === 'space' && run.fingerLevel >= 5) { run.food += 2; run.fuel += 6; }
   if (stats.moraleLock) run.morale = Math.max(78, run.morale);
+  // 换季提醒：今天进入新季节
+  const todaySeason = seasonOfDay(run.day || 0, run.phase);
+  const ySeason = seasonOfDay((run.day || 0) - 1, run.phase);
+  const seasonTurnNote = todaySeason.id !== ySeason.id && todaySeason.id !== 'prep'
+    ? ` 【换季：进入${todaySeason.name}，共 ${todaySeason.len} 天】${seasonDefText(todaySeason.id)}` : '';
+  if (seasonTurnNote) lobbyReact(run, 'season', { text: { winter: '又冷下来了。都把柴暖检查一遍。', spring: '雪开始化了，路下面是空的，别开太快。', summer: '热起来了，从今天起白天别上路。', autumn: '灰下来了。我车顶一层，像下了雪。' }[todaySeason.id] });
+  // 闯过红灯被标记：两天里夜夜不得安宁
+  let markNote = '';
+  if ((run.otherworldMark || 0) > 0) {
+    run.otherworldMark -= 1;
+    run.morale = Math.max(0, run.morale - 5);
+    markNote = run.otherworldMark > 0 ? ' 【被标记】夜里有人敲了一整晚车窗，士气 -5。' : ' 【被标记】最后一夜，后座的人下车走了。士气 -5。';
+  }
+  // 季节的日常收成：春汛挖野菜、酷暑化冰露出废车、秋收
+  const sd = seasonDaily(seasonOfDay(run.day || 0, run.phase).id);
+  let seasonNote = '';
+  if (sd.food || sd.morale || sd.scrap) {
+    run.food += sd.food; run.scrap += sd.scrap;
+    if (sd.morale) run.morale = Math.min(100, run.morale + sd.morale);
+    seasonNote = ` 【${seasonOfDay(run.day || 0, run.phase).short}】${sd.note}。`;
+  }
 
   let coldNote = '';
   const postStats = computeVehicleStats(run, meta);
@@ -2956,23 +3061,26 @@ export function driveForward(run, meta, routeNode = null) {
     run.morale = Math.max(0, run.morale - Math.round(frostDmg * 0.45));
     run.lastDamageSource = 'frost';
     coldNote = ` 车内严重失温(${postStats.insideTemp}℃)，冻伤 -${frostDmg}，请尽快装柴暖/保暖车厢！`;
+  } else if (postStats.insideTemp > HEAT_SAFE_TEMP && routeNode?.kind !== 'oasis') {
+    // 酷暑：车内超过 40℃ 就中暑、电子件和胶件被烤坏
+    const heatDmg = Math.round(Math.min(40, (postStats.insideTemp - HEAT_SAFE_TEMP) * 1.0 + (outOfFuelPenalty ? 12 : 0)) * dmgReduce);
+    run.armor = Math.max(0, run.armor - Math.round(heatDmg * 0.55));
+    run.morale = Math.max(0, run.morale - Math.round(heatDmg * 0.45));
+    run.lastDamageSource = 'heat';
+    coldNote = ` 车内酷热(${postStats.insideTemp}℃)，中暑和烤坏 -${heatDmg}。车的阶位越高越扛热，装【液氮循环冷却】或吃【玄冰灵核】能救急，夜里潜行赶路也能少晒。`;
   }
 
   let disasterNote = '';
   for (const d of DISASTER_TIMELINE) {
     if (run.day >= d.day && !run.triggeredDisasters.includes(d.day)) {
       run.triggeredDisasters.push(d.day);
-      disasterNote = ` 【天灾警报：${d.name} (${d.outsideTemp}℃)】`;
-      if (d.day === 20 && !run.installedUpgrades.includes('heater') && run.carId !== 'crawler') {
-        run.armor = Math.max(0, run.armor - Math.round(22 * dmgReduce));
-        run.lastDamageSource = 'frost';
-      }
-      if (d.day === 30 && !run.installedUpgrades.includes('armor_plate') && run.carId !== 'crawler' && !(run.fingerId === 'workbench' && run.fingerLevel >= 4)) {
-        run.armor = Math.max(0, run.armor - Math.round(24 * dmgReduce));
-      }
-      if (d.day === 55 && !run.installedUpgrades.includes('emp_shield')) {
-        run.fuel = Math.max(0, run.fuel - 14);
-      }
+      disasterNote = ` 【天灾警报：${d.name} (${d.outsideTemp > 0 ? '+' : ''}${d.outsideTemp}℃)】`;
+      const hit = (n) => { run.armor = Math.max(0, run.armor - Math.round(n * dmgReduce)); };
+      if (d.check === 'heater' && !run.installedUpgrades.includes('heater') && run.carId !== 'crawler') { hit(22); run.lastDamageSource = 'frost'; }
+      if (d.check === 'tires' && !run.installedUpgrades.includes('snow_tires') && !run.evolved) hit(16);
+      if (d.check === 'armor' && !run.installedUpgrades.includes('armor_plate') && run.carId !== 'crawler' && !(run.fingerId === 'workbench' && run.fingerLevel >= 4)) hit(24);
+      if (d.check === 'cool' && postStats.coolPower < 40) { hit(26); run.morale = Math.max(0, run.morale - 12); run.lastDamageSource = 'heat'; }
+      if (d.check === 'emp' && !run.installedUpgrades.includes('emp_shield')) run.fuel = Math.max(0, run.fuel - 14);
     }
   }
 
@@ -2991,7 +3099,7 @@ export function driveForward(run, meta, routeNode = null) {
   const achNote = newlyAch.length ? ` 达成成就：【${newlyAch.join('、')}】！` : '';
 
   const targetText = run.endlessMode ? `无尽极夜 · 环带 ${run.endlessRing + 1}` : `${TARGET_SANCTUARY_KM}km · ${newZone.short}`;
-  run.lastResultText = `第 ${run.day} 天 · 推进 +${kmGain}km（${run.km}/${targetText}）。${outOfFuelPenalty ? '燃油耗尽低速滑行！' : `耗油 ${burn}L。`}${routeNote}${zoneNote}${quirkNote}${coldNote}${disasterNote}${fingerNote}${unlockNote}${achNote}`;
+  run.lastResultText = `第 ${run.day} 天 · 推进 +${kmGain}km（${run.km}/${targetText}）。${outOfFuelPenalty ? '燃油耗尽低速滑行！' : `耗油 ${burn}L。`}${routeNote}${zoneNote}${seasonTurnNote}${seasonNote}${markNote}${quirkNote}${coldNote}${disasterNote}${fingerNote}${unlockNote}${achNote}`;
   pushLog(run, run.lastResultText);
 
   // 物理锁：战区守关 Boss 与无尽环带霸主绝不允许被“避风驿站/废墟”绕过！
