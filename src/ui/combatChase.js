@@ -359,7 +359,7 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
       if (!a.buggy && heavyWait && (a.state === 'walk' || a.state === 'windup') && i === 0) { if (a.state !== 'windup') setState(a, 'windup'); }
       else if (!heavyWait && a.state === 'windup') setState(a, 'walk');
       const wob = Math.sin(clock * 1.3 + i * 2.1);
-      const tz = -6.6 + a.offZ + wob * 0.7;   // 在车前方斜对角，镜头里车和敌人都看得全
+      const tz = (cfg && cfg.isBoss ? -8.4 : -6.6) + a.offZ + wob * 0.7;   // 首领个头大，放远一点免得顶出画面   // 在车前方斜对角，镜头里车和敌人都看得全
       a.relZ += (tz - a.relZ) * Math.min(1, dt * 0.9);
       const tx = laneX + a.offX + (i === 0 ? pushX : pushX * 0.4) + Math.sin(clock * 0.9 + i) * 0.25;
       a.x += (tx - a.x) * (a.x === 0 ? 1 : Math.min(1, dt * (pushX ? 6 : 2.2)));
