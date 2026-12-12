@@ -149,7 +149,7 @@ test('私信：帮过的人会来找你，能回话、能再帮一次；人的�
 });
 var LOST;
 
-test('公路怪事：载招手的人真假参半；开过去可能冻死个真人；镜像车旁踩刹车会撞上', async () => {
+test('公路怪事：大厅里没人报过的招手的人，多半不是人；开过去可能冻死个真人；镜像车旁踩刹车会撞上', async () => {
   const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=133');
   let real = 0, it = 0;
   for (let i = 0; i < 200; i++) {
@@ -158,7 +158,7 @@ test('公路怪事：载招手的人真假参半；开过去可能冻死个真�
     if (r.real) { real++; assert.ok(run.morale > 70 && (run.bioCrystals || 0) >= 1); }
     if (r.it) { it++; assert.ok(run.armor < 100 && run.otherworldMark === 2); }
   }
-  assert.ok(real > 50 && it > 90, `真人 ${real} 次、不是人 ${it} 次`);
+  assert.ok(real > 25 && real < 80 && it > 120, `真人 ${real} 次、不是人 ${it} 次`);
   const { run, meta } = fresh(); run.armor = 100;
   const h = applyRoadHorror(run, meta, 'mirror_hit');
   assert.ok(run.armor < 100 && h.bad);
@@ -180,7 +180,7 @@ test('规则手册：听来的有真有假；路上亲身经历会证实或推�
   assert.equal(run.lobby.rules.f_engine.status, 'false', '熄灯等红灯它们照样回头：这条是假的');
   const r = applyRoadHorror(run, meta, 'straggler_hit');
   assert.ok(r.bad && run.lobby.rules.r_three.status === 'true' && run.lobby.rules.f_green.status === 'false');
-  assert.equal(RULES.filter((x) => x.fake).length, 4);
+  assert.equal(RULES.filter((x) => x.fake).length, 5);
 });
 
 test('长线故事：带孩子的妈妈按天推进，选项扣东西、记交情；放着不回两天也会往下走', async () => {
@@ -205,4 +205,40 @@ test('长线故事：带孩子的妈妈按天推进，选项扣东西、记交�
   assert.ok(run.lobby.arcs.arc_mom.done, '故事应该走完');
   const back = deserializeRun(JSON.parse(JSON.stringify(serializeRun(run))));
   assert.ok(back.lobby.arcs.arc_mom.done);
+});
+
+test('大厅和公路接上：求救的人就在这段路上；停车当面帮了他，开过去他会在频道里说', async () => {
+  const { lobbyRoadsideFor } = await import('../src/engine/lobbyChat.js?v=133');
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=133');
+  const { run, meta, st } = fresh(); const rnd = seeded(11);
+  const L = ensureLobby(run);
+  // 前方 30km 有人求救
+  L.posts.unshift({ id: 'h_test', who: L.me === '老周' ? '阿杰' : '老周', kind: 'help', km: run.km + 30, need: { res: 'fuel', label: '柴油', unit: 'L', qty: 5 }, state: 'open', at: 1, text: '车抛锚了' });
+  assert.equal(lobbyRoadsideFor(run, 20), null, '这段路开不到他那里');
+  const info = lobbyRoadsideFor(run, 45);
+  assert.ok(info && info.postId === 'h_test' && !info.scam);
+  const fuel0 = run.fuel, m0 = run.morale;
+  const r = applyRoadHorror(run, meta, 'hitch_stop', rnd, { postId: info.postId, who: info.who });
+  assert.ok(r.real && r.text.includes(info.who));
+  assert.equal(run.fuel, fuel0 - 5, '他要的油当面搬给了他');
+  assert.ok(run.morale > m0 && L.posts.find((p) => p.id === 'h_test').state === 'closed');
+  assert.equal(run.lobby.rules.r_lobby.status, 'true');
+  // 钓鱼帖：车对得上，人不是
+  L.posts.unshift({ id: 'h_scam', who: '老周', kind: 'help', km: run.km + 10, need: { res: 'food', label: '口粮', unit: '份', qty: 1 }, state: 'open', scam: true, at: 2, text: '救命' });
+  run.armor = 100;
+  const r2 = applyRoadHorror(run, meta, 'hitch_stop', rnd, { postId: 'h_scam', who: '老周' });
+  assert.ok(r2.it && run.armor < 100);
+  assert.equal(run.lobby.rules.r_lobby.status, 'half', '大厅里报过的也不一定是人：这条只对一半');
+});
+
+test('隧道：灯灭了别停车；停了它会走到挡风玻璃前面', async () => {
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=133');
+  const { run, meta } = fresh(); run.armor = 100; run.morale = 70;
+  const ok = applyRoadHorror(run, meta, 'tunnel_through');
+  assert.ok(!ok.bad && run.armor === 100);
+  assert.equal(run.lobby.rules.r_tunnel.status, 'true');
+  const bad = applyRoadHorror(run, meta, 'tunnel_stop');
+  assert.ok(bad.bad && run.armor < 100 && run.morale < 70 && run.otherworldMark === 2);
+  assert.equal(run.lobby.rules.f_tunnel.status, 'false');
+  assert.ok(run.lobby.posts.some((p) => /隧道/.test(p.text)), '频道里有人说起那条隧道');
 });

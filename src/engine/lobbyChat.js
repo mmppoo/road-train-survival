@@ -164,7 +164,10 @@ export const RULES = [
   { id: 'r_look', text: '别盯着过马路的东西的脸。', say: ['过马路的那些东西不碰人。别盯着它们的脸看就行。'] },
   { id: 'r_hitch', text: '路边有人招手，别停。', say: ['路边打着双闪的车旁边要是有人招手，别停。十次里有六次，上来的不是人。'] },
   { id: 'r_mirror', text: '看见一模一样的车，别减速。', say: ['后视镜里看见一辆和你一模一样的车，别减速，别看它。它会自己开进雾里。'] },
+  { id: 'r_lobby', text: '路边有人招手，先翻大厅看那里有没有人求救。', say: ['路边有人招手先别急着踩刹车，翻一下频道，看那个公里数上有没有人发过求救。有，多半是真人。', '频道里求救的人报了公里数，你开到那里看见的就是他。没人报过的……别停。'] },
+  { id: 'r_tunnel', text: '隧道里灯灭了也别停车，挡在路上的不是真的。', say: ['隧道里灯要是一盏一盏灭了，别停，前面站着的东西是假的，直接开过去。', '过隧道别停车。灯灭了也别停。'] },
   // 下面几条是假的（有的是好心人传错了，有的……不知道是谁发的）
+  { id: 'f_tunnel', text: '隧道里灯灭了就停车，等灯亮了再走。', fake: true, say: ['隧道里灯灭了千万别往前冲，停下来等灯亮，它们怕光。'] },
   { id: 'f_green', text: '绿灯一亮马上走，越快越安全。', fake: true, say: ['绿灯一亮就走，别犹豫，在路口多停一秒都危险。'] },
   { id: 'f_engine', text: '红灯时熄灯潜行，它们就看不见你。', fake: true, say: ['等红灯的时候把车灯全关了，它们就看不见你，也不会回头。'] },
   { id: 'f_mirror', text: '镜像车跟着你，就停下来让它先走。', fake: true, say: ['后面跟着一辆一样的车？踩刹车让它先过去，它就不跟了。'] },
@@ -673,6 +676,13 @@ export function lobbyReact(run, kind, data = {}, now = Date.now(), rnd = Math.ra
   } else if (kind === 'straggler') {
     say(a, `${km}km 有台车绿灯一亮就冲出去了，撞上了最后一个。`);
     say(b, `@${a} 说了多少遍，数三秒。`, ri(10, 25, rnd) * 1000);
+  } else if (kind === 'tunnel_through') {
+    say(a, `${km}km 那条隧道，刚才灯又灭了一次。有台车没停，直接冲过去了。`);
+    say(b, `@${a} 对，就得这样。谁在里面停过车的，出来挡风玻璃上全是手印。`, ri(12, 28, rnd) * 1000);
+  } else if (kind === 'tunnel_stop') {
+    say(a, `${km}km 隧道里是不是有台车停了？灯灭了好久才亮。`);
+    say(b, `@${a} 谁说灯灭了要停车等的？那条是假的，害死人。`, ri(10, 22, rnd) * 1000);
+    say(d, `@${L.me} 出来了吗？出来了就别回头看那条隧道。`, ri(30, 50, rnd) * 1000);
   } else if (kind === 'season') {
     say(a, data.text || '换季了。');
   }
@@ -688,6 +698,54 @@ export function lobbyAgo(at, now = Date.now()) {
   if (s < 86400) return `${Math.round(s / 3600)}小时前`;
   return `${Math.round(s / 86400)}天前`;
 }
+// ================= 大厅和公路接上 =================
+// 在大厅里求助、人还困在路边的锚点：你这一段路正好开过他报的公里数，就会在路边真的看见他。
+// （钓鱼帖例外：帖子是真的，站在那里的不是发帖的人。）
+export function lobbyRoadsideFor(run, legKm) {
+  const L = run?.lobby; if (!L || run.phase !== 'highway') return null;
+  const km = run.km || 0;
+  const p = L.posts.find((x) => x.kind === 'help' && x.state === 'open' && !L.done.includes(x.id) && x.km > km + 2 && x.km <= km + legKm && !(L.lost || []).includes(x.who));
+  if (!p) return null;
+  const e = PEOPLE.find((x) => x[0] === p.who) || EXTRA.find((x) => x[0] === p.who);
+  return { postId: p.id, who: p.who, km: p.km, car: e ? e[1] : '', scam: !!p.scam, need: p.need };
+}
+/** 开到求助的人跟前：outcome = 'stop' 停车 / 'pass' 开过去了。返回 { real, it, text, gave } */
+export function lobbyRoadside(run, postId, outcome, now = Date.now(), rnd = Math.random) {
+  const L = ensureLobby(run);
+  const p = L.posts.find((x) => x.id === postId);
+  if (!p || p.state !== 'open') return { ok: false, text: '' };
+  const c = ctxOf(run, null);
+  if (outcome === 'stop') {
+    L.done.push(p.id); p.state = 'closed';
+    if (p.scam) {
+      const a = others(p.who, rnd, 1)[0];
+      later(run, ri(25, 50, rnd) * 1000, { who: a, kind: 'reply', replyTo: p.id, text: lineFrom(a, `@${L.me} 你在 ${p.km}km 停车了？那个号发完这条就再没上过线，我们好几个人私信都没回。你看见的是谁？`, rnd), km: kmNear(c, rnd) }, now);
+      return { ok: true, it: true, text: '' };
+    }
+    bump(run, p.who, 'helped', 5);
+    const { res, qty, label, unit } = p.need || {};
+    const gave = res && (run[res] || 0) >= qty;
+    if (gave) run[res] -= qty;
+    push(run, { who: L.me, me: true, kind: 'me', replyTo: p.id, text: `@${p.who} 我到了，就在你车边上。${gave ? `${qty}${unit}${label}给你搬下来了。` : `我也没多少${label}，先上我车暖和一下。`}`, km: c.km }, now);
+    later(run, ri(4, 9, rnd) * 1000, { who: p.who, kind: 'reply', replyTo: p.id, toMe: true, text: lineFrom(p.who, pick([`@${L.me} 看见你了！我还以为又是那种开过去不停的……谢谢，真的谢谢。`, `@${L.me} 是你！频道里说路边招手的都别停，你还是停了。这个情我记一辈子。`], rnd), rnd), km: p.km }, now);
+    const gift = gave ? (rnd() < 0.5 ? { bioCrystals: 1, scrap: ri(12, 20, rnd) } : { med: 1, scrap: ri(14, 24, rnd) }) : { scrap: ri(6, 12, rnd) };
+    later(run, ri(50, 110, rnd) * 1000, { kind: 'thanks', replyTo: p.id, gift }, now);
+    run.morale = Math.min(100, (run.morale || 0) + 6);
+    if (run.rep) run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + 4);
+    return { ok: true, real: true, gave, text: gave ? `是大厅里的 ${p.who} · 交出 ${qty}${unit}${label}，交情 +5` : `是大厅里的 ${p.who} · 交情 +5` };
+  }
+  // 开过去了
+  if (p.scam) {
+    const a = others(p.who, rnd, 1)[0];
+    later(run, ri(30, 70, rnd) * 1000, { who: a, kind: 'reply', replyTo: p.id, text: lineFrom(a, `${p.km}km 路边那个招手的，谁都别停。发这条求救的号，主人三天前就没信号了。`, rnd), km: kmNear(c, rnd) }, now);
+  } else {
+    const r = L.rel[p.who] || (L.rel[p.who] = { s: 0 });
+    r.s = (r.s || 0) - 1;
+    later(run, ri(18, 45, rnd) * 1000, { who: p.who, kind: 'reply', replyTo: p.id, text: lineFrom(p.who, pick([`刚才有辆车从我边上开过去了，没停。……算了，换我我也不敢停。`, `${p.km}km，刚才过去一辆车，我招手了，它没停。`], rnd), rnd), km: p.km }, now);
+  }
+  return { ok: true, text: '' };
+}
+
 export function lobbyCarTag(who) {
   const p = PEOPLE.find((x) => x[0] === who) || EXTRA.find((x) => x[0] === who);
   return p ? `${p[1]} · T${tierOf(who)}` : '';

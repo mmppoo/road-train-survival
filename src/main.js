@@ -150,7 +150,7 @@ import {
   useAutoLootCard,
   autoLootLeg,
 } from './engine/gameEngine.js?v=133';
-import { lobbyTick, lobbyAct, lobbySay, lobbyLatest, lobbyAgo, lobbyCarTag, lobbyDm, lobbyDmAct, dmThreads, dmRead, dmUnreadTotal, lobbyProfile, relLabel, lobbySyncQuests, lobbyQuestDone, lobbyRules, RULE_STATUS } from './engine/lobbyChat.js?v=133';
+import { lobbyTick, lobbyAct, lobbySay, lobbyLatest, lobbyAgo, lobbyCarTag, lobbyDm, lobbyDmAct, dmThreads, dmRead, dmUnreadTotal, lobbyProfile, relLabel, lobbySyncQuests, lobbyQuestDone, lobbyRules, RULE_STATUS, lobbyRoadsideFor } from './engine/lobbyChat.js?v=133';
 import { GLOBAL_CHAT_INTERACTIVE } from './data/worldContent.js?v=133';
 import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=133';
 import {
@@ -284,10 +284,16 @@ const renderer = createVehicleRenderer(document.getElementById('vehicleCanvas'),
       return r;
     }
     if (ev.type === 'red') { haptic('medium'); showToast('前方红灯：踩住刹车，停在停止线后面'); }
-    if (ev.type === 'hitch_seen') { showToast('路边有人在招手。踩住刹车可以停车载他。'); return null; }
+    if (ev.type === 'hitch_seen') {
+      showToast(ev.real ? `路边有人在招手。大厅里的 ${ev.who} 在 ${ev.km}km 求救过。踩住刹车停车。` : '路边有人在招手。大厅里没人报过这里。');
+      return null;
+    }
+    if (ev.type === 'tunnel_dark') { haptic('medium'); showToast('隧道里的灯在一盏一盏地灭。'); return null; }
     if (ev.type === 'mirror_seen') { haptic('light'); showToast('旁边车道多了一辆和你一模一样的车。'); return null; }
-    if (/^(hitch|mirror|straggler)_/.test(ev.type)) {
-      const r = applyRoadHorror(run, meta, ev.type);
+    if (/^(hitch|mirror|straggler|tunnel)_/.test(ev.type)) {
+      const r = applyRoadHorror(run, meta, ev.type, Math.random, ev);
+      if ((r.real || r.it) && r.text) showToast(r.text);
+      if (ev.type === 'tunnel_stop') showToast('它走到了挡风玻璃前面。');
       if (r.rule) setTimeout(() => showToast(r.rule), 1800);
       if (r.bad) { haptic('heavy'); SFX.hit?.(); }
       if (ev.type === 'mirror_block') showToast('它并到你前面了。');
@@ -535,6 +541,8 @@ function startDrivingJourney(nodeIdx) {
   };
 
   renderer.clearRoadPickups();
+  // 大厅里有人在这段路上求救：开到他报的公里数，他就真的站在路边
+  { const rs = lobbyRoadsideFor(run, totalKm); if (rs) renderer.planRoadside?.(rs); }
   // 路边遭遇要等 3D 画面启动后再排（发车那一刻 3D 可能还没切过来），见行驶循环里的补排
   activeJourney.encounters = [];
   activeJourney.encScheduled = false;

@@ -6,7 +6,7 @@
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
 import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=133';
-import { normalizeLobby, convoyActive, lobbyReact, ruleVerify } from './lobbyChat.js?v=133';
+import { lobbyRoadside, normalizeLobby, convoyActive, lobbyReact, ruleVerify } from './lobbyChat.js?v=133';
 import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=133';
 import {
   SCENE_ASSETS,
@@ -1549,13 +1549,49 @@ export function applyRedLight(run, meta, { ran = false, count = 0 } = {}, rnd = 
  * mirror_block / mirror_hit：在镜像车旁边踩了刹车，它并到前面停下，你撞上去它就不见了。
  * mirror_pass：保持车速，它开进了雾里。
  */
-export function applyRoadHorror(run, meta, kind, rnd = Math.random) {
+export function applyRoadHorror(run, meta, kind, rnd = Math.random, opts = {}) {
   if (!run) return { text: '' };
   if (!run.redLights) run.redLights = { ran: 0, waited: 0 };
   const zi = Math.max(0, HIGHWAY_ZONES.findIndex((x) => (run.km || 0) < x.kmEnd));
+  // 大厅里求救的那个人：停车 = 当面帮了他；钓鱼帖 = 站在那里的不是他
+  let lobbyIt = false;
+  if (kind === 'hitch_stop' && opts.postId) {
+    const r = lobbyRoadside(run, opts.postId, 'stop', Date.now(), rnd);
+    if (r.real) {
+      run.redLights.hitch = (run.redLights.hitch || 0) + 1;
+      const rn = ruleVerify(run, 'r_lobby', 'true', `大厅里有人报过这个公里数，停下来，真的是 ${opts.who}。`) || ruleVerify(run, 'r_hitch', 'half', '停下来的那一次，是大厅里求救的真人。');
+      pushLog(run, `[路边] 停车。是大厅里求救的 ${opts.who}，车抛锚在 ${Math.round(run.km || 0)}km 附近。${r.gave ? '把他要的东西搬给了他。' : '你自己也不宽裕，让他上车暖和了一会儿。'}`);
+      return { text: r.text, real: true, rule: rn };
+    }
+    if (r.it) lobbyIt = true;
+  }
+  if (kind === 'hitch_pass' && opts.postId) {
+    lobbyRoadside(run, opts.postId, 'pass', Date.now(), rnd);
+    run.morale = Math.max(0, (run.morale || 0) - 4);
+    return { text: '' };
+  }
+  if (kind === 'tunnel_through') {
+    run.redLights.tunnel = (run.redLights.tunnel || 0) + 1;
+    lobbyReact(run, 'tunnel_through');
+    const rn = ruleVerify(run, 'r_tunnel', 'true', '灯全灭了，你没停，从它身上开了过去，它散了。') || ruleVerify(run, 'f_tunnel', 'false', '灯灭了你没停，什么事也没有。');
+    pushLog(run, '[隧道] 前面的灯一盏一盏灭了，车道正中站着一个很高的东西。你没松油门，开了过去。它像一团黑烟一样散开了。');
+    return { text: '开了过去，它散了', rule: rn };
+  }
+  if (kind === 'tunnel_stop') {
+    const dmg = 10 + zi * 5;
+    run.armor = Math.max(1, (run.armor || 0) - dmg);
+    run.morale = Math.max(0, (run.morale || 0) - 12);
+    run.otherworldMark = Math.max(run.otherworldMark || 0, 2);
+    run.lastDamageSource = 'road';
+    lobbyReact(run, 'tunnel_stop');
+    const rn = ruleVerify(run, 'f_tunnel', 'false', '灯灭了你停下来等，它走到了挡风玻璃前面。') || ruleVerify(run, 'r_tunnel', 'true', '你停车了，它就过来了。');
+    pushLog(run, `[隧道] 灯灭了你停了车。它慢慢走过来，弯下腰隔着挡风玻璃看你。灯再亮的时候，玻璃上全是手印。车甲 -${dmg}，士气 -12。`);
+    return { text: `它走到了挡风玻璃前面 · 车甲 -${dmg} 士气 -12`, bad: true, rule: rn };
+  }
   if (kind === 'hitch_stop') {
     run.redLights.hitch = (run.redLights.hitch || 0) + 1;
-    if (rnd() < 0.4) {
+    // 大厅里没人报过这里：多半不是人
+    if (!lobbyIt && rnd() < 0.25) {
       run.morale = Math.min(100, (run.morale || 0) + 8);
       run.bioCrystals = (run.bioCrystals || 0) + 1;
       if (run.rep) run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + 5);
@@ -1571,7 +1607,7 @@ export function applyRoadHorror(run, meta, kind, rnd = Math.random) {
     run.otherworldMark = Math.max(run.otherworldMark || 0, 2);
     lobbyReact(run, 'hitch_it');
     const prev = run.lobby?.rules?.r_hitch?.status;
-    const rn = ruleVerify(run, 'r_hitch', prev === 'half' ? 'half' : 'true', prev === 'half' ? '真人和「它」你都遇到过。' : '你停过一次，上来的不是人。');
+    const rn = (lobbyIt && ruleVerify(run, 'r_lobby', 'half', '大厅里明明有人在这求救，站在那里的却不是他。')) || ruleVerify(run, 'r_hitch', prev === 'half' ? 'half' : 'true', prev === 'half' ? '真人和「它」你都遇到过。' : '你停过一次，上来的不是人。');
     pushLog(run, '[路边] 停车载了招手的人。上车的不是人，它在后座坐了一路，下车时没开门。');
     return { text: `上车的不是人 · 车甲 -${dmg} 士气 -10`, it: true, bad: true, rule: rn };
   }

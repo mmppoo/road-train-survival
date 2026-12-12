@@ -1225,6 +1225,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     setEncounter: (enc) => { if (scene3d) scene3d.setEncounter(enc); },
     // 回合车战的上方演出（每帧同步给 3D，3D 晚加载好也能接上）
     setCombat: (c) => { combatCfg = c || null; },
+    planRoadside: (info) => { if (scene3d) scene3d.planRoadside?.(info); },
     combatBeat: (b) => { if (scene3d) { scene3d.setCombat?.(combatCfg); scene3d.combatBeat?.(b); } },
     projectEncounter: (which) => (scene3d ? scene3d.projectEncounter(which) : null),
     burstEncounter: (which, kind) => { if (scene3d) scene3d.burstEncounter?.(which, kind); },

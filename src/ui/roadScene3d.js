@@ -2600,6 +2600,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 回合车战：c = { key, faction, name, isBoss, intent, hpPct } 或 null；beat = 一回合的结果
     setCombat(c) { chase?.set(c); },
     combatBeat(b) { chase?.beat(b); },
+    // 这段路会开过大厅里求救的人：路口让路，招手的人换成他
+    planRoadside(info) { signal?.clear?.(); horror?.planReal?.(info); },
     // 敌人头顶在画面上的位置（0～1），没有敌人时为 null
     combatAnchor() { const p = chase?.anchor?.(); if (!p) return null; p.project(camera); return p.z < 1 ? { x: (p.x + 1) / 2, y: (1 - p.y) / 2 } : null; },
     burstEncounter(which, kind) { stage.burst?.(which, kind); },
