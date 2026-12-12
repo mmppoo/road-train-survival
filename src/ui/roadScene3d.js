@@ -1,3 +1,4 @@
+import { weatherMaterial } from './weathering.js?v=131';
 // 《这车我改定了》实时 3D 公路驾驶画面（three.js）
 // 追尾视角：弯道与起伏、车灯投影、路灯光池、暴风雪、路边物资（开过去即拾取）。
 // 由 vehicleCanvas.js 动态加载；加载失败或设备不支持 WebGL 时，自动退回原 2D 画面。
@@ -210,10 +211,27 @@ export async function createRoadScene3D(container, hooks = {}) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 1400);
+  // 暗角：贴在镜头前的一层渐变，四周压暗、中间不动，把视线收到画面中央（不影响上面的按钮）
+  {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(128, 138, 40, 128, 138, 182);
+    gr.addColorStop(0, 'rgba(3,6,12,0)'); gr.addColorStop(0.55, 'rgba(3,6,12,0.12)'); gr.addColorStop(1, 'rgba(3,6,12,0.62)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    const vig = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+    vig.renderOrder = 9999; vig.frustumCulled = false; vig.name = 'vignette';
+    vig.onBeforeRender = (r, sc, cam) => {
+      // 每帧按当前视角和画幅铺满
+      const d = 0.2; const hh = Math.tan((cam.fov * Math.PI) / 360) * d;
+      vig.position.set(0, 0, -d); vig.scale.set(hh * cam.aspect * 1.02, hh * 1.02, 1);
+    };
+    camera.add(vig);
+    scene.add(camera);   // 镜头挂进场景，它的子物体（暗角）才会被画出来
+  }
   camera.position.set(1.5, 3, 7);
   // 路边遭遇舞台（怪物、人物、宝箱、路边摊）：停车后接管镜头
-  const { createEncounterStage } = await import('./encounterStage.js?v=130');
-  const voxelMod = await import('./voxelCars.js?v=130').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
+  const { createEncounterStage } = await import('./encounterStage.js?v=131');
+  const voxelMod = await import('./voxelCars.js?v=131').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
   const stage = createEncounterStage(THREE, scene, camera);
 
   const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 } };
@@ -601,8 +619,8 @@ export async function createRoadScene3D(container, hooks = {}) {
 
   // ---------- 路边物体：循环复用的实例 ----------
   const strips = [];
-  function makeStrip({ geo, mat, count, spacing, place, castShadow = true, receiveShadow = true }) {
-    const mesh = new THREE.InstancedMesh(geo, bendify(mat), count);
+  function makeStrip({ geo, mat, count, spacing, place, castShadow = true, receiveShadow = true, wear = null }) {
+    const mesh = new THREE.InstancedMesh(geo, wear ? weatherMaterial(bendify(mat), wear) : bendify(mat), count);   // wear：做旧（脏污、水渍、锈斑）
     mesh.frustumCulled = false;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
@@ -661,7 +679,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     it.y = 0;
     it.broken = Math.random() < 0.28;
   };
-  const poles = makeStrip({ geo: poleGeo, mat: new THREE.MeshStandardMaterial({ color: '#59616b', roughness: 0.6, metalness: 0.5 }), count: 12, spacing: 38, place: placePole });
+  const poles = makeStrip({ geo: poleGeo, mat: new THREE.MeshStandardMaterial({ color: '#59616b', roughness: 0.6, metalness: 0.5 }), count: 12, spacing: 38, place: placePole, wear: { grime: 0.5, rust: 0.6, scale: 3.5 } });
   const poleArms = makeStrip({ geo: armGeo, mat: new THREE.MeshStandardMaterial({ color: '#59616b', roughness: 0.6, metalness: 0.5 }), count: 12, spacing: 38, place: placePole });
   const poleHeads = makeStrip({ geo: headGeo, mat: new THREE.MeshStandardMaterial({ color: '#2a2a2a', emissive: '#ffb066', emissiveIntensity: 2.2 }), count: 12, spacing: 38, place: placePole, castShadow: false });
   poleArms.items = poles.items; poleHeads.items = poles.items;
@@ -699,7 +717,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     it.sy = rand(0.95, 1.05);
     it.rot = rand(-0.04, 0.04);
   };
-  const barriers = makeStrip({ geo: barrierGeo, mat: new THREE.MeshStandardMaterial({ color: '#8a8f96', roughness: 0.9 }), count: 76, spacing: 3.0, place: placeBarrier });
+  const barriers = makeStrip({ geo: barrierGeo, mat: new THREE.MeshStandardMaterial({ color: '#8a8f96', roughness: 0.9 }), count: 76, spacing: 3.0, place: placeBarrier, wear: { grime: 0.55, rust: 0.25, scale: 2.6 } });
   // 隔离墩顶上的积雪
   const barrierSnowGeo = new THREE.BoxGeometry(0.66, 0.16, 5.6);
   barrierSnowGeo.translate(0, 0.92, 0);
@@ -713,14 +731,14 @@ export async function createRoadScene3D(container, hooks = {}) {
     it.side = it.idx % 2 === 0 ? 1 : -1;
     it.x = it.side * (ROAD_HALF + 1.2);
   };
-  const rails = makeStrip({ geo: railGeo, mat: new THREE.MeshStandardMaterial({ color: '#3d6b8f', roughness: 0.4, metalness: 0.7 }), count: 76, spacing: 3.0, place: placeRail });
+  const rails = makeStrip({ geo: railGeo, mat: new THREE.MeshStandardMaterial({ color: '#3d6b8f', roughness: 0.4, metalness: 0.7 }), count: 76, spacing: 3.0, place: placeRail, wear: { grime: 0.4, rust: 0.5, scale: 3 } });
   const pylonGeo = new THREE.BoxGeometry(1.2, 46, 1.6);
   pylonGeo.translate(0, 23 - 9, 0);
   const placePylon = (it) => {
     it.side = it.idx % 2 === 0 ? 1 : -1;
     it.x = it.side * (ROAD_HALF + 2.4);
   };
-  const pylons = makeStrip({ geo: pylonGeo, mat: new THREE.MeshStandardMaterial({ color: '#6b7684', roughness: 0.7, metalness: 0.3 }), count: 6, spacing: 80, place: placePylon });
+  const pylons = makeStrip({ geo: pylonGeo, mat: new THREE.MeshStandardMaterial({ color: '#6b7684', roughness: 0.7, metalness: 0.3 }), count: 6, spacing: 80, place: placePylon, wear: { grime: 0.5, rust: 0.35, scale: 0.9 } });
   const cableGeo = new THREE.CylinderGeometry(0.05, 0.05, 1, 4);
   cableGeo.translate(0, 0.5, 0);
   const cables = [];
@@ -775,7 +793,7 @@ export async function createRoadScene3D(container, hooks = {}) {
   const buildings = makeStrip({
     geo: buildingGeo,
     mat: new THREE.MeshStandardMaterial({ color: '#1d242d', roughness: 0.95, emissive: '#ffffff', emissiveMap: windowTex, emissiveIntensity: 0.9 }),
-    count: 26, spacing: 24, place: placeBuilding, castShadow: false,
+    count: 26, spacing: 24, place: placeBuilding, castShadow: false, wear: { grime: 0.45, rust: 0.1, scale: 0.35 },
   });
 
   // 抛锚的废车（路肩）
@@ -790,7 +808,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     it.x = it.side * rand(ROAD_HALF + 0.6, ROAD_HALF + 2.6);
     it.rot = rand(-0.6, 0.6) + (Math.random() < 0.3 ? Math.PI : 0);
   };
-  const wrecks = makeStrip({ geo: wreckBodyGeo, mat: new THREE.MeshStandardMaterial({ color: '#4a3f3a', roughness: 0.7, metalness: 0.4 }), count: 7, spacing: 64, place: placeWreck });
+  const wrecks = makeStrip({ geo: wreckBodyGeo, mat: new THREE.MeshStandardMaterial({ color: '#4a3f3a', roughness: 0.7, metalness: 0.4 }), count: 7, spacing: 64, place: placeWreck, wear: { grime: 0.6, rust: 0.8, scale: 2.2 } });
   const wreckTops = makeStrip({ geo: wreckTopGeo, mat: new THREE.MeshStandardMaterial({ color: '#1a1e24', roughness: 0.2, metalness: 0.6 }), count: 7, spacing: 64, place: placeWreck });
   const wreckSnow = makeStrip({ geo: wreckSnowGeo, mat: new THREE.MeshStandardMaterial({ color: '#eef3f8', roughness: 0.95 }), count: 7, spacing: 64, place: placeWreck, castShadow: false });
   wreckTops.items = wrecks.items; wreckSnow.items = wrecks.items;
@@ -1485,6 +1503,32 @@ export async function createRoadScene3D(container, hooks = {}) {
     snowVel[i * 3 + 2] = rand(-0.4, 0.4);
   }
   for (let i = 0; i < SNOW_N; i++) resetFlake(i, true);
+  // 贴地薄雾：几层半透明的雾带贴着路面，跟着车速往后飘，给远近一点层次
+  const mistTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, 256, 128);
+    for (let i = 0; i < 60; i++) {
+      const x = Math.random() * 256, y = 30 + Math.random() * 68, r = 18 + Math.random() * 40;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+      // 横向接缝处补一份，贴图可以左右循环
+      if (x < r) { g.save(); g.translate(256, 0); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
+      if (x > 256 - r) { g.save(); g.translate(-256, 0); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
+    }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; return t;
+  })();
+  const mists = [];
+  for (let i = 0; i < 4; i++) {
+    const tex = mistTex.clone(); tex.needsUpdate = true; tex.wrapS = THREE.RepeatWrapping;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 2.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: '#b8c8da', opacity: 0.55, fog: true }));
+    m.position.set(0, 0.7 + i * 0.12, -8 - i * 9);
+    m.renderOrder = 2;
+    m.userData.speed = 0.012 + i * 0.004;
+    scene.add(m);
+    mists.push(m);
+  }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: roundDot, size: 0.16, transparent: true, depthWrite: false, opacity: 0.85, color: '#eef4fa' }));
@@ -1545,6 +1589,7 @@ export async function createRoadScene3D(container, hooks = {}) {
   let heading = 0;            // 累计转向角（用于远景转动）
   let speedMs = 0;
   let carX = 0;
+  let carZ = 0;
   let carVX = 0;
   let steerTarget = 0;
   let steerFromKeys = 0;
@@ -1628,7 +1673,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   // ---------- 每帧更新 ----------
   const perf = { avgMs: 0, maxMs: 0, frames: 0 };
   if (typeof window !== 'undefined') window.__road3dPerf = perf;
-  if (typeof window !== 'undefined') window.__road3dDebug = { vehicle: () => vehicle, modelCache, key: () => vehicleKey };
+  // 调试用：截图时直接从 3D 画布取当前画面（面板隐藏时浏览器截图拿不到新帧）
+  if (typeof window !== 'undefined') window.__road3dDebug = { vehicle: () => vehicle, modelCache, key: () => vehicleKey, capture: (q = 0.85) => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = renderer.domElement.width; c.height = renderer.domElement.height; c.getContext('2d').drawImage(renderer.domElement, 0, 0); return c.toDataURL('image/jpeg', q); } };
 
   function frame(dt, info) {
     if (!active) return;
@@ -1691,7 +1737,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     } else {
       steerFromKeys = steerTarget / SHOULDER_LIMIT;
     }
-    const target = driving ? steerTarget : (speedMs < 0.5 ? ROAD_HALF - 1.2 : carX);
+    // 停车、或路边打怪时怠速前进：都靠右贴着路肩走，把左边路面让给人和怪
+    const target = driving ? steerTarget : (speedMs < 0.5 || drive.rollKmh ? ROAD_HALF - 1.2 : carX);
     const stiffness = (vehicle.two ? 9 : 6.5) * (slideTimer > 0 ? 0.18 : 1);
     carVX += (target - carX) * stiffness * dt;
     if (slideTimer > 0) carVX += Math.sin(time * 7.3) * 6 * dt;
@@ -1713,7 +1760,9 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 座驾姿态
     const vg = vehicle.group;
     const bob = speedMs > 0.5 ? Math.sin(carS * 1.7) * 0.018 + Math.sin(carS * 0.53) * 0.025 + (offroad > 0.5 ? (Math.random() - 0.5) * 0.06 : 0) : 0;
-    vg.position.set(carX, bob, 0);
+    // 打架时车往前挪到人物旁边（stage 给目标），平时在 z=0
+    carZ = smooth(carZ, stage.carZTarget ? stage.carZTarget() : 0, 0.9, dt);
+    vg.position.set(carX, bob, carZ);
     const yaw = -carVX * 0.045 + Math.atan(-2 * bend.x * 10) * 0.25;
     vg.rotation.y = yaw;
     if (vehicle.two) {
@@ -1742,7 +1791,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     const stance = run?.stance || 'cruise';
     const hasSearch = (run?.installedUpgrades || []).includes('searchlight');
     const beamPower = stance === 'stealth' ? 0.28 : (stance === 'dominant' || hasSearch) ? 1.6 : 1.0;
-    const frontZ = -vehicle.L / 2 - 0.1;
+    const frontZ = -vehicle.L / 2 - 0.1 + carZ;
     headlight.position.set(carX, vehicle.headY + 0.15, frontZ);
     headlight.target.position.set(carX + Math.sin(yaw) * -30, 0, frontZ - 30);
     headlight.intensity = 240 * beamPower;
@@ -1762,7 +1811,7 @@ export async function createRoadScene3D(container, hooks = {}) {
       t.material.emissiveIntensity = 3 * tailIntensity;
     }
     if (vehicle.tailUniform) vehicle.tailUniform.value = 2.2 * tailIntensity;
-    const rearZ = vehicle.L / 2 + 0.15;
+    const rearZ = vehicle.L / 2 + 0.15 + carZ;
     tailGlowLight.position.set(carX, 0.6, rearZ + 0.6);
     tailGlowLight.color.set(parked ? '#ff8a1a' : '#ff2a1a');
     tailGlowLight.intensity = (vehicle.two || vehicle.detail ? 0.35 : 1.1) * tailIntensity;
@@ -1997,6 +2046,15 @@ export async function createRoadScene3D(container, hooks = {}) {
       if (snowPos[ix] < -box3.x) snowPos[ix] += box3.x * 2;
     }
     snowGeo.attributes.position.needsUpdate = true;
+    // 薄雾：贴图横向慢慢漂，车开得越快雾带往后退得越快（用纹理纵向不好表现，就让雾片本身前后循环）
+    for (const m of mists) {
+      m.material.map.offset.x += dt * m.userData.speed;
+      m.position.z += speedMs * dt * 0.9;
+      if (m.position.z > -3) m.position.z -= 36;
+      m.position.x = camera.position.x * 0.6;
+      m.material.opacity = 0.24 * (0.6 + snowAmount * 0.6);
+      m.lookAt(camera.position.x, m.position.y, camera.position.z);  // 始终正对镜头，不会看到侧面变成一条线
+    }
     snowPoints.position.set(carX * 0.6, 0, 0);
     snowPoints.material.opacity = 0.45 + snowAmount * 0.45;
     snowPoints.material.size = 0.12 + snowAmount * 0.06;
@@ -2075,7 +2133,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     camera.fov = camFov;
     camera.updateProjectionMatrix();
 
-    stage.update(dt, time, { carX });
+    stage.update(dt, time, { carX, speed: speedMs });
     stage.applyCamera(dt);
 
     chaseFill.position.set(camera.position.x - 0.6, camera.position.y + 0.8, camera.position.z - 0.5);
@@ -2123,6 +2181,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
     debug: () => ({ scene, camera, renderer, vehicle, hazards, stage }),
     setEncounter(enc) { stage.set(enc); },
+    burstEncounter(which, kind) { stage.burst?.(which, kind); },
     projectEncounter(which) { return stage.project(which); },
     preloadEncounter() { return stage.preload(); },
   };

@@ -8,15 +8,18 @@ import {
   autoResolveFootFight, ramRoadMonster, avoidRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, currencyName,
   heroStats, scaledMonster, ensureHeroMeta, equipHeroGear, layBedding, beddingSlots, useConsumable, regenHeroHp,
   rollSupplyPool, itemDef, comfortBonus, RARITY_NAME,
-} from '../engine/heroEngine.js?v=130';
+} from '../engine/heroEngine.js?v=131';
 import {
   HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
-} from '../data/heroItems.js?v=130';
-import { VEHICLE_CATALOG } from '../data/catalog.js?v=130';
-import { computeVehicleStats } from '../engine/gameEngine.js?v=130';
+} from '../data/heroItems.js?v=131';
+import { VEHICLE_CATALOG } from '../data/catalog.js?v=131';
+import { computeVehicleStats } from '../engine/gameEngine.js?v=131';
 
 const RARITY_COLOR = { blue: '#38bdf8', purple: '#c084fc', gold: '#f59e0b', red: '#f43f5e' };
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
+
+/** 路边打怪时车的怠速（km/h）：车不停，人下车边跑边打 */
+export const ROLL_KMH = 10;
 
 export function createEncounterUI(ctx) {
   const { renderer, elTerminal, icon, SFX, haptic } = ctx;
@@ -143,8 +146,11 @@ export function createEncounterUI(ctx) {
       renderer.setEncounter({ kind: 'shop', prop: j.encounter.visit.prop, merchant: j.encounter.visit.merchant, browsing: false });
       SFX.click();
     }
-    renderer.setDriveState({ driving: false, targetSpeedKmh: 0, boosting: false });
-    renderer.triggerBrake?.();
+    // 车永远往前走：遇到怪物不停车，同伴把车降到怠速（约 10km/h）继续开，人跳下去边跑边打；
+    // 开箱、路边摊要靠过去停一下（箱子和摊位不会动）
+    const roll = next.kind === 'monster' ? ROLL_KMH : 0;
+    renderer.setDriveState({ driving: false, targetSpeedKmh: 0, boosting: false, rollKmh: roll });
+    if (!roll) renderer.triggerBrake?.();
     ctx.rerenderPanel();
     return true;
   }
@@ -160,7 +166,7 @@ export function createEncounterUI(ctx) {
     updateHud(null);
     renderer.setEncounter(null);
     const st = computeVehicleStats(run(), meta());
-    renderer.setDriveState({ driving: true, targetSpeedKmh: st.cruiseSpeedKmh });
+    renderer.setDriveState({ driving: true, targetSpeedKmh: st.cruiseSpeedKmh, rollKmh: 0 });
     j.lastTs = performance.now();
     ctx.persist();
     ctx.rerenderPanel();
@@ -215,8 +221,8 @@ export function createEncounterUI(ctx) {
       const wasResult = f.result;
       stepFootFight(f, dt);
       for (const ev of f.events) {
-        if (ev.type === 'monsterHit') { floatAt('monster', `${ev.crit ? '暴击 ' : ''}-${ev.dmg}`, ev.crit ? '#fde047' : '#f8fafc'); }
-        else if (ev.type === 'heroHit') { floatAt('hero', `-${ev.dmg}`, '#f87171'); SFX.hit(); haptic('heavy'); }
+        if (ev.type === 'monsterHit') { floatAt('monster', `${ev.crit ? '暴击 ' : ''}-${ev.dmg}`, ev.crit ? '#fde047' : '#f8fafc'); renderer.burstEncounter?.('monster', ev.crit ? 'crit' : 'hit'); }
+        else if (ev.type === 'heroHit') { floatAt('hero', `-${ev.dmg}`, '#f87171'); SFX.hit(); haptic('heavy'); renderer.burstEncounter?.('hero', 'hit'); }
         else if (ev.type === 'perfect') { banner('完美闪避 · 下两击必暴击', '#7dd3fc'); haptic('light'); }
         else if (ev.type === 'dodged') floatAt('hero', '闪开', '#93c5fd');
         else if (ev.type === 'interrupt') { banner('打断蓄力！', '#fbbf24'); SFX.shield(); }

@@ -16,8 +16,8 @@ const N = Number(process.argv[2] || 300);
 const CAR = process.env.CAR || 'tricycle'; // 换车型：CAR=ebike node tests/trike-playthrough.mjs
 const ZONE_BOSS_KM = HIGHWAY_ZONES.map((z) => z.bossKm);
 // 试调参数：ZMULT=1.3,1.4,1.4,1.3 表示第 2~5 战区敌人战力乘的倍数（只在模拟里改，不动游戏数据）
-// 注意：引擎引用的是带版本号的地址 catalog.js?v=130，必须改那一份才生效
-const ENGINE_CATALOG = await import('../src/data/catalog.js?v=130');
+// 注意：引擎引用的是带版本号的地址 catalog.js?v=131，必须改那一份才生效
+const ENGINE_CATALOG = await import('../src/data/catalog.js?v=131');
 if (process.env.ZMULT) {
   const { HIGHWAY_ZONES, MONSTER_CATALOG } = ENGINE_CATALOG;
   const mult = [1, ...process.env.ZMULT.split(',').map(Number)];

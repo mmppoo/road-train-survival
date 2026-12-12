@@ -18,11 +18,11 @@
 -->
 <div class="cell" id="cell"><canvas id="vehicleCanvas"></canvas></div>
 <script type="module">
-import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=130';
-import * as G from '../../src/engine/gameEngine.js?v=130';
-import * as H from '../../src/engine/heroEngine.js?v=130';
-import { eventSceneFor } from '../../src/ui/eventScenes.js?v=130';
-import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=130';
+import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=131';
+import * as G from '../../src/engine/gameEngine.js?v=131';
+import * as H from '../../src/engine/heroEngine.js?v=131';
+import { eventSceneFor } from '../../src/ui/eventScenes.js?v=131';
+import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=131';
 const p = new URLSearchParams(location.search);
 const cell = document.getElementById('cell');
 if (p.get('size')) { const [w, h] = p.get('size').split('x').map(Number); cell.style.width = w + 'px'; cell.style.height = h + 'px'; }
@@ -32,7 +32,7 @@ const meta = G.createInitialMeta();
 meta.hero.weapons[p.get('weapon') || 'crowbar'] = 1; meta.hero.coats[p.get('coat') || 'cotton'] = 1;
 meta.hero.weapon = p.get('weapon') || 'crowbar'; meta.hero.coat = p.get('coat') || 'cotton';
 const run = { carId: p.get('car') || 'wuling', trailers: [], installedUpgrades: [], km: +(p.get('km') || 60), stance: 'cruise', weatherId: p.get('w') || '', ascension: 0, phase: 'highway' };
-const drive = { driving: false, speedKmh: 0, pickupsCollected: 2, legRemainKm: 5, displayKm: run.km };
+const drive = { driving: false, speedKmh: p.get('roll') ? 10 : 0, rollKmh: p.get('roll') ? 10 : 0, pickupsCollected: 2, legRemainKm: 5, displayKm: run.km }; // roll=1：车不停，怠速跟着打
 const mode = p.get('mode') || 'fight';
 let fight = null;
 if (mode === 'fight' || mode === 'mimic') fight = H.createFootFight(run, meta, mode === 'mimic' ? 'rm_mimic' : (p.get('mon') || 'rm_wolf'), { fromChest: mode === 'mimic' });
@@ -56,7 +56,7 @@ for (let i = 0; i < 90; i++) sc.frame(1 / 30, { run, drive, stats: {} });
 window.__step = (sec, forceState) => {
   const n = Math.round(sec * 30);
   for (let i = 0; i < n; i++) {
-    if (fight && !fight.result) { H.autoFootInput(fight, 0.7); H.stepFootFight(fight, 1 / 30); fight.events.length = 0; }
+    if (fight && !fight.result) { H.autoFootInput(fight, 0.7); H.stepFootFight(fight, 1 / 30); for (const ev of fight.events) { if (ev.type === 'monsterHit') sc.burstEncounter?.('monster', ev.crit ? 'crit' : 'hit'); if (ev.type === 'heroHit') sc.burstEncounter?.('hero', 'hit'); } fight.events.length = 0; }
     if (fight && forceState) { const [who, st, t] = forceState; const o = who === 'hero' ? fight.hero : fight.monster; o.state = st; o.t = t; }
     sc.setEncounter(encFor());
     sc.frame(1 / 30, { run, drive, stats: {} });

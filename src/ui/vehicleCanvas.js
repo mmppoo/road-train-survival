@@ -2,8 +2,8 @@
 // 支持：5大战区多层视差滚动公路、实时车速与里程标牌、15款载具轮廓+全部改装件可视化+拖挂车厢编队、
 // 前方地标逼近与刹车入站、行驶中可点击拾取路边油桶/废铁箱、以及实时车战炮火/冲撞/绝技动画！
 
-import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=130';
-import { TRAILER_CATALOG } from '../data/catalog.js?v=130';
+import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=131';
+import { TRAILER_CATALOG } from '../data/catalog.js?v=131';
 
 const W = 640;
 const H = 300;
@@ -50,7 +50,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   let scene3d = null;
   let suspended = false; // 车内视角打开时暂停 3D 公路渲染，避免同时跑两套 3D 画面
   let vehicleDirty = true;
-  import('./roadScene3d.js?v=130')
+  import('./roadScene3d.js?v=131')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
       trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
       onPickup: (item, scr) => {
@@ -1005,9 +1005,9 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     if (use3d) {
       const desired3d = driveState.driving
         ? driveState.targetSpeedKmh * (driveState.boosting ? 1.58 : 1.0)
-        : (currentRun.activeCombat ? 32 : 0);
+        : (currentRun.activeCombat ? 32 : (driveState.rollKmh || 0)); // rollKmh：路边打怪时车不停，同伴开着车怠速跟着走
       driveState.speedKmh += (desired3d - driveState.speedKmh) * Math.min(1, dt * 2.2);
-      if (!driveState.driving && !currentRun.activeCombat && driveState.speedKmh < 0.8) driveState.speedKmh = 0;
+      if (!driveState.driving && !currentRun.activeCombat && !driveState.rollKmh && driveState.speedKmh < 0.8) driveState.speedKmh = 0;
       try {
         scene3d.frame(dt, { run: currentRun, drive: driveState, stats, vehicleDirty });
         vehicleDirty = false;
@@ -1194,6 +1194,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     // 路边遭遇：交给 3D 舞台摆模型、接管镜头；project 返回角色头顶在画面上的位置（0～1）
     setEncounter: (enc) => { if (scene3d) scene3d.setEncounter(enc); },
     projectEncounter: (which) => (scene3d ? scene3d.projectEncounter(which) : null),
+    burstEncounter: (which, kind) => { if (scene3d) scene3d.burstEncounter?.(which, kind); },
     preloadEncounter: () => (scene3d ? scene3d.preloadEncounter() : null),
     floatAt: (text, color, nx, ny) => addFloatText(text, color, nx * W, ny * H),
   };

@@ -1169,6 +1169,9 @@ export function buildHero(THREE, { coat = 'cotton', weapon = 'crowbar' } = {}) {
     group: J.group,
     setGear,
     update,
+    joints: J,                                   // 给精细模型借用动作（heroGlb.js 把这些关节的朝向复制到真骨骼上）
+    get weaponGroup() { return curWeapon ? curWeapon.group : null; },
+    get coatParts() { return curCoat ? curCoat.parts : null; },
     get coat() { return curCoatId; },
     get weapon() { return curWeaponId; },
     dispose() {

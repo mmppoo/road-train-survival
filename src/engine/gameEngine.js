@@ -5,7 +5,7 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
-import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=130';
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=131';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -42,7 +42,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=130';
+} from '../data/catalog.js?v=131';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -54,8 +54,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=130';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=130';
+} from '../data/events.js?v=131';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=131';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -63,18 +63,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=130';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=130';
-import { getNextSagaChapter } from '../data/stories100.js?v=130';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=130';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=130';
+} from '../data/worldContent.js?v=131';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=131';
+import { getNextSagaChapter } from '../data/stories100.js?v=131';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=131';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=131';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=130';
+} from './worldSocialEngine.js?v=131';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;

@@ -15,14 +15,73 @@ export function createEncounterStage(THREE, scene, camera) {
   const load = () => {
     if (!loading) {
       loading = Promise.all([
-        import('./creatureModels.js?v=130'),
-        import('./heroModel.js?v=130'),
-        import('./roadsideProps.js?v=130'),
-        import('./eventProps.js?v=130'),
-      ]).then(([c, h, p, e]) => { mods = { c, h, p, e }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
+        import('./creatureGlb.js?v=131'),   // 精细怪物（有 Tripo 模型的种类），其余自动退回程序化模型
+        import('./heroGlb.js?v=131'),       // 精细人物（Tripo 模型 + 借用程序化动作），没加载好时自动退回程序化人物
+        import('./roadsideProps.js?v=131'),
+        import('./eventProps.js?v=131'),
+      ]).then(async ([c, h, p, e]) => { await Promise.all([h.preloadHero?.(THREE), c.preloadCreatures?.()]); mods = { c, h, p, e }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
     }
     return loading;
   };
+
+  // —— 命中特效：雪屑、冰碴、火星从命中点崩出来（一个粒子池，加色混合） ——
+  const FX_N = 260;
+  const fxPos = new Float32Array(FX_N * 3), fxCol = new Float32Array(FX_N * 3);
+  const fxVel = new Float32Array(FX_N * 3), fxLife = new Float32Array(FX_N), fxMax = new Float32Array(FX_N);
+  const fxGeo = new THREE.BufferGeometry();
+  fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3));
+  fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
+  const fxTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
+  })();
+  const fxMat = new THREE.PointsMaterial({ size: 0.2, map: fxTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  const fxPts = new THREE.Points(fxGeo, fxMat);
+  fxPts.frustumCulled = false;
+  for (let i = 0; i < FX_N; i++) fxPos[i * 3 + 1] = -99;
+  scene.add(fxPts);
+  let fxNext = 0;
+  const fxC = new THREE.Color();
+  /** which: 'monster' | 'hero'；kind: 'hit' | 'crit' | 'guard' */
+  function burst(which, kind = 'hit') {
+    const o = which === 'hero' ? hero : creature;
+    if (!o) return;
+    const g = o.api.group;
+    const h = which === 'hero' ? 1.2 : (o.api.height || 1.4) * 0.6;
+    const n = kind === 'crit' ? 64 : 38;
+    for (let k = 0; k < n; k++) {
+      const i = fxNext; fxNext = (fxNext + 1) % FX_N;
+      fxPos[i * 3] = g.position.x + (Math.random() - 0.5) * 0.3;
+      fxPos[i * 3 + 1] = h + (Math.random() - 0.5) * 0.4;
+      fxPos[i * 3 + 2] = g.position.z + (Math.random() - 0.5) * 0.3;
+      const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * (kind === 'crit' ? 4.5 : 3);
+      fxVel[i * 3] = Math.cos(a) * sp; fxVel[i * 3 + 1] = 1.2 + Math.random() * 2.8; fxVel[i * 3 + 2] = Math.sin(a) * sp;
+      fxMax[i] = fxLife[i] = 0.35 + Math.random() * 0.4;
+      // 打怪物：冰碴白蓝；暴击夹着火星；人物挨打：暗红
+      if (which === 'hero') fxC.set(Math.random() < 0.5 ? '#ff5a4a' : '#ffd0c0');
+      else if (kind === 'crit' && Math.random() < 0.45) fxC.set('#ffb040');
+      else fxC.set(Math.random() < 0.6 ? '#e8f4ff' : '#8fd0ff');
+      fxCol[i * 3] = fxC.r; fxCol[i * 3 + 1] = fxC.g; fxCol[i * 3 + 2] = fxC.b;
+    }
+  }
+  function stepFx(dt) {
+    let any = false;
+    for (let i = 0; i < FX_N; i++) {
+      if (fxLife[i] <= 0) continue;
+      any = true;
+      fxLife[i] -= dt;
+      if (fxLife[i] <= 0) { fxPos[i * 3 + 1] = -99; continue; }
+      fxVel[i * 3 + 1] -= 9 * dt;
+      fxPos[i * 3] += fxVel[i * 3] * dt; fxPos[i * 3 + 1] += fxVel[i * 3 + 1] * dt; fxPos[i * 3 + 2] += fxVel[i * 3 + 2] * dt;
+      if (fxPos[i * 3 + 1] < 0.02) { fxPos[i * 3 + 1] = 0.02; fxVel[i * 3 + 1] *= -0.25; fxVel[i * 3] *= 0.5; fxVel[i * 3 + 2] *= 0.5; }
+      const k = fxLife[i] / fxMax[i];
+      fxCol[i * 3] *= 0.985; fxCol[i * 3 + 1] *= 0.985; fxCol[i * 3 + 2] *= 0.985;
+      void k;
+    }
+    if (any) { fxGeo.attributes.position.needsUpdate = true; fxGeo.attributes.color.needsUpdate = true; }
+  }
 
   let enc = null;          // 主程序给的遭遇描述
   let hero = null;         // { api, gearKey }
@@ -30,6 +89,7 @@ export function createEncounterStage(THREE, scene, camera) {
   let prop = null;         // { api, kind }
   let merchant = null;     // { api, kind }
   let heroPos = { x: 3.4, z: -0.4 };
+  let wantCarZ = 0;        // 打架时车（同伴开着）慢慢往前挪到人物旁边，镜头里看得到车还在走
   // 事件场景：一组演员（怪物 / 幸存者 / 路边摊 / 场景道具），按 key 只建一次
   let sceneKey = null;
   let sceneObjs = [];
@@ -173,11 +233,15 @@ export function createEncounterStage(THREE, scene, camera) {
 
   /** 每帧调用。ctx: { carX, carL, dt, t } */
   function update(dt, t, ctx) {
+    wantCarZ = 0;
+    stepFx(dt);
     if (!enc) { camBlend = smoothTo(camBlend, 0, 4, dt); return; }
     localT += dt;
     if (!mods) { camOverride = null; return; }
     const carX = ctx.carX ?? 3.4;
     const doorX = carX - 1.1;
+    // 车在怠速往前走时，人和怪也得跟着跑：站着不动的姿势换成跑步 / 行走，脚下路面在往后退
+    const rolling = (ctx.speed || 0) > 0.8;
 
     if (enc.kind === 'scene') {
       if (sceneKey !== enc.key) buildScene(enc);
@@ -223,7 +287,7 @@ export function createEncounterStage(THREE, scene, camera) {
       if (mState === 'walk' && f) mz -= Math.max(0, 1.4 - mT) * 2.2;
       c.api.group.position.set(mx, 0, mz);
       c.api.group.rotation.y = Math.atan2(heroPos.x - mx, heroPos.z - mz); // 正面（+Z）朝人物
-      c.api.update(dt, t, mState, mT);
+      c.api.update(dt, t, rolling && mState === 'idle' ? 'walk' : mState, mT);
 
       if (f) {
         const h = ensureHero({ coat: f.coat, weapon: f.weapon });
@@ -243,7 +307,8 @@ export function createEncounterStage(THREE, scene, camera) {
         h.api.group.position.set(heroPos.x, 0, heroPos.z);
         heroFacing = Math.atan2(mx - heroPos.x, mz - heroPos.z) + Math.PI; // 人物正面是 -Z
         h.api.group.rotation.y = heroFacing;
-        h.api.update(dt, t, moving && f.heroState === 'idle' ? 'run' : f.heroState, f.heroT);
+        h.api.update(dt, t, (moving || rolling) && f.heroState === 'idle' ? 'run' : f.heroState, f.heroT);
+        if (rolling && f.heroState !== 'exit') wantCarZ = -7.2;   // 车怠速开到打架的地方旁边（右侧车道），镜头里看得到车还在走
         // 镜头：人物右后上方，看向怪物
         // 镜头沿「人物→怪物」的方向退到人物身后，再往右侧偏开，从侧后方斜着看两个人
         const dx = FIGHT_MON.x - FIGHT_HERO.x;
@@ -251,7 +316,9 @@ export function createEncounterStage(THREE, scene, camera) {
         const len = Math.hypot(dx, dz) || 1;
         const ux = dx / len, uz = dz / len;
         const rx = -uz, rz = ux; // 朝怪物看时的右手方向
-        camPos.set(FIGHT_HERO.x - ux * 3.3 + rx * 1.9, 2.5, FIGHT_HERO.z - uz * 3.3 + rz * 1.9);
+        // 车在走时镜头换到人物左后方，右前方能看到同伴开着车并排慢行；停车时仍在右后方
+        const side = rolling ? -1.7 : 1.9;
+        camPos.set(FIGHT_HERO.x - ux * 3.6 + rx * side, rolling ? 2.7 : 2.5, FIGHT_HERO.z - uz * 3.6 + rz * side);
         camLook.set(FIGHT_HERO.x + dx * 0.55, 0.95, FIGHT_HERO.z + dz * 0.55);
         camOverride = { fov: 52 };
       } else {
@@ -297,12 +364,13 @@ export function createEncounterStage(THREE, scene, camera) {
       const m = ensureMerchant(enc.merchant);
       if (m) {
         m.api.group.position.set(SHOP_POS.x - 1.7, 0, SHOP_POS.z + 0.2);
-        m.api.group.rotation.y = -Math.PI / 2; // 正面（+Z）转向公路（-X）
+        m.api.group.rotation.y = -0.55; // 正面（+Z）朝着停在路边的车和镜头，略偏向公路
         m.api.update(dt, t, localT < 1.6 && enc.browsing ? 'greet' : 'idle', localT);
       }
       if (enc.browsing) {
-        camPos.set(3.9, 3.4, -6.2); // 抬高到护栏上方
-        camLook.set(SHOP_POS.x - 0.9, 1.1, SHOP_POS.z - 0.4);
+        // 镜头站到隔离墩（x≈4.95）外侧、摊位这一边：视线不再穿过水泥墩，摊主不会被挡住
+        camPos.set(5.7, 3.3, -5.9);
+        camLook.set(SHOP_POS.x - 0.8, 1.1, SHOP_POS.z - 0.2);
         camOverride = { fov: 50 };
       } else camOverride = null;
     }
@@ -340,5 +408,5 @@ export function createEncounterStage(THREE, scene, camera) {
     return { x: tmp.x * 0.5 + 0.5, y: -tmp.y * 0.5 + 0.5 };
   }
 
-  return { set, update, applyCamera, project, isActive: () => !!enc, preload: load };
+  return { set, update, applyCamera, project, isActive: () => !!enc, preload: load, carZTarget: () => wantCarZ, burst };
 }

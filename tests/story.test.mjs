@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { HIGHWAY_ZONES, ENDINGS_CATALOG, GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=130';
-import { getNextMainStory, skipMissedStory, migrateStory, resolveStoryEnding } from '../src/data/mainStory.js?v=130';
+import { HIGHWAY_ZONES, ENDINGS_CATALOG, GOLDEN_FINGERS, ORIGINS } from '../src/data/catalog.js?v=131';
+import { getNextMainStory, skipMissedStory, migrateStory, resolveStoryEnding } from '../src/data/mainStory.js?v=131';
 import {
   createInitialMeta, createNewRun, chooseEventOption, serializeRun, deserializeRun, restorePendingEvent,
 } from '../src/engine/gameEngine.js';

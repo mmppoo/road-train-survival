@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=130';
+} from './data/catalog.js?v=131';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=130';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=130';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=130';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=130';
+} from './data/worldContent.js?v=131';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=131';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=131';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=131';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -147,8 +147,8 @@ import {
   useAutoDriveCard,
   useAutoLootCard,
   autoLootLeg,
-} from './engine/gameEngine.js?v=130';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=130';
+} from './engine/gameEngine.js?v=131';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=131';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -164,14 +164,14 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=130';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=130';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=130';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=130';
-import { icon } from './ui/icons.js?v=130';
-import { createEncounterUI } from './ui/encounterUI.js?v=130';
-import { eventSceneFor } from './ui/eventScenes.js?v=130';
-import { SUPPLY_POOLS } from './data/heroItems.js?v=130';
+} from './platform/platformBridge.js?v=131';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=131';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=131';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=131';
+import { icon } from './ui/icons.js?v=131';
+import { createEncounterUI, ROLL_KMH } from './ui/encounterUI.js?v=131';
+import { eventSceneFor } from './ui/eventScenes.js?v=131';
+import { SUPPLY_POOLS } from './data/heroItems.js?v=131';
 
 initPlatform();
 
@@ -350,7 +350,7 @@ function cancelDrivingJourney() {
   renderer.setEncounter?.(null);
   encUI().hideHud();
   document.body.classList.remove('driving-mode');
-  renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
+  renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0, rollKmh: 0 });
 }
 
 function updateLiveTelemetryDom() {
@@ -414,7 +414,7 @@ function completeDrivingJourney(instant = false, viaCard = false) {
     renderer.setEncounter?.(null);
     encUI().hideHud();
   document.body.classList.remove('driving-mode');
-    renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0 });
+    renderer.setDriveState({ driving: false, boosting: false, targetSpeedKmh: 0, legTotalKm: 0, legRemainKm: 0, rollKmh: 0 });
     // 用发车时的数：路上撞的、捡的、零失误奖励都算进这张到站结算卡
     const prevKm = run.km;
     const prevFuel = j0.atStart?.fuel ?? run.fuel;
@@ -459,7 +459,7 @@ function completeDrivingJourney(instant = false, viaCard = false) {
     return;
   }
   renderer.triggerBrake();
-  renderer.setDriveState({ targetSpeedKmh: 0, boosting: false, legRemainKm: 0 });
+  renderer.setDriveState({ targetSpeedKmh: 0, boosting: false, legRemainKm: 0, rollKmh: 0 });
   haptic('medium');
   activeJourney.brakeTimer = setTimeout(finalize, 360);
 }
@@ -540,8 +540,13 @@ function startDrivingJourney(nodeIdx) {
       encUI().schedule(activeJourney);
       renderDrivingPanel();
     }
-    // 路边遭遇：停车期间不推进里程，只跑打架 / 开箱动画
+    // 路边遭遇：打怪时车不停，按怠速慢慢推进里程（不会在打架中途到站）；开箱、逛摊停车不推进
     if (encUI().maybeTrigger(activeJourney)) {
+      if (activeJourney.encounter?.kind === 'monster' && renderer.is3dActive()) {
+        const crawl = (activeJourney.totalKm / DRIVE_LEG_SECONDS) * (ROLL_KMH / Math.max(20, curStats.cruiseSpeedKmh));
+        activeJourney.traveledKm = Math.min(activeJourney.totalKm - 0.05, activeJourney.traveledKm + crawl * dt);
+        renderer.setDriveState({ displayKm: activeJourney.startKm + activeJourney.traveledKm, legRemainKm: Math.max(0, activeJourney.totalKm - activeJourney.traveledKm) });
+      }
       encUI().tick(dt);
       updateLiveTelemetryDom();
       activeJourney.rafId = requestAnimationFrame(tick);
