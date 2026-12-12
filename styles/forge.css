@@ -711,22 +711,13 @@ body.foot-fighting .viewport-wrap {
 .v-badge.overload { color: var(--red-hi); }
 .v-badge.warn .ico, .v-badge.overload .ico { color: currentColor; }
 
-/* 回合车战时视窗收成一条状态带 */
+/* 回合车战：上方是实时 3D 追车交火，敌人的插图不再单独占一块 */
 .viewport-wrap.in-combat {
-  height: 34px !important;
-  display: flex;
-  align-items: center;
-  background: var(--g2);
+  height: clamp(140px, 19vh, 210px) !important; height: clamp(140px, 19dvh, 210px) !important;
 }
-.viewport-wrap.in-combat::before, .viewport-wrap.in-combat::after { display: none; }
-.viewport-wrap.in-combat .viewport-art-img,
-.viewport-wrap.in-combat #vehicleCanvas,
-.viewport-wrap.in-combat .road3d-canvas,
 .viewport-wrap.in-combat .v-view-toggle,
 .viewport-wrap.in-combat .v-cabin,
-.viewport-wrap.in-combat .viewport-top-left,
 .viewport-wrap.in-combat .viewport-telemetry { display: none !important; }
-.viewport-wrap.in-combat .viewport-badges { position: static; padding: 0 12px; width: 100%; }
 
 /* 下车打怪：藏起行驶读数，只留血条 */
 body.foot-fighting .viewport-telemetry,

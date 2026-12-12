@@ -73,10 +73,11 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         return res;
       },
     }))
-    .then((sc) => { scene3d = sc; scene3dFailed = !sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun); } })
+    .then((sc) => { scene3d = sc; scene3dFailed = !sc; if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__road3d = sc; /* 本机调试用 */ if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun); } })
     .catch((err) => { console.warn('3D 公路画面加载失败，改用座驾写真：', err); scene3d = null; scene3dFailed = true; });
   let scene3dFailed = false;
   let scene3dErrors = 0;
+  let combatCfg = null;          // 回合车战的上方演出配置（main.js 每次渲染时更新）
   // 3D 还没加载好、或者这台手机跑不动 3D 时：上方显示座驾写真照片（不再画旧的像素公路）
   const vpWrapEl = canvas.closest('.viewport-wrap');
   const setNo3d = (on) => { if (vpWrapEl && vpWrapEl.classList.contains('no3d') !== on) vpWrapEl.classList.toggle('no3d', on); };
@@ -230,10 +231,12 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         life: 14,
       });
     }
+    const anc = scene3d && scene3d.combatAnchor ? scene3d.combatAnchor() : null;   // 有 3D 时飘在敌人头顶
     if (label) {
       floatTexts.push({
-        x: W * 0.74,
-        y: ROAD_Y - 82,
+        x: anc ? anc.x * W : W * 0.74,
+        y: anc ? anc.y * H : ROAD_Y - 82,
+        big: !!anc,
         vy: -1.1,
         text: label,
         color: kind === 'ult' ? '#38bdf8' : kind === 'brace' ? '#86efac' : '#fde047',
@@ -1024,6 +1027,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
       driveState.speedKmh += (desired3d - driveState.speedKmh) * Math.min(1, dt * 2.2);
       if (!driveState.driving && !currentRun.activeCombat && !driveState.rollKmh && driveState.speedKmh < 0.8) driveState.speedKmh = 0;
       try {
+        scene3d.setCombat?.(combatCfg);
         scene3d.frame(dt, { run: currentRun, drive: driveState, stats, vehicleDirty });
         vehicleDirty = false;
       } catch (err) {
@@ -1150,6 +1154,13 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
       }
     }
 
+    // 旧像素公路的粒子已不再画，别让它们越攒越多
+    if (projectiles.length) projectiles.length = 0;
+    if (exhaustPuffs.length) exhaustPuffs.length = 0;
+    if (snowSprays.length) snowSprays.length = 0;
+    // 3D 画面在跑时车战火花由 3D 场景自己画
+    if (use3d && currentRun.activeCombat) sparks.length = 0;
+
     // 焊枪与撞击火花（全模式可见）
     for (let i = sparks.length - 1; i >= 0; i--) {
       const sp = sparks[i];
@@ -1166,7 +1177,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
       if (ft.life <= 0) { floatTexts.splice(i, 1); continue; }
       ctx.save();
       ctx.globalAlpha = Math.min(1, ft.life / 14);
-      ctx.font = 'bold 14px monospace';
+      ctx.font = ft.big ? '900 30px "PingFang SC", "Noto Sans SC", system-ui, sans-serif' : 'bold 14px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#000';
       ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
@@ -1212,6 +1223,9 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     setThrottle: (v) => { if (scene3d) scene3d.setThrottle(v); },
     // 路边遭遇：交给 3D 舞台摆模型、接管镜头；project 返回角色头顶在画面上的位置（0～1）
     setEncounter: (enc) => { if (scene3d) scene3d.setEncounter(enc); },
+    // 回合车战的上方演出（每帧同步给 3D，3D 晚加载好也能接上）
+    setCombat: (c) => { combatCfg = c || null; },
+    combatBeat: (b) => { if (scene3d) { scene3d.setCombat?.(combatCfg); scene3d.combatBeat?.(b); } },
     projectEncounter: (which) => (scene3d ? scene3d.projectEncounter(which) : null),
     burstEncounter: (which, kind) => { if (scene3d) scene3d.burstEncounter?.(which, kind); },
     preloadEncounter: (kinds) => (scene3d ? scene3d.preloadEncounter(kinds) : null),

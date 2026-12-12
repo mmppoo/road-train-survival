@@ -268,6 +268,10 @@ export async function createRoadScene3D(container, hooks = {}) {
   const horror = await import('./roadHorror.js?v=133')
     .then((m) => m.createRoadHorror(THREE, { scene, bendify, ROAD_HALF, hooks, cloneVehicle: () => (vehicle?.group ? (SKU ? SKU.clone(vehicle.group) : vehicle.group.clone(true)) : null), getSedan: () => ({ body: wreckBodyGeo, top: wreckTopGeo, snow: wreckSnowGeo }) }))
     .catch((e) => { console.warn('公路怪事模块加载失败：', e); return null; });
+  // 回合车战：敌人在旁边车道追着车跑，每回合在画面里一来一回
+  const chase = await import('./combatChase.js?v=133')
+    .then((m) => m.createCombatChase(THREE, { scene, ROAD_HALF }))
+    .catch((e) => { console.warn('车战演出模块加载失败：', e); return null; });
   let sigOut = { hold: false, blackout: 0, shake: 0 };
   let sigCam = 0;
   let evPrev = false;
@@ -2082,8 +2086,11 @@ export async function createRoadScene3D(container, hooks = {}) {
     const thr = keyState.down ? -1 : keyState.up ? 1 : throttle;
     // 路口：红灯踩刹车会一路刹停，停稳后在线后等着
     const sigCtx = { dt, t: time, carS, carX, speedMs, thr, driving: !!drive.driving, carHalfL: vehicle.L / 2, legRemainKm: drive.legRemainKm };
-    const o1 = signal ? signal.update({ ...sigCtx, busy: stage.isActive() || !!horror?.active() }) : { hold: false, blackout: 0, shake: 0 };
-    const o2 = horror ? horror.update({ ...sigCtx, busy: stage.isActive() || !!signal?.active() }) : { hold: false, blackout: 0, shake: 0 };
+    const inCombat = !!chase?.active();
+    const o1 = signal ? signal.update({ ...sigCtx, busy: stage.isActive() || !!horror?.active() || inCombat }) : { hold: false, blackout: 0, shake: 0 };
+    const o2 = horror ? horror.update({ ...sigCtx, busy: stage.isActive() || !!signal?.active() || inCombat }) : { hold: false, blackout: 0, shake: 0 };
+    const co = chase ? chase.update({ dt, t: time, carX, speedMs, carHalfL: vehicle.L / 2 }) : null;
+    if (co) { if (co.shake) shake = Math.max(shake, co.shake); if (co.nudge) carVX += co.nudge * 6; }
     // 路口或怪事刚出现：前方的路障清掉，别和它们挤在一起
     const evNow = !!(signal?.active() || horror?.active());
     if (evNow && !evPrev) clearHazards();
@@ -2127,7 +2134,7 @@ export async function createRoadScene3D(container, hooks = {}) {
       steerFromKeys = steerTarget / SHOULDER_LIMIT;
     }
     // 停车、或路边打怪时怠速前进：都靠右贴着路肩走，把左边路面让给人和怪
-    const target = driving ? steerTarget : (speedMs < 0.5 || drive.rollKmh ? ROAD_HALF - 1.2 : carX);
+    const target = driving ? steerTarget : (co?.active && co.homeX != null ? co.homeX : (speedMs < 0.5 || drive.rollKmh ? ROAD_HALF - 1.2 : carX));
     const stiffness = (vehicle.two ? 9 : 6.5) * (slideTimer > 0 ? 0.18 : 1);
     carVX += (target - carX) * stiffness * dt;
     if (slideTimer > 0) carVX += Math.sin(time * 7.3) * 6 * dt;
@@ -2588,8 +2595,13 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
     // 出错后的保底：关后期、关投影、最低清晰度
     safeMode() { qual.level = 3; applyQuality(); renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } }); },
-    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
+    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, chase, renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
     setEncounter(enc) { stage.set(enc); },
+    // 回合车战：c = { key, faction, name, isBoss, intent, hpPct } 或 null；beat = 一回合的结果
+    setCombat(c) { chase?.set(c); },
+    combatBeat(b) { chase?.beat(b); },
+    // 敌人头顶在画面上的位置（0～1），没有敌人时为 null
+    combatAnchor() { const p = chase?.anchor?.(); if (!p) return null; p.project(camera); return p.z < 1 ? { x: (p.x + 1) / 2, y: (1 - p.y) / 2 } : null; },
     burstEncounter(which, kind) { stage.burst?.(which, kind); },
     projectEncounter(which) { return stage.project(which); },
     preloadEncounter(kinds) { return stage.preload(kinds); },

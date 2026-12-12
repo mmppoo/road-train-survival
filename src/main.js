@@ -2165,6 +2165,13 @@ function renderViewportArt() {
     vpWrap.classList.toggle('in-combat', !!run.activeCombat);
     vpWrap.classList.toggle('live-road', showLive);
   }
+  {
+    const c = run.activeCombat;
+    renderer.setCombat?.(c && showLive ? {
+      key: `${c.enemyName}|${c.enemyMaxHp}|${c.enemyPower}`, faction: c.faction, name: c.enemyName, isBoss: !!c.isBoss,
+      intent: c.intent?.type || 'attack', hpPct: Math.round((c.enemyHp / Math.max(1, c.enemyMaxHp)) * 100),
+    } : null);
+  }
   renderer.setState(run, meta, showLive ? 'live' : 'art');
 
   const imgSrc = disp.imageUrl;
@@ -2251,22 +2258,16 @@ function renderCombatArena(stats) {
 
   elTerminal.innerHTML = `
     <div class="combat-arena">
-      <div class="combat-banner-wrap compact ${hitFb ? 'hit-shake' : ''}">
-        <img class="combat-banner-img" src="${c.banner}" alt="${c.enemyName}" />
-        ${hitFb ? `<div class="hit-float ${hitFb.kind}">${hitFb.text}</div>` : ''}
-        <div class="combat-banner-overlay">
-          <div class="combat-top-row">
-            <span class="faction-badge" style="color:${fac.color};background:rgba(8,12,18,0.86);border:1px solid ${fac.color}">
-              ${icon(fac.icon, 11)} ${fac.name}${c.isBoss ? ' · 强敌' : ''}
-            </span>
-            <span class="combat-turn-pill">第 ${c.turn} 回合</span>
-          </div>
-          <div>
-            <div class="combat-enemy-name">${c.enemyName}</div>
-            <div style="font-size:11px;color:#c3cad4;font-family:var(--font-mono)">
-              敌方战力 ${c.enemyPower} ｜ 我方实战 ${cInfo.effectivePower}${cInfo.bonusPct > 0 ? ` (克制 +${cInfo.bonusPct}%)` : ''}
-            </div>
-          </div>
+      <div class="combat-head ${hitFb ? 'hit-shake' : ''}">
+        <div class="combat-top-row">
+          <span class="combat-enemy-name">${c.enemyName}</span>
+          <span class="combat-turn-pill">第 ${c.turn} 回合</span>
+        </div>
+        <div class="combat-top-row">
+          <span class="faction-badge" style="color:${fac.color};background:rgba(8,12,18,0.86);border:1px solid ${fac.color}">
+            ${icon(fac.icon, 11)} ${fac.name}${c.isBoss ? ' · 强敌' : ''}
+          </span>
+          <span class="combat-power">敌方战力 ${c.enemyPower} ｜ 我方实战 ${cInfo.effectivePower}${cInfo.bonusPct > 0 ? ` (克制 +${cInfo.bonusPct}%)` : ''}</span>
         </div>
       </div>
 
@@ -2302,7 +2303,7 @@ function renderCombatArena(stats) {
           <div class="ult-track"><div class="ult-fill" style="width:${od}%"></div></div>
         </button>
 
-        <div class="combat-actions-grid">
+        <div class="combat-actions-grid" ${showCombatItems && totalItems > 0 ? 'hidden' : ''}>
           <button class="combat-btn fire" id="btnCbFire">
             <span class="combat-btn-title">${icon('flame', 14)} 主炮齐射</span>
             <span class="combat-btn-sub">稳定输出 · 充能+25% · 触发装备异常</span>
@@ -2355,8 +2356,11 @@ function renderCombatArena(stats) {
   `;
 
   const handleTurn = (action, itemId = null) => {
+    const prevIntent = run.activeCombat?.intent?.type || 'attack';
     const res = executeCombatTurn(run, meta, action, itemId);
     if (!res.ok) { SFX.warn(); showToast(res.msg); return; }
+    // 上方 3D：你出手 → 敌人还击（被撞断蓄力就不还击）；打赢了敌人翻车落到后面
+    renderer.combatBeat?.({ action, intent: prevIntent, stunned: run.activeCombat?.lastHitFeedback?.kind === 'interrupt', ended: !!res.ended, won: !!res.won, fled: !!res.fled });
     if (action === 'ult') SFX.crateOpen('gold');
     else if (action === 'brace') SFX.shield();
     else if (action === 'flee') SFX.engine();

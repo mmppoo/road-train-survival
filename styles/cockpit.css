@@ -641,6 +641,23 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   color: var(--red-hi);
   text-shadow: 0 1px 3px #000;
 }
+.combat-head {
+  position: relative;
+  padding: 8px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.combat-head.hit-shake { animation: hitShake 0.24s ease-out; }
+.combat-head .hit-float { right: 12px; bottom: auto; top: 30px; }
+.combat-power { font-size: 11px; color: #c3cad4; font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combat-head .combat-enemy-name { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combat-actions-grid[hidden] { display: none; }
+/* 车战按钮说明只留一行，保证所有按钮一屏内放得下 */
+.combat-arena .combat-btn { min-height: 50px; padding: 6px 10px 6px 12px; gap: 2px; }
+.combat-arena .combat-btn-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; }
+.combat-arena .ult-btn { min-height: 0; padding: 7px 12px; gap: 4px; }
+.combat-arena .ult-btn > div:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .combat-enemy-name {
   font-size: 17px;
   font-weight: 700;
