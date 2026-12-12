@@ -4,6 +4,7 @@ import { createMeadow } from './meadow.js?v=136';
 import { createFarLand } from './farLand.js?v=136';
 import { createVista, VISTA_GLSL } from './vista.js?v=136';
 import { createTreeKit } from './trees.js?v=136';
+import { createCityKit } from './cityKit.js?v=136';
 import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=136';
 // 《这车我改定了》实时 3D 公路驾驶画面（three.js）
 // 追尾视角：弯道与起伏、车灯投影、路灯光池、暴风雪、路边物资（开过去即拾取）。
@@ -175,11 +176,11 @@ function hillAt(s) {
   return 0.00022 * Math.sin(s / 190 + 1.0) + 0.0001 * Math.sin(s / 73);
 }
 
-// 路的起伏（米）：按沿路的世界坐标算，几百米一个大坡、上百米一个小坡，有上坡也有下坡
+// 路的起伏（米）：按沿路的世界坐标算，只有几百米一个的缓坡（上坡、下坡都有），没有短的小坡，车不会颠
 function hillY(w) {
-  return 7.0 * Math.sin(w / 230 + 1.0) + 4.0 * Math.sin(w / 97 + 2.0) + 1.5 * Math.sin(w / 41);
+  return 9.0 * Math.sin(w / 480 + 1.0) + 3.5 * Math.sin(w / 210 + 2.0);
 }
-const HILL_GLSL = `float hillY(float w) { return 7.0 * sin(w / 230.0 + 1.0) + 4.0 * sin(w / 97.0 + 2.0) + 1.5 * sin(w / 41.0); }`;
+const HILL_GLSL = `float hillY(float w) { return 9.0 * sin(w / 480.0 + 1.0) + 3.5 * sin(w / 210.0 + 2.0); }`;
 function rand(a, b) { return a + Math.random() * (b - a); }
 function smooth(cur, target, rate, dt) { return cur + (target - cur) * (1 - Math.exp(-rate * dt)); }
 
@@ -909,12 +910,27 @@ export async function createRoadScene3D(container, hooks = {}) {
   }
 
   // 路灯（城市高架 / 冰桥 / 方舟前线）
-  const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 9, 6);
-  poleGeo.translate(0, 4.5, 0);
-  const armGeo = new THREE.BoxGeometry(2.6, 0.14, 0.14);
-  armGeo.translate(-1.3, 8.9, 0);
-  const headGeo = new THREE.BoxGeometry(0.8, 0.16, 0.36);
-  headGeo.translate(-2.5, 8.78, 0);
+  // 路灯：底座 + 锥形圆杆（中间一道接缝箍）+ 顺滑弯过去的灯臂 + 圆润的灯头
+  const poleGeo = (() => {
+    const base = new THREE.CylinderGeometry(0.24, 0.28, 0.5, 16); base.translate(0, 0.25, 0);
+    const shaft = new THREE.CylinderGeometry(0.075, 0.13, 8.2, 16); shaft.translate(0, 4.5, 0);
+    const ring = new THREE.CylinderGeometry(0.14, 0.14, 0.12, 16); ring.translate(0, 3.2, 0);
+    const parts = [base, shaft, ring].map((g) => { g.deleteAttribute('uv'); return g.toNonIndexed(); });
+    return BGU.mergeGeometries(parts);
+  })();
+  const armGeo = (() => {
+    const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(0, 8.5, 0), new THREE.Vector3(0, 9.4, 0), new THREE.Vector3(-1.0, 9.35, 0), new THREE.Vector3(-2.4, 9.05, 0));
+    const g = new THREE.TubeGeometry(curve, 20, 0.06, 10, false);
+    g.deleteAttribute('uv');
+    return g;
+  })();
+  const headGeo = (() => {
+    const g = new THREE.SphereGeometry(0.34, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    g.scale(1.25, 0.42, 0.7); g.rotateX(Math.PI); g.translate(-2.5, 9.12, 0);
+    const shell = new THREE.SphereGeometry(0.35, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    shell.scale(1.27, 0.45, 0.72); shell.translate(-2.5, 9.1, 0);
+    return BGU.mergeGeometries([g, shell].map((x) => { x.deleteAttribute('uv'); return x.toNonIndexed(); }));
+  })();
   const placePole = (it) => {
     it.side = it.idx % 2 === 0 ? 1 : -1;
     it.x = it.side * (ROAD_HALF + 0.9);
@@ -1258,6 +1274,25 @@ export async function createRoadScene3D(container, hooks = {}) {
   facadeShader(buildings.mesh.material);
   const towers = makeStrip({ geo: towerGeo, mat: bldMat.clone(), count: 12, spacing: 52, place: placeBuilding, castShadow: false });
   facadeShader(towers.mesh.material);
+  // 新的楼（照复刻白城的做法用几何体搭细节）：板楼、点式高层、办公楼、老砖楼，各一组循环复用
+  const cityKit = createCityKit(THREE, { BGU, bendify });
+  const placeCity = (it) => {
+    it.side = Math.random() < 0.5 ? -1 : 1;
+    it.x = it.side * rand(ROAD_HALF + 26, ROAD_HALF + 95);
+    const k = rand(0.85, 1.12);
+    it.sx = it.sy = it.sz = k;
+    it.y = -3;                                   // 楼脚埋进地里一点（路两边的地有起伏）
+    it.rot = (Math.random() < 0.7 ? it.side * Math.PI / 2 : 0) + rand(-0.12, 0.12);   // 多数长边朝着路
+  };
+  const cityStrips = [];
+  for (const [kind, count, spacing] of [['slab', 6, 70], ['tower', 5, 95], ['office', 4, 120], ['brick', 6, 62]]) {
+    const st = makeStrip({ geo: cityKit.geos[kind], mat: new THREE.MeshStandardMaterial(), count, spacing, place: placeCity, castShadow: true });
+    st.mesh.material = cityKit.material(kind);
+    const pal = cityKit.PALETTE[kind];
+    for (let i = 0; i < count; i++) st.mesh.setColorAt(i, new THREE.Color(pal[i % pal.length]));
+    st.mesh.instanceColor.needsUpdate = true;
+    cityStrips.push(st);
+  }
 
   // 抛锚的废车（路肩）
   // 废弃轿车：按侧面轮廓挤出（车头低、挡风玻璃斜、车尾短），四个轮子半陷在雪里；车窗是一圈深色玻璃带
@@ -2533,7 +2568,7 @@ export async function createRoadScene3D(container, hooks = {}) {
 
     // 座驾姿态
     const vg = vehicle.group;
-    const bob = speedMs > 0.5 ? Math.sin(carS * 1.7) * 0.018 + Math.sin(carS * 0.53) * 0.025 + (offroad > 0.5 ? (Math.random() - 0.5) * 0.06 : 0) : 0;
+    const bob = speedMs > 0.5 && offroad > 0.5 ? (Math.random() - 0.5) * 0.04 : 0;   // 在路上平平稳稳，只有冲出路面才颠
     // 打架时车往前挪到人物旁边（stage 给目标），平时在 z=0
     carZ = smooth(carZ, stage.carZTarget ? stage.carZTarget() : 0, 0.9, dt);
     vg.position.set(carX, bob, carZ);
@@ -2677,7 +2712,12 @@ export async function createRoadScene3D(container, hooks = {}) {
     rails.enabled = pylons.enabled = flags.bridge === 1;
     lumps.enabled = flags.bridge !== 1 && seasonId === 'winter';   // 只有冬天路边才有雪堆
     trees.enabled = treeTops.enabled = flags.trees === 1;
-    buildings.enabled = towers.enabled = flags.buildings === 1;
+    buildings.enabled = towers.enabled = false;   // 旧的方盒子楼不再用
+    for (const st of cityStrips) st.enabled = flags.buildings === 1;
+    cityKit.U.uDay.value = dayAmt; cityKit.U.uSnow.value = seasonDry ? 0 : (seasonId === 'spring' ? 0.3 : 1);
+    cityKit.U.uWinLit.value = 0.14 * Math.max(0, 1 - dayAmt * 1.6);
+    cityKit.U.uSkyRef.value.copy(tv.skyHorizon);
+    cityKit.U.uSun.value.copy(moon.position).sub(moon.target.position).normalize();
     wrecks.enabled = wreckTops.enabled = true;
     wreckSnow.enabled = !seasonDry;
     stripClearBox = stage.clearBox?.() || null;
@@ -2706,7 +2746,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     lampItems.forEach((it, i) => {
       const z = -(it.s - carS);
       const lit = flags.poles === 1 && !it.broken;
-      bentPoint(it.x - it.side * 2.5, 8.6, z, tmpB);
+      bentPoint(it.x - it.side * 2.5, 9.0, z, tmpB);
       const sp = lampGlows[i];
       sp.visible = lit && z < 10 && dayAmt < 0.6;   // 白天路灯不亮
       sp.position.copy(tmpB);
@@ -2970,7 +3010,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     shake = Math.max(0, shake - dt * 1.4);
     brakeFlash = Math.max(0, brakeFlash - dt);
     ramKick = Math.max(0, ramKick - dt * 2);
-    const rumble = speedMs > 1 ? Math.min(0.03, speedMs * 0.0008) : 0;
+    const rumble = 0;   // 不再按车速随机抖镜头（看着颠）
     const jx = (Math.random() - 0.5) * (rumble + shake * 0.25);
     const jy = (Math.random() - 0.5) * (rumble + shake * 0.2);
     const sideOffset = vehicle.two && nTr === 0 ? 0.55 : nTr > 0 ? 1.4 : 0.35;
