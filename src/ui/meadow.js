@@ -1,7 +1,7 @@
 // 公路两边的草地：几万根草叶，跟着车循环铺开、跟着弯道弯、被风吹成一片片的浪，车经过时往两边倒。
 // 四季各一套：春天嫩绿带白花；夏天金绿长草带红罂粟；秋天琥珀色；冬天雪原上冒出结霜的芒草和枯草，阳光下闪着冰晶。
-// 做法参考了开源作品 feeling free（github.com/arjunkshah12345-hash/feeling-free，MIT 许可）的草地思路：
-// 草叶是四段的细条，按世界坐标锚定、绕着车循环；根部暗、叶尖亮，靠半球光把背光面染成蓝紫。
+// 两层：远一点是成丛的长草；车身周围几十米是从复刻页面搬来的细草——几十万根五段细叶钉在地上，
+// 一阵阵草浪压过去时叶子倒伏、露出亮的一面，车开过往两边倒；近处的细节配上拖影，才有贴地飞过去的感觉。
 
 // 每一季的草：根部色、叶尖色、斑块色、点缀（花 / 冰晶）、草高
 export const MEADOW_LOOK = {
@@ -99,7 +99,7 @@ void fieldPlace(out float x, out float z, out vec2 fld) {
       prev(sh, r);
       Object.assign(sh.uniforms, U, groundUniforms);
       sh.vertexShader = groundGLSL + FIELD_GLSL + `
-varying float vT; varying vec3 vGCol;
+varying float vT; varying vec3 vGCol; varying float vGust;
 ` + sh.vertexShader
         .replace('#include <beginnormal_vertex>', `
 float fx, fz; vec2 fld;
@@ -122,7 +122,7 @@ float ang = aRand.y * 6.28318;
 float wdt = 0.045 + 0.05 * aRand.z;
 float t = position.y;
 float ph = dot(vec2(fx, uWMod - fz), uWindDir);
-float gust = 0.5 + 0.5 * sin(ph * 0.09 - uTime * 1.7 + mNoise(vec2(fx, uWMod - fz) * 0.02 + uTime * 0.13) * 5.0);
+float gust = 0.5 + 0.5 * sin(ph * 0.21 - uTime * 2.6 + mNoise(vec2(fx, uWMod - fz) * 0.03 + uTime * 0.08) * 6.0);
 float flutter = sin(uTime * 6.5 + aRand.w * 30.0 + ph * 0.7) * 0.07;
 float bend = uWind * (0.12 + 0.6 * gust) + flutter + 0.18 * aRand.w;
 vec2 bdir = uWindDir;
@@ -140,15 +140,15 @@ gp.xz += bdir * lean * hgt * 0.85;
 vec3 grassPos = vec3(fx, ground, fz) + gp;
 vec3 fnrm = normalize(vec3(-sideV.y, 0.0, sideV.x));
 vec3 objectNormal = normalize(mix(fnrm, vec3(0.0, 1.0, 0.0), 0.7) + vec3(bdir.x, 0.0, bdir.y) * 0.2 * t);
-vT = t;
+vT = t; vGust = gust;
 vGCol = meadowCol(fld) * (0.85 + 0.3 * aRand.z);
 `)
         .replace('#include <begin_vertex>', 'vec3 transformed = grassPos;');
-      sh.fragmentShader = `varying float vT; varying vec3 vGCol; uniform vec3 uTipLift; uniform float uDay;
+      sh.fragmentShader = `varying float vT; varying vec3 vGCol; varying float vGust; uniform vec3 uTipLift; uniform float uDay;
 ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 gBase = vGCol * 0.42;
-vec3 gTip = vGCol * 1.12 + uTipLift;
+vec3 gTip = vGCol * (1.02 + 0.32 * vGust) + uTipLift;   // 草浪压过去：倒伏的叶子露出亮面
 diffuseColor.rgb *= mix(gBase, gTip, smoothstep(0.0, 1.0, vT));`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGCol * vec3(1.0, 0.95, 0.7) * 0.12 * vT * vT * uDay;');
@@ -158,6 +158,101 @@ diffuseColor.rgb *= mix(gBase, gTip, smoothstep(0.0, 1.0, vT));`)
   const grass = new THREE.Mesh(fieldGeo(bladeGeo(), COUNT, 7), grassMat);
   grass.frustumCulled = false; grass.receiveShadow = true;
   scene.add(grass);
+
+  // ---------- 近处细草（从复刻搬来）：车身周围一块，按世界坐标钉在地上、跟着车循环 ----------
+  const FINE_N = small ? 90000 : 220000;
+  const FINE_LEN = 54, FINE_AHEAD = 17, FINE_R = 22;   // 从镜头身后十米铺到车前四十来米
+  const UF = { ...U, uLen: { value: FINE_LEN }, uAhead: { value: FINE_AHEAD }, uR: { value: FINE_R }, uFieldC: { value: 0 } };
+  function fineGeo(count, seed) {
+    const segs = 5, pos = [], idx = [];
+    for (let k = 0; k < segs; k++) { const t = k / segs; pos.push(-0.5, t, 0, 0.5, t, 0); }
+    pos.push(0, 1, 0);
+    for (let k = 0; k < segs - 1; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    idx.push((segs - 1) * 2, (segs - 1) * 2 + 1, segs * 2);
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setIndex(idx);
+    let sd = seed >>> 0;
+    const r = () => { sd = (sd + 0x6d2b79f5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const off = new Float32Array(count * 2), rnd = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const side = r() < 0.5 ? -1 : 1;
+      off[i * 2] = side * (2.6 + r() * (FINE_R - 2.6)); off[i * 2 + 1] = r() * FINE_LEN;
+      for (let k = 0; k < 4; k++) rnd[i * 4 + k] = r();
+    }
+    g.setAttribute('aOffset', new THREE.InstancedBufferAttribute(off, 2));
+    g.setAttribute('aRand', new THREE.InstancedBufferAttribute(rnd, 4));
+    g.instanceCount = count;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    return g;
+  }
+  const fineMat = bendify(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+  {
+    const prev = fineMat.onBeforeCompile;
+    fineMat.onBeforeCompile = (sh, r) => {
+      prev(sh, r);
+      Object.assign(sh.uniforms, UF, groundUniforms);
+      sh.vertexShader = groundGLSL + FIELD_GLSL + `
+varying float vT; varying vec3 vGCol; varying float vGust;
+` + sh.vertexShader
+        .replace('#include <beginnormal_vertex>', `
+float fx, fz; vec2 fld;
+fieldPlace(fx, fz, fld);
+vec2 rp = vec2(fx, uCarS - fz);
+// 路面中间两条车道空着；路边被草吞掉的那一圈和外面全铺满
+float vn = mNoiseR(rp * vec2(0.9, 0.35)) * 0.9 + mNoiseR(rp * vec2(3.0, 1.4)) * 0.35;
+float shoulder = smoothstep(2.8, 3.35, abs(fx) + (vn - 0.6) * 0.8);
+float dRoad = abs(fx) - uRoadHalf;
+float edge = dRoad > 0.0 ? 1.0 : shoulder * (0.5 + 0.5 * smoothstep(0.55, 0.75, mNoise(fld * 0.35 + 11.0)));
+// 草地两头、两边慢慢收掉，看不出这一块的边
+float rel = -fz - uAhead;
+float fade = (1.0 - smoothstep(uLen * 0.5 - 12.0, uLen * 0.5 - 1.0, rel)) * (1.0 - smoothstep(uR - 6.0, uR - 0.5, abs(fx)));   // 只在远的那头收掉（近的那头在镜头身后）
+vec2 fw = vec2(fx, uWMod - fz);   // 世界里固定的坐标：颜色斑块、高矮跟着地走
+float patchH = mNoise(fw * 0.05 + 3.0);
+float hgt = (0.13 + 0.22 * aRand.x) * (0.72 + 0.6 * patchH) * mix(1.0, uH, 0.6) * fade * edge * uShow;
+float ang = aRand.y * 6.2831;
+float wdt = 0.02 + 0.024 * aRand.z;
+float t = position.y;
+// 风：一阵阵草浪从一个方向压过去（和长草同一组浪）
+vec2 wq = vec2(fx, uWMod - fz);
+float ph = dot(wq, uWindDir);
+float gust = 0.5 + 0.5 * sin(ph * 0.21 - uTime * 2.6 + mNoise(wq * 0.03 + uTime * 0.08) * 6.0);
+float flutter = sin(uTime * 7.0 + aRand.w * 40.0 + ph * 1.3) * 0.08;
+float bend = (0.2 + 0.85 * gust * uWind) + flutter + 0.2 * aRand.w;
+vec2 bdir = uWindDir;
+// 车开过：往两边倒
+vec2 toP = vec2(fx - uCarX, fz);
+float dp = length(toP);
+float push = 1.0 - smoothstep(0.5, 2.2, dp);
+bdir = normalize(mix(bdir, toP / max(dp, 1e-3), push) + 1e-4);
+bend = mix(bend, 1.4, push);
+vec2 sideV = vec2(cos(ang), sin(ang));
+float lean = bend * t * t;
+float wv = position.x * wdt * (1.0 - 0.8 * t);
+vec3 gp = vec3(sideV.x * wv, t * hgt * (1.0 - 0.25 * lean * lean), sideV.y * wv);
+gp.xz += bdir * lean * hgt * 0.8;
+vec3 grassPos = vec3(fx, gdH(fx, fz) - 0.05, fz) + gp;
+vec3 fnrm = normalize(vec3(-sideV.y, 0.0, sideV.x));
+vec3 objectNormal = normalize(mix(fnrm, vec3(0.0, 1.0, 0.0), 0.55) + vec3(bdir.x, 0.0, bdir.y) * 0.25 * t);
+vT = t; vGust = gust;
+vGCol = meadowCol(fw) * (0.8 + 0.4 * aRand.z);
+`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = grassPos;');
+      sh.fragmentShader = `varying float vT; varying vec3 vGCol; varying float vGust; uniform vec3 uTipLift; uniform float uDay;
+` + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+vec3 gBase = vGCol * 0.55;
+vec3 gTip = vGCol * (1.08 + 0.28 * vGust) + vec3(0.06, 0.05, -0.01) + uTipLift;
+diffuseColor.rgb *= mix(gBase, gTip, smoothstep(0.0, 1.0, vT));`)
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// 叶尖被太阳照透的那一点黄绿\ntotalEmissiveRadiance += vGCol * vec3(0.9, 0.85, 0.3) * 0.16 * vT * vT * uDay;');
+    };
+    fineMat.customProgramCacheKey = () => 'meadowFine';
+  }
+  const fine = new THREE.Mesh(fineGeo(FINE_N, 13), fineMat);
+  fine.frustumCulled = false; fine.receiveShadow = true;
+  scene.add(fine);
 
   // ---------- 点缀：花（春夏秋）或冰晶（冬） ----------
   const accMat = bendify(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
@@ -238,13 +333,17 @@ if (uAccent > 2.5) {
       // 草地中心在车前 AHEAD 米；沿路坐标按 LEN 取余（在 CPU 上算，避免着色器里大数精度不够）
       const W = ctx.carS + AHEAD;
       U.uFieldC.value = ((W % LEN_D) + LEN_D) % LEN_D;
+      const WF = ctx.carS + FINE_AHEAD;
+      UF.uFieldC.value = ((WF % FINE_LEN) + FINE_LEN) % FINE_LEN;
       // 注意：草的世界坐标 = W 附近，aOffset.y 是它对 LEN 的余数；z = -(AHEAD + rel)
       U.uWMod.value = ctx.carS % 4096;
       U.uCarX.value = ctx.carX;
       U.uWind.value = ctx.wind ?? 0.6;
       U.uShow.value = ctx.show ?? 1;
       U.uDay.value = ctx.dayAmt ?? 1;
-      grass.visible = accents.visible = (ctx.show ?? 1) > 0.01;
+      accents.visible = fine.visible = (ctx.show ?? 1) > 0.01;
+      grass.visible = false;   // 旧的长草不再用，近处全是复刻搬来的细草
+      if (ctx.windDir) U.uWindDir.value.copy(ctx.windDir);
     },
     look: (season) => MEADOW_LOOK[season] || MEADOW_LOOK.winter,
   };

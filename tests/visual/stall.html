@@ -15,9 +15,9 @@
 //   orbit：绕摊子转的角度（0 = 正对摊子开口，正数往左转）；dist 距离；h 镜头高度；fx=1 加法阵光柱；season=summer 收起积雪
 // 截图：await window.__cap('文件名.jpg') → 发到本地 127.0.0.1:8777，存进草稿目录 shots/
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { createPostFx } from '../../src/ui/postFx.js?v=135';
-import { preloadStalls, buildStall } from '../../src/ui/stallLoader.js?v=135';
-import { buildXuanFx } from '../../src/ui/xuanFx.js?v=135';
+import { createPostFx } from '../../src/ui/postFx.js?v=136';
+import { preloadStalls, buildStall } from '../../src/ui/stallLoader.js?v=136';
+import { buildXuanFx } from '../../src/ui/xuanFx.js?v=136';
 
 const p = new URLSearchParams(location.search);
 const kind = p.get('kind') || 'shop_yeti';

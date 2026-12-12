@@ -1,9 +1,9 @@
 // 大厅频道：一直有人说话、求助能帮、问题能答、组队有门槛、钓鱼帖会被揭穿、读档不丢；红绿灯规矩
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun, applyRedLight, applyRoadHazard } from '../src/engine/gameEngine.js?v=135';
-import { lobbyTick, lobbyAct, lobbySay, ensureLobby } from '../src/engine/lobbyChat.js?v=135';
-import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=135';
+import { createInitialMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun, applyRedLight, applyRoadHazard } from '../src/engine/gameEngine.js?v=136';
+import { lobbyTick, lobbyAct, lobbySay, ensureLobby } from '../src/engine/lobbyChat.js?v=136';
+import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=136';
 
 function seeded(seed = 7) { let x = seed; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; }
 function fresh(day = 13, km = 175) {
@@ -114,7 +114,7 @@ test('红绿灯：闯红灯掉车甲士气、被标记两天；守规矩不吃�
 });
 
 test('私信：帮过的人会来找你，能回话、能再帮一次；人的位置随天数往前走', async () => {
-  const { lobbyDm, lobbyDmAct, dmThreads, lobbyProfile } = await import('../src/engine/lobbyChat.js?v=135');
+  const { lobbyDm, lobbyDmAct, dmThreads, lobbyProfile } = await import('../src/engine/lobbyChat.js?v=136');
   const { run, meta, st } = fresh(); const rnd = seeded(13);
   const L = ensureLobby(run);
   let t = 6_000_000;
@@ -150,7 +150,7 @@ test('私信：帮过的人会来找你，能回话、能再帮一次；人的�
 var LOST;
 
 test('公路怪事：大厅里没人报过的招手的人，多半不是人；开过去可能冻死个真人；镜像车旁踩刹车会撞上', async () => {
-  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=135');
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=136');
   let real = 0, it = 0;
   for (let i = 0; i < 200; i++) {
     const { run, meta } = fresh(); run.armor = 100; run.morale = 70;
@@ -167,8 +167,8 @@ test('公路怪事：大厅里没人报过的招手的人，多半不是人；�
 });
 
 test('规则手册：听来的有真有假；路上亲身经历会证实或推翻', async () => {
-  const { lobbyRules, RULES } = await import('../src/engine/lobbyChat.js?v=135');
-  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=135');
+  const { lobbyRules, RULES } = await import('../src/engine/lobbyChat.js?v=136');
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=136');
   const { run, meta, st } = fresh(); const rnd = seeded(4);
   for (let s = 0; s < 3600; s += 5) lobbyTick(run, meta, st(), 8_000_000 + s * 1000, rnd);
   const heard = lobbyRules(run);
@@ -184,7 +184,7 @@ test('规则手册：听来的有真有假；路上亲身经历会证实或推�
 });
 
 test('长线故事：带孩子的妈妈按天推进，选项扣东西、记交情；放着不回两天也会往下走', async () => {
-  const { lobbyDmAct } = await import('../src/engine/lobbyChat.js?v=135');
+  const { lobbyDmAct } = await import('../src/engine/lobbyChat.js?v=136');
   const { run, meta, st } = fresh(10, 120); const rnd = seeded(6);
   let t = 9_000_000;
   const tick = (sec) => { for (let s = 0; s < sec; s += 5) { lobbyTick(run, meta, st(), t, rnd); t += 5000; } };
@@ -208,8 +208,8 @@ test('长线故事：带孩子的妈妈按天推进，选项扣东西、记交�
 });
 
 test('大厅和公路接上：求救的人就在这段路上；停车当面帮了他，开过去他会在频道里说', async () => {
-  const { lobbyRoadsideFor } = await import('../src/engine/lobbyChat.js?v=135');
-  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=135');
+  const { lobbyRoadsideFor } = await import('../src/engine/lobbyChat.js?v=136');
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=136');
   const { run, meta, st } = fresh(); const rnd = seeded(11);
   const L = ensureLobby(run);
   // 前方 30km 有人求救
@@ -232,7 +232,7 @@ test('大厅和公路接上：求救的人就在这段路上；停车当面帮�
 });
 
 test('隧道：灯灭了别停车；停了它会走到挡风玻璃前面', async () => {
-  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=135');
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=136');
   const { run, meta } = fresh(); run.armor = 100; run.morale = 70;
   const ok = applyRoadHorror(run, meta, 'tunnel_through');
   assert.ok(!ok.bad && run.armor === 100);

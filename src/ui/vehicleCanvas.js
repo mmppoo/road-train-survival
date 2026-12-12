@@ -2,8 +2,8 @@
 // 支持：5大战区多层视差滚动公路、实时车速与里程标牌、15款载具轮廓+全部改装件可视化+拖挂车厢编队、
 // 前方地标逼近与刹车入站、行驶中可点击拾取路边油桶/废铁箱、以及实时车战炮火/冲撞/绝技动画！
 
-import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=135';
-import { TRAILER_CATALOG } from '../data/catalog.js?v=135';
+import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=136';
+import { TRAILER_CATALOG } from '../data/catalog.js?v=136';
 
 const W = 640;
 const H = 300;
@@ -50,7 +50,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   let scene3d = null;
   let suspended = false; // 车内视角打开时暂停 3D 公路渲染，避免同时跑两套 3D 画面
   let vehicleDirty = true;
-  import('./roadScene3d.js?v=135')
+  import('./roadScene3d.js?v=136')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
       trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
       onPickup: (item, scr) => {

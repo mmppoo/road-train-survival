@@ -33,15 +33,15 @@ import {
   CRAFT_RECIPES,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from './data/catalog.js?v=135';
+} from './data/catalog.js?v=136';
 import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from './data/worldContent.js?v=135';
-import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=135';
-import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=135';
-import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=135';
+} from './data/worldContent.js?v=136';
+import { DUNGEONS_55, DUNGEON_SECTORS } from './data/dungeons55.js?v=136';
+import { STORY_ARCS_12_META, TOTAL_SAGA_CHAPTERS } from './data/stories100.js?v=136';
+import { ALL_WORLD_NPCS } from './engine/worldSocialEngine.js?v=136';
 import {
   TARGET_SANCTUARY_KM,
   normalizeMeta,
@@ -149,10 +149,10 @@ import {
   useAutoDriveCard,
   useAutoLootCard,
   autoLootLeg,
-} from './engine/gameEngine.js?v=135';
-import { lobbyTick, lobbyAct, lobbySay, lobbyLatest, lobbyAgo, lobbyCarTag, lobbyDm, lobbyDmAct, dmThreads, dmRead, dmUnreadTotal, lobbyProfile, relLabel, lobbySyncQuests, lobbyQuestDone, lobbyRules, RULE_STATUS, lobbyRoadsideFor } from './engine/lobbyChat.js?v=135';
-import { GLOBAL_CHAT_INTERACTIVE } from './data/worldContent.js?v=135';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=135';
+} from './engine/gameEngine.js?v=136';
+import { lobbyTick, lobbyAct, lobbySay, lobbyLatest, lobbyAgo, lobbyCarTag, lobbyDm, lobbyDmAct, dmThreads, dmRead, dmUnreadTotal, lobbyProfile, relLabel, lobbySyncQuests, lobbyQuestDone, lobbyRules, RULE_STATUS, lobbyRoadsideFor } from './engine/lobbyChat.js?v=136';
+import { GLOBAL_CHAT_INTERACTIVE } from './data/worldContent.js?v=136';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weeklyMutator } from './engine/leaderboard.js?v=136';
 import {
   MONETIZATION_MODES,
   initPlatform,
@@ -168,15 +168,15 @@ import {
   removeKey,
   haptic,
   requestRewardedAction,
-} from './platform/platformBridge.js?v=135';
-import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=135';
-import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=135';
-import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=135';
-import { icon } from './ui/icons.js?v=135';
-import { createEncounterUI, ROLL_KMH } from './ui/encounterUI.js?v=135';
-import { eventSceneFor } from './ui/eventScenes.js?v=135';
-import { SUPPLY_POOLS } from './data/heroItems.js?v=135';
-import { SEASONS, SEASON_START_DAY, SEASON_YEAR_DAYS, seasonOfDay, seasonDef } from './engine/seasons.js?v=135';
+} from './platform/platformBridge.js?v=136';
+import { createVehicleRenderer } from './ui/vehicleCanvas.js?v=136';
+import { hasInterior, openInterior } from './ui/interiorScene3d.js?v=136';
+import { SFX, isMuted, setMuted, setVolume } from './ui/sfx.js?v=136';
+import { icon } from './ui/icons.js?v=136';
+import { createEncounterUI, ROLL_KMH } from './ui/encounterUI.js?v=136';
+import { eventSceneFor } from './ui/eventScenes.js?v=136';
+import { SUPPLY_POOLS } from './data/heroItems.js?v=136';
+import { SEASONS, SEASON_START_DAY, SEASON_YEAR_DAYS, seasonOfDay, seasonDef } from './engine/seasons.js?v=136';
 
 initPlatform();
 

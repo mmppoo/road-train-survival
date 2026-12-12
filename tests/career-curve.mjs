@@ -60,9 +60,9 @@ import {
   isOriginUnlocked,
 } from '../src/engine/gameEngine.js';
 
-import { botResolveLeg } from '../src/ui/encounterUI.js?v=135';
-import { rollSupplyPool } from '../src/engine/heroEngine.js?v=135';
-import { HERO_WEAPONS, HERO_COATS, BEDDING } from '../src/data/heroItems.js?v=135';
+import { botResolveLeg } from '../src/ui/encounterUI.js?v=136';
+import { rollSupplyPool } from '../src/engine/heroEngine.js?v=136';
+import { HERO_WEAPONS, HERO_COATS, BEDDING } from '../src/data/heroItems.js?v=136';
 
 function assertHealthy(run, meta, tag) {
   const nums = ['hoursLeft', 'day', 'km', 'cash', 'armor', 'fuel', 'food', 'scrap', 'med', 'morale', 'goldLoot', 'bioCrystals', 'techChips'];

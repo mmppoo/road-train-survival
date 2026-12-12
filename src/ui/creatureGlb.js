@@ -4,8 +4,8 @@
 // 对外接口与 creatureModels.buildCreature 相同：buildCreature(THREE, kind) → { group, height, radius, update, kind }。
 // 没有精细模型（或没加载好）的种类自动退回程序化模型。
 
-import * as Proc from './creatureModels.js?v=135';
-import { preloadHumanoid, hasHumanoid, buildHumanoid } from './heroGlb.js?v=135';
+import * as Proc from './creatureModels.js?v=136';
+import { preloadHumanoid, hasHumanoid, buildHumanoid } from './heroGlb.js?v=136';
 
 export const CREATURE_KINDS = Proc.CREATURE_KINDS;
 export const CREATURE_INFO = Proc.CREATURE_INFO;
@@ -17,18 +17,18 @@ export const SUPPLY_CRATE_SIZE = Proc.SUPPLY_CRATE_SIZE;
 //   humanoid：人形骨骼，借主角那套动作（蓄力=大招起手、出招=过顶重劈、倒地=倒下）
 //   rigid：机械 / 幽灵 / 商人，不绑骨骼，整体做动作；yaw 是模型自身朝向的修正（弧度）
 const HD = {
-  wolf: { url: '../../assets/models/creatures/wolf.glb?v=135', height: 1.15, gait: 2.3 },
-  bear: { url: '../../assets/models/creatures/bear.glb?v=135', height: 2.0, gait: 1.5 },
+  wolf: { url: '../../assets/models/creatures/wolf.glb?v=136', height: 1.15, gait: 2.3 },
+  bear: { url: '../../assets/models/creatures/bear.glb?v=136', height: 2.0, gait: 1.5 },
   raider: { humanoid: true, height: 1.84, weapon: 'crowbar' },
   zombie: { humanoid: true, height: 1.8, noWeapon: true },
-  snowbot: { url: '../../assets/models/creatures/snowbot.glb?v=135', height: 2.2, rigid: 'mech' },
-  spider: { url: '../../assets/models/creatures/spider.glb?v=135', height: 1.3, rigid: 'mech' },
-  worm: { url: '../../assets/models/creatures/worm.glb?v=135', height: 2.5, rigid: 'worm', yaw: -Math.PI * 0.3 },
-  wraith: { url: '../../assets/models/creatures/wraith.glb?v=135', height: 2.25, rigid: 'ghost' },
-  yeti_merchant: { url: '../../assets/models/creatures/yeti_merchant.glb?v=135', height: 2.35, rigid: 'merchant' },
-  rat_doctor: { url: '../../assets/models/creatures/rat_doctor.glb?v=135', height: 1.75, rigid: 'merchant' },
-  scrap_bot: { url: '../../assets/models/creatures/scrap_bot.glb?v=135', height: 1.9, rigid: 'merchant' },
-  fog_pawn: { url: '../../assets/models/creatures/fog_pawn.glb?v=135', height: 2.05, rigid: 'merchant' },
+  snowbot: { url: '../../assets/models/creatures/snowbot.glb?v=136', height: 2.2, rigid: 'mech' },
+  spider: { url: '../../assets/models/creatures/spider.glb?v=136', height: 1.3, rigid: 'mech' },
+  worm: { url: '../../assets/models/creatures/worm.glb?v=136', height: 2.5, rigid: 'worm', yaw: -Math.PI * 0.3 },
+  wraith: { url: '../../assets/models/creatures/wraith.glb?v=136', height: 2.25, rigid: 'ghost' },
+  yeti_merchant: { url: '../../assets/models/creatures/yeti_merchant.glb?v=136', height: 2.35, rigid: 'merchant' },
+  rat_doctor: { url: '../../assets/models/creatures/rat_doctor.glb?v=136', height: 1.75, rigid: 'merchant' },
+  scrap_bot: { url: '../../assets/models/creatures/scrap_bot.glb?v=136', height: 1.9, rigid: 'merchant' },
+  fog_pawn: { url: '../../assets/models/creatures/fog_pawn.glb?v=136', height: 2.05, rigid: 'merchant' },
 };
 // 只启用磁盘上已经有模型的种类（下面 preload 时按实际加载结果决定）
 
@@ -43,7 +43,7 @@ export function preloadCreatures(kinds = Object.keys(HD)) {
   if (!libs) {
     libs = Promise.all([
       import('../../vendor/three/addons/loaders/GLTFLoader.js'),
-      import('../../vendor/three/addons/utils/SkeletonUtils.js?v=135'),
+      import('../../vendor/three/addons/utils/SkeletonUtils.js?v=136'),
     ]);
   }
   return Promise.all(kinds.filter((k) => HD[k]).map((kind) => {

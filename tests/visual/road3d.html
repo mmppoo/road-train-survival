@@ -82,6 +82,44 @@ window.__cap = (i = 0, q = 0.9) => {
   c.getContext('2d').drawImage(d.renderer.domElement, 0, 0); return c.toDataURL('image/jpeg', q);
 };
 window.__scenes = scenes;
+// 多个条件各拍一张拼成两列（例：[{ dayAmt: 1, w: 'blizzard_spike' }, { dayAmt: 0.05, km: 450 }]）
+window.__grid = async (cfgs) => {
+  const imgs = [];
+  for (const c of cfgs) { await window.__shot({ ...c, n: c.n || 150 }); const im = new Image(); im.src = window.__cap(0, 0.85); await im.decode(); imgs.push(im); }
+  const w = imgs[0].width / 2, h = imgs[0].height / 2, cv = document.createElement('canvas');
+  cv.width = w * 2; cv.height = h * Math.ceil(imgs.length / 2);
+  imgs.forEach((im, i) => cv.getContext('2d').drawImage(im, (i % 2) * w, Math.floor(i / 2) * h, w, h));
+  const el = document.getElementById('__capImg'); el.src = cv.toDataURL('image/jpeg', 0.88); el.style.width = (w * 2) + 'px'; await el.decode();
+  return [cv.width, cv.height];
+};
+// 连拍：每隔 gap 秒拍一张，拼成一排（看镜头轮换和动起来的样子）
+window.__strip = async (o = {}, k = 4, gap = 7.5) => {
+  await window.__shot({ ...o, n: o.n || 60 });
+  const imgs = [];
+  for (let i = 0; i < k; i++) { if (i) window.__run(Math.round(gap * 60)); const im = new Image(); im.src = window.__cap(0, 0.85); await im.decode(); imgs.push(im); }
+  const c = document.createElement('canvas'); const w = imgs[0].width / 2, h = imgs[0].height / 2;
+  c.width = w * Math.min(k, 2); c.height = h * Math.ceil(k / 2);
+  imgs.forEach((im, i) => c.getContext('2d').drawImage(im, (i % 2) * w, Math.floor(i / 2) * h, w, h));
+  let el = document.getElementById('__capImg'); el.src = c.toDataURL('image/jpeg', 0.88); el.style.width = (w * Math.min(k, 2)) + 'px'; await el.decode();
+  return [c.width, c.height];
+};
+// 检查用：手动推进若干帧再截图，结果铺在页面左上角（面板隐藏时浏览器不刷新动画也能看）
+// 例：await __shot({ km: 450, day: 40, dayAmt: 1, w: 'dust_wind', v: 60, n: 240 })
+window.__run = (n = 120, dt = 1 / 60) => { for (const s of scenes) for (let i = 0; i < n; i++) s.sc.frame(dt, { run: s.run, drive: s.drive, stats: {} }); };
+window.__shot = async (o = {}) => {
+  const s = scenes[0];
+  if (o.km != null) { s.run.km = o.km; s.drive.displayKm = o.km; }
+  if (o.day != null) s.run.day = o.day;
+  if (o.v != null) s.drive.speedKmh = o.v;
+  if (o.w != null) s.run.weatherId = o.w;
+  if (o.dayAmt != null) window.__forceDay = o.dayAmt;
+  s.sc.debug().skipReveal();
+  window.__run(o.n || 240);
+  let im = document.getElementById('__capImg');
+  if (!im) { im = document.createElement('img'); im.id = '__capImg'; im.style.cssText = 'position:fixed;left:0;top:0;z-index:99;width:' + (o.w2 || 506) + 'px'; document.body.appendChild(im); }
+  im.src = window.__cap(0, 0.9); await im.decode();
+  return [im.naturalWidth, im.naturalHeight];
+};
 </script>
 </body>
 </html>

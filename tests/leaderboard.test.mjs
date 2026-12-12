@@ -1,12 +1,12 @@
 // 排行榜、每周挑战、长线成长的测试（时间全部注入，不依赖今天是几号）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weekStart, weeklyMutator, LAUNCH_DAY, recordRunForBoards } from '../src/engine/leaderboard.js?v=135';
+import { BOARDS, getBoard, myRanks, settleWeekly, weekIndex, weekStart, weeklyMutator, LAUNCH_DAY, recordRunForBoards } from '../src/engine/leaderboard.js?v=136';
 import {
   createInitialMeta, normalizeMeta, getAscensionConfig, runAscConfig, createNewRun, chooseEventOption,
   gainMasteryXp, isTechTreeMaxed, techCost, getScaledEnemyPower,
-} from '../src/engine/gameEngine.js?v=135';
-import { TECH_TREE, ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=135';
+} from '../src/engine/gameEngine.js?v=136';
+import { TECH_TREE, ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=136';
 
 const DAY = 86400000;
 const T = LAUNCH_DAY + 40 * DAY + 3 * 3600000; // 开服第 40 天

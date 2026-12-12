@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createInitialMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun, getOutsideTemp,
-} from '../src/engine/gameEngine.js?v=135';
-import { seasonOfDay, seasonBaseTemp, SEASONS, SEASON_YEAR_DAYS } from '../src/engine/seasons.js?v=135';
-import { makeShopVisit, useConsumable } from '../src/engine/heroEngine.js?v=135';
-import { ORIGINS, GOLDEN_FINGERS, HIGHWAY_WEATHERS } from '../src/data/catalog.js?v=135';
+} from '../src/engine/gameEngine.js?v=136';
+import { seasonOfDay, seasonBaseTemp, SEASONS, SEASON_YEAR_DAYS } from '../src/engine/seasons.js?v=136';
+import { makeShopVisit, useConsumable } from '../src/engine/heroEngine.js?v=136';
+import { ORIGINS, GOLDEN_FINGERS, HIGHWAY_WEATHERS } from '../src/data/catalog.js?v=136';
 
 function fresh(carId = 'wuling', km = 60, day = 8) {
   const meta = createInitialMeta();

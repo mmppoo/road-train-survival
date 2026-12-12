@@ -7,7 +7,7 @@
 export function createCombatChase(THREE, { scene, ROAD_HALF }) {
   let C = null;                           // creatureGlb 模块
   let loading = null;
-  const load = () => (loading ||= import('./creatureGlb.js?v=135').then((m) => { C = m; }).catch((e) => console.warn('车战怪物模型加载失败：', e)));
+  const load = () => (loading ||= import('./creatureGlb.js?v=136').then((m) => { C = m; }).catch((e) => console.warn('车战怪物模型加载失败：', e)));
 
   let cfg = null;          // 当前车战 { key, faction, name, isBoss, intent, hpPct }
   let actors = [];         // { kind, g, api, offX, offZ, relZ, x, state, st, role, buggy }

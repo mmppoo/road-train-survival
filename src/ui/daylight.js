@@ -167,6 +167,7 @@ export function createDaylight(THREE, { scene, BGU }) {
   const sBase = Float32Array.from(sPos.array);
 
   return {
+    scarf,
     /**
      * ctx: { camera, heading, time, dayAmt, tv(混合后的主题颜色), km, speedMs, rider: {x,y,z}|null, eerie }
      */
@@ -183,6 +184,7 @@ export function createDaylight(THREE, { scene, BGU }) {
         tmp.multiplyScalar(0.25 + 0.75 * dayAmt);
         c.sp.material.color.copy(tmp);
         c.sp.material.opacity = (0.18 + 0.82 * dayAmt) * (1 - 0.6 * (ctx.overcast || 0));
+        c.sp.visible = !ctx.noClouds;
       }
       // 方舟城：开得越远越近（0km 时在 900 米外，快到 1000km 时 360 米），始终在前方偏左
       const km = ctx.km || 0;

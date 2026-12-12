@@ -15,9 +15,8 @@ const GRADE_SHADER = {
     uHeat: { value: 0 },            // 热浪扭曲强度（酷暑）
     uFrost: { value: 0 },           // 画面四周的霜（极寒）
     uAspect: { value: 1 },
-    uBlur: { value: 0 },            // 速度模糊（骑手周围保持清晰）
-    uRider: { value: null },
-    uTaps: { value: 8 },            // 模糊采样次数（手机上 5 次）
+    uBarrel: { value: 0.12 },       // 广角桶形畸变（四边往外弯）
+    uCA: { value: 1 },              // 边缘色散
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -26,7 +25,8 @@ const GRADE_SHADER = {
     uniform sampler2D tDiffuse;
     uniform float uTime, uContrast, uSaturation, uVignette, uGrain, uHeat, uFrost, uAspect;
     uniform vec3 uShadowTint, uHighTint;
-    uniform float uBlur, uTaps; uniform vec2 uRider;
+    uniform float uBarrel, uCA;
+    vec3 samp(vec2 p) { return texture2D(tDiffuse, clamp(p, 0.001, 0.999)).rgb; }
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -40,21 +40,15 @@ const GRADE_SHADER = {
         uv.x += w * 0.006 * uHeat * band;
         uv.y += (noise(vec2(uv.x * 9.0 + 3.0, uv.y * 30.0 - uTime * 1.7)) - 0.5) * 0.004 * uHeat * band;
       }
-      vec3 c;
-      // 速度模糊：从画面中心往外拉的放射状拖影；骑手那一团保持清晰，越靠画面边缘拖得越长
-      vec2 dir = uv - vec2(0.5, 0.56);
-      float rd = length((uv - uRider) * vec2(uAspect, 1.0));
-      // 只糊近处的地面和两侧，远景（天、远方大地）保持清楚
-      float near = max(smoothstep(0.62, 0.22, uv.y), smoothstep(0.3, 0.5, abs(uv.x - 0.5)) * smoothstep(0.85, 0.45, uv.y));
-      float amt = uBlur * near * smoothstep(0.1, 0.32, rd) * smoothstep(0.05, 0.6, length(dir * vec2(uAspect, 1.0)));
-      if (amt > 0.0008) {
-        float j = hash(uv * 911.0 + fract(uTime) * 61.0);
-        c = vec3(0.0);
-        for (int i = 0; i < 8; i++) { if (float(i) >= uTaps) break; float t = (float(i) + j) / uTaps; c += texture2D(tDiffuse, uv - dir * amt * t).rgb; }
-        c /= uTaps;
-      } else {
-        c = texture2D(tDiffuse, uv).rgb;
-      }
+      // 广角镜头：画面中心放大、四边往外弯，角正好对到角（不采到画面外）
+      vec2 q0 = (uv - 0.5) * vec2(uAspect, 1.0);
+      float r2 = dot(q0, q0);
+      float r2max = 0.25 * uAspect * uAspect + 0.25;
+      vec2 qd = q0 * (1.0 + uBarrel * r2) / (1.0 + uBarrel * r2max);
+      uv = qd / vec2(uAspect, 1.0) + 0.5;
+      // 边缘一点色散（红蓝分开一丝）
+      vec2 ca = (uv - 0.5) * 0.014 * r2 * uCA;
+      vec3 c = vec3(samp(uv + ca).r, samp(uv).g, samp(uv - ca).b);
       // 对比度（围绕中灰）
       c = (c - 0.5) * uContrast + 0.5;
       // 饱和度
@@ -81,42 +75,83 @@ const GRADE_SHADER = {
 };
 
 export async function createPostFx(THREE, renderer, scene, camera, { small = false } = {}) {
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all([
+  const [{ EffectComposer }, { Pass, FullScreenQuad }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all([
     import('../../vendor/three/addons/postprocessing/EffectComposer.js'),
-    import('../../vendor/three/addons/postprocessing/RenderPass.js'),
+    import('../../vendor/three/addons/postprocessing/Pass.js'),
     import('../../vendor/three/addons/postprocessing/UnrealBloomPass.js'),
     import('../../vendor/three/addons/postprocessing/OutputPass.js'),
     import('../../vendor/three/addons/postprocessing/ShaderPass.js'),
   ]);
-  const size = new THREE.Vector2();
-  renderer.getSize(size);
-  const rt = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), { type: THREE.HalfFloatType, samples: small ? 0 : 4 });
-  const composer = new EffectComposer(renderer, rt);
-  composer.addPass(new RenderPass(scene, camera));
-  // 清理：极亮高光（半精度溢出）和无效值会被辉光的模糊扩散成整屏黑，先夹住
-  composer.addPass(new ShaderPass({
-    uniforms: { tDiffuse: { value: null } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main(){ vec4 c = texture2D(tDiffuse, vUv);
-        if (any(isnan(c.rgb)) || any(isinf(c.rgb))) c.rgb = vec3(0.0);
-        gl_FragColor = vec4(clamp(c.rgb, 0.0, 40.0), 1.0); }`,
-  }));
-  // 辉光分辨率减半：手机上省一大截，辉光本来就是糊的，看不出差别
+  const FULL_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  // 场景单独画进一张带深度贴图的画布：后面的拖影要靠深度知道每个像素离镜头多远
+  const sceneRT = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), { type: THREE.HalfFloatType, samples: 4 });
+  sceneRT.depthTexture = new THREE.DepthTexture(Math.max(1, size.x), Math.max(1, size.y));
+  sceneRT.depthTexture.type = THREE.UnsignedIntType;
+  const composer = new EffectComposer(renderer);
+
+  // 座驾遮罩：车和人跟着镜头走，不该拖影（半分辨率，只画座驾）
+  const MASK_LAYER = 7;
+  const maskRT = new THREE.WebGLRenderTarget(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1));
+  const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  // 动态拖影：深度 → 世界坐标 → 用「世界往镜头这边挪了一小段之前」的位置投回屏幕，得到每个像素在屏幕上的位移。
+  // 近处的路面、草、护栏跑得快、拖得长；远处的城、山、天几乎不动，保持清楚。
+  const blurMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tMask: { value: maskRT.texture },
+      uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uOn: { value: 0 }, uTime: { value: 0 }, uTaps: { value: small ? 8 : 12 },
+    },
+    vertexShader: FULL_VS,
+    fragmentShader: `
+      uniform sampler2D tDiffuse, tDepth, tMask; uniform mat4 uInvVP, uPrevVP; uniform float uOn, uTime, uTaps; varying vec2 vUv;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      vec3 clean(vec3 c) { if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) return vec3(0.0); return min(c, vec3(40.0)); }
+      void main() {
+        if (uOn < 0.5) { gl_FragColor = vec4(clean(texture2D(tDiffuse, vUv).rgb), 1.0); return; }
+        float d = texture2D(tDepth, vUv).x;
+        vec4 wp = uInvVP * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); wp /= wp.w;
+        vec4 pp = uPrevVP * wp; pp /= pp.w;
+        vec2 vel = vUv - (pp.xy * 0.5 + 0.5);
+        float len = length(vel);
+        if (len > 0.11) vel *= 0.11 / len;
+        if (d > 0.99999) vel = vec2(0.0);
+        vel *= 1.0 - texture2D(tMask, vUv).r;
+        if (dot(vel, vel) < 1e-7) { gl_FragColor = vec4(clean(texture2D(tDiffuse, vUv).rgb), 1.0); return; }
+        vec3 c = vec3(0.0);
+        float j = h(vUv * 1931.0 + fract(uTime) * 17.0) - 0.5;
+        for (int i = 0; i < 12; i++) {
+          if (float(i) >= uTaps) break;
+          float t = (float(i) + j) / (uTaps - 1.0) - 0.5;
+          c += texture2D(tDiffuse, vUv - vel * t).rgb;
+        }
+        gl_FragColor = vec4(clean(c / uTaps), 1.0);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  class SceneBlurPass extends Pass {
+    constructor() { super(); this.quad = new FullScreenQuad(blurMat); this.needsSwap = true; }
+    render(r, writeBuffer) {
+      r.setRenderTarget(sceneRT); r.clear(); r.render(scene, camera);
+      r.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+      this.quad.render(r);
+    }
+    setSize(w, h) { sceneRT.setSize(w, h); }
+  }
+  composer.addPass(new SceneBlurPass());
+  // 辉光分辨率减半：手机上省一大截，辉光本来就是糊的
   const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, size.x / 2), Math.max(1, size.y / 2)), 0.55, 0.55, 0.82);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const shader = { ...GRADE_SHADER, uniforms: THREE.UniformsUtils.clone(GRADE_SHADER.uniforms) };
-  shader.uniforms.uRider.value = new THREE.Vector2(0.5, 0.35);
-  shader.uniforms.uTaps.value = small ? 5 : 8;
   shader.uniforms.uShadowTint.value = new THREE.Color(0.46, 0.5, 0.58);
   shader.uniforms.uHighTint.value = new THREE.Color(0.56, 0.52, 0.46);
   const grade = new ShaderPass(shader);
   composer.addPass(grade);
 
   // 当前值和目标值（季节、战区切换时慢慢过渡）
-  const keys = ['contrast', 'saturation', 'vignette', 'grain', 'heat', 'frost', 'bloom', 'bloomThreshold', 'exposure'];
-  const cur = { contrast: 1.08, saturation: 1.0, vignette: 0.42, grain: 0.035, heat: 0, frost: 0, bloom: 0.55, bloomThreshold: 0.82, exposure: 1.08 };
+  const keys = ['contrast', 'saturation', 'vignette', 'grain', 'heat', 'frost', 'bloom', 'bloomThreshold', 'exposure', 'barrel'];
+  const cur = { contrast: 1.08, saturation: 1.0, vignette: 0.42, grain: 0.035, heat: 0, frost: 0, bloom: 0.55, bloomThreshold: 0.82, exposure: 1.08, barrel: 0.12 };
   const tgt = { ...cur };
   const curShadow = new THREE.Color(0.46, 0.5, 0.58), tgtShadow = curShadow.clone();
   const curHigh = new THREE.Color(0.56, 0.52, 0.46), tgtHigh = curHigh.clone();
@@ -134,9 +169,25 @@ export async function createPostFx(THREE, renderer, scene, camera, { small = fal
     w0 = w; h0 = h; pr0 = pr;
     composer.setPixelRatio(pr);
     composer.setSize(w, h);
-    bloom.resolution.set(Math.max(1, (w * pr) / 2), Math.max(1, (h * pr) / 2));
-    shader.uniforms.uAspect.value = w / Math.max(1, h);
+    const bw = Math.max(1, Math.round(w * pr)), bh = Math.max(1, Math.round(h * pr));
+    sceneRT.setSize(bw, bh);
+    maskRT.setSize(Math.max(1, bw >> 1), Math.max(1, bh >> 1));
+    bloom.resolution.set(Math.max(1, bw / 2), Math.max(1, bh / 2));
     grade.uniforms.uAspect.value = w / Math.max(1, h);
+  }
+  // 拖影参数：每帧由公路场景给（世界往镜头这边走的速度、要排除的座驾）
+  const motion = { speed: 0, roots: [], on: true };
+  const vp = new THREE.Matrix4(), shift = new THREE.Matrix4();
+  function drawMask() {
+    for (const r of motion.roots) r?.traverse?.((o) => o.layers.enable(MASK_LAYER));
+    const oldMask = camera.layers.mask, oldOv = scene.overrideMaterial, oldBg = scene.background, oldFog = scene.fog;
+    camera.layers.set(MASK_LAYER);
+    scene.overrideMaterial = maskMat; scene.background = null; scene.fog = null;
+    const oldClear = renderer.getClearColor(new THREE.Color()), oldAlpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(maskRT); renderer.setClearColor(0x000000, 1); renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null); renderer.setClearColor(oldClear, oldAlpha);
+    camera.layers.mask = oldMask; scene.overrideMaterial = oldOv; scene.background = oldBg; scene.fog = oldFog;
   }
   function render(dt = 0.016, time = 0) {
     const k = 1 - Math.exp(-1.2 * dt);
@@ -146,15 +197,28 @@ export async function createPostFx(THREE, renderer, scene, camera, { small = fal
     u.uTime.value = time;
     u.uContrast.value = cur.contrast; u.uSaturation.value = cur.saturation;
     u.uVignette.value = cur.vignette; u.uGrain.value = cur.grain;
-    u.uHeat.value = cur.heat; u.uFrost.value = cur.frost;
+    u.uHeat.value = cur.heat; u.uFrost.value = cur.frost; u.uBarrel.value = cur.barrel;
     u.uShadowTint.value.copy(curShadow); u.uHighTint.value.copy(curHigh);
     bloom.strength = cur.bloom; bloom.threshold = cur.bloomThreshold;
     renderer.toneMappingExposure = cur.exposure;
+    // 世界是朝 +z 方向（镜头这边）流过来的：上一瞬间同一个点在 z - 位移 处。快门时间固定，截图（dt = 0）也有拖影
+    const dz = motion.speed * 0.034;
+    const on = motion.on && dz > 0.02;
+    blurMat.uniforms.uOn.value = on ? 1 : 0;
+    if (on) {
+      camera.updateMatrixWorld();
+      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      blurMat.uniforms.uInvVP.value.copy(vp).invert();
+      shift.makeTranslation(0, 0, -dz);
+      blurMat.uniforms.uPrevVP.value.multiplyMatrices(vp, shift);
+      blurMat.uniforms.uTime.value = time;
+      drawMask();
+    }
     composer.render(dt);
   }
-  // 手机吃不消时：关掉辉光（调色和暗角保留）
+  // 手机吃不消时：关掉辉光（调色、拖影保留）
   function setLite(on) { bloom.enabled = !on; }
-  // 速度模糊：amount 0～0.1，rider 是骑手在画面上的位置（0～1，左下为原点）
-  function setBlur(amount, rx, ry) { grade.uniforms.uBlur.value = amount; grade.uniforms.uRider.value.set(rx, ry); }
-  return { render, setSize, setGrade, setLite, setBlur, composer, dispose() { composer.dispose?.(); rt.dispose(); } };
+  // speed：世界流过的速度（米/秒），roots：不拖影的物体（座驾、挂车、围巾）
+  function setMotion(speed, roots = [], on = true) { motion.speed = speed; motion.roots = roots; motion.on = on; }
+  return { render, setSize, setGrade, setLite, setMotion, setBlur() {}, composer, dispose() { composer.dispose?.(); sceneRT.dispose(); maskRT.dispose(); } };
 }

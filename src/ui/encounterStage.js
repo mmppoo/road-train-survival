@@ -16,12 +16,12 @@ export function createEncounterStage(THREE, scene, camera) {
   const load = () => {
     if (!loading) {
       loading = Promise.all([
-        import('./creatureGlb.js?v=135'),   // 精细怪物（有 Tripo 模型的种类），其余自动退回程序化模型
-        import('./heroGlb.js?v=135'),       // 精细人物（Tripo 模型 + 借用程序化动作），没加载好时自动退回程序化人物
-        import('./roadsideProps.js?v=135'),
-        import('./eventProps.js?v=135'),
-        import('./xuanFx.js?v=135'),          // 玄门摊位的法阵、光柱、飘浮宝物
-        import('./stallLoader.js?v=135'),     // 玄门摊位（代码建模，没有就用原来的简单摊子）
+        import('./creatureGlb.js?v=136'),   // 精细怪物（有 Tripo 模型的种类），其余自动退回程序化模型
+        import('./heroGlb.js?v=136'),       // 精细人物（Tripo 模型 + 借用程序化动作），没加载好时自动退回程序化人物
+        import('./roadsideProps.js?v=136'),
+        import('./eventProps.js?v=136'),
+        import('./xuanFx.js?v=136'),          // 玄门摊位的法阵、光柱、飘浮宝物
+        import('./stallLoader.js?v=136'),     // 玄门摊位（代码建模，没有就用原来的简单摊子）
       ]).then(async ([c, h, p, e, x, sg]) => { await h.preloadHero?.(THREE); mods = { c, h, p, e, x, sg }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
     }
     return loading;

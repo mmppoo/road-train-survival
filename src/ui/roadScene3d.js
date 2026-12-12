@@ -1,8 +1,10 @@
-import { weatherMaterial } from './weathering.js?v=135';
-import { createDaylight, DAY_ZONE, DAY_SEASON } from './daylight.js?v=135';
-import { createMeadow } from './meadow.js?v=135';
-import { createFarLand } from './farLand.js?v=135';
-import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=135';
+import { weatherMaterial } from './weathering.js?v=136';
+import { createDaylight, DAY_ZONE, DAY_SEASON } from './daylight.js?v=136';
+import { createMeadow } from './meadow.js?v=136';
+import { createFarLand } from './farLand.js?v=136';
+import { createVista, VISTA_GLSL } from './vista.js?v=136';
+import { createTreeKit } from './trees.js?v=136';
+import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=136';
 // 《这车我改定了》实时 3D 公路驾驶画面（three.js）
 // 追尾视角：弯道与起伏、车灯投影、路灯光池、暴风雪、路边物资（开过去即拾取）。
 // 由 vehicleCanvas.js 动态加载；加载失败或设备不支持 WebGL 时，自动退回原 2D 画面。
@@ -172,6 +174,11 @@ function hillAt(s) {
   return 0.00022 * Math.sin(s / 190 + 1.0) + 0.0001 * Math.sin(s / 73);
 }
 
+// 路的起伏（米）：按沿路的世界坐标算，几百米一个大坡、上百米一个小坡，有上坡也有下坡
+function hillY(w) {
+  return 7.0 * Math.sin(w / 230 + 1.0) + 4.0 * Math.sin(w / 97 + 2.0) + 1.5 * Math.sin(w / 41);
+}
+const HILL_GLSL = `float hillY(float w) { return 7.0 * sin(w / 230.0 + 1.0) + 4.0 * sin(w / 97.0 + 2.0) + 1.5 * sin(w / 41.0); }`;
 function rand(a, b) { return a + Math.random() * (b - a); }
 function smooth(cur, target, rate, dt) { return cur + (target - cur) * (1 - Math.exp(-rate * dt)); }
 
@@ -188,6 +195,7 @@ vec4 bentWorld = modelMatrix * mvPosition;
 float bendDz = max( -bentWorld.z, -${BEND_CLAMP.toFixed(1)} );
 bentWorld.x += uBendX * bendDz * bendDz + uBendX3 * bendDz * bendDz * bendDz;
 bentWorld.y += uBendY * bendDz * bendDz;
+bentWorld.y += hillY(uHillS - bentWorld.z) - uHill0;
 mvPosition = viewMatrix * bentWorld;
 gl_Position = projectionMatrix * mvPosition;
 `;
@@ -198,6 +206,7 @@ const BEND_WORLDPOS = `
   float wdz = max( -worldPosition.z, -${BEND_CLAMP.toFixed(1)} );
   worldPosition.x += uBendX * wdz * wdz + uBendX3 * wdz * wdz * wdz;
   worldPosition.y += uBendY * wdz * wdz;
+  worldPosition.y += hillY(uHillS - worldPosition.z) - uHill0;
 }
 #endif
 `;
@@ -230,17 +239,17 @@ export async function createRoadScene3D(container, hooks = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 1400);
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 6000);   // 看得到四公里外的大地和远山
   scene.add(camera);   // 镜头挂进场景，它的子物体才会被画出来
   // 后期：辉光 + 电影感调色 + 暗角（取代原来贴在镜头前的暗角片）；加载失败就直接画
-  const postFx = await import('./postFx.js?v=135').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
+  const postFx = await import('./postFx.js?v=136').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
   camera.position.set(1.5, 3, 7);
   // 路边遭遇舞台（怪物、人物、宝箱、路边摊）：停车后接管镜头
-  const { createEncounterStage } = await import('./encounterStage.js?v=135');
-  const voxelMod = await import('./voxelCars.js?v=135').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
+  const { createEncounterStage } = await import('./encounterStage.js?v=136');
+  const voxelMod = await import('./voxelCars.js?v=136').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
   const stage = createEncounterStage(THREE, scene, camera);
 
-  const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 } };
+  const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 }, uHillS: { value: 0 }, uHill0: { value: 0 } };
   const bend = { x: 0, x3: 0, y: 0 };
 
   function bendify(mat) {
@@ -248,7 +257,9 @@ export async function createRoadScene3D(container, hooks = {}) {
       shader.uniforms.uBendX = bendUniforms.uBendX;
       shader.uniforms.uBendX3 = bendUniforms.uBendX3;
       shader.uniforms.uBendY = bendUniforms.uBendY;
-      shader.vertexShader = 'uniform float uBendX;\nuniform float uBendX3;\nuniform float uBendY;\n' + shader.vertexShader
+      shader.uniforms.uHillS = bendUniforms.uHillS;
+      shader.uniforms.uHill0 = bendUniforms.uHill0;
+      shader.vertexShader = 'uniform float uBendX;\nuniform float uBendX3;\nuniform float uBendY;\nuniform float uHillS;\nuniform float uHill0;\n' + HILL_GLSL + '\n' + shader.vertexShader
         .replace('#include <project_vertex>', BEND_PROJECT)
         .replace('#include <worldpos_vertex>', BEND_WORLDPOS);
     };
@@ -257,22 +268,24 @@ export async function createRoadScene3D(container, hooks = {}) {
   }
   const bentDepthMat = bendify(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
 
+  // 某个公路坐标 z 处，路面比车所在处高多少（上坡为正）
+  function hillRel(z) { return hillY(bendUniforms.uHillS.value - z) - bendUniforms.uHill0.value; }
   function bentPoint(x, y, z, out) {
     const dz = Math.max(-z, -BEND_CLAMP);
-    out.set(x + bend.x * dz * dz + bend.x3 * dz * dz * dz, y + bend.y * dz * dz, z);
+    out.set(x + bend.x * dz * dz + bend.x3 * dz * dz * dz, y + bend.y * dz * dz + hillRel(z), z);
     return out;
   }
   // 红绿灯路口和过马路的异界之物
-  const signal = await import('./trafficSignal.js?v=135')
+  const signal = await import('./trafficSignal.js?v=136')
     .then((m) => m.createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HALF, hooks }))
     .catch((e) => { console.warn('红绿灯模块加载失败：', e); return null; });
   // 招手的人、镜像车（镜像车要连骨骼一起复制，不然会画回原车的位置）
   const SKU = await import('../../vendor/three/addons/utils/SkeletonUtils.js').catch(() => null);
-  const horror = await import('./roadHorror.js?v=135')
+  const horror = await import('./roadHorror.js?v=136')
     .then((m) => m.createRoadHorror(THREE, { scene, bendify, ROAD_HALF, hooks, cloneVehicle: () => (vehicle?.group ? (SKU ? SKU.clone(vehicle.group) : vehicle.group.clone(true)) : null), getSedan: () => ({ body: wreckBodyGeo, top: wreckTopGeo, snow: wreckSnowGeo }) }))
     .catch((e) => { console.warn('公路怪事模块加载失败：', e); return null; });
   // 回合车战：敌人在旁边车道追着车跑，每回合在画面里一来一回
-  const chase = await import('./combatChase.js?v=135')
+  const chase = await import('./combatChase.js?v=136')
     .then((m) => m.createCombatChase(THREE, { scene, ROAD_HALF }))
     .catch((e) => { console.warn('车战演出模块加载失败：', e); return null; });
   // 白天：蓝天积云、地平线上的方舟城、骑手的红围巾
@@ -482,7 +495,14 @@ export async function createRoadScene3D(container, hooks = {}) {
     for (const m of vehicleSnowMats) m.visible = !seasonDry;
     lumps.mesh.material.color.set(LUMP_COLOR[seasonId] || LUMP_COLOR.winter);
     { const lf = LEAF[seasonId] || LEAF.winter; leafU.uLeafDark.value.set(lf[0]); leafU.uLeafLit.value.set(lf[1]); leafU.uSnowOn.value = lf[2]; }
-    treeTops.mesh.geometry = seasonId === 'winter' ? branchGeo : leafyGeo;   // 冬天冷杉压雪，其他季节换成圆蓬蓬的阔叶树
+    // 冬天是压雪的冷杉，其他季节是阔叶树（代码建的精细树）
+    {
+      const k = seasonId === 'winter' ? treeKit.kinds.spruce : treeKit.kinds.broad;
+      trees.mesh.geometry = k.wood; treeTops.mesh.geometry = k.leaf;
+      treeTops.mesh.material = seasonId === 'winter' ? leafMatSpruce : leafMatBroad;
+      treeTops.mesh.customDepthMaterial = seasonId === 'winter' ? leafDepthSpruce : leafDepthBroad;
+      treeKit.setSeason(seasonId);
+    }
     const MIST = { winter: ['#b8c8da', 1], spring: ['#a7b7b0', 0.9], summer: ['#c4875a', 0.45], autumn: ['#8f8378', 0.8] };
     const mc = MIST[seasonId] || MIST.winter;
     for (const m of mists) { m.material.color.set(mc[0]); m.userData.season = mc[1]; }
@@ -675,10 +695,12 @@ export async function createRoadScene3D(container, hooks = {}) {
   const moon = new THREE.DirectionalLight('#9fb6d6', 0.5);
   moon.position.set(-14, 26, 10);
   moon.castShadow = true;
-  moon.shadow.mapSize.set(1024, 1024);
-  moon.shadow.camera.left = -14; moon.shadow.camera.right = 14;
-  moon.shadow.camera.top = 14; moon.shadow.camera.bottom = -14;
-  moon.shadow.camera.near = 1; moon.shadow.camera.far = 70;
+  // 一张阴影图盖住车前车后几十米：路灯、护栏、楼、草、骑手的影子都落在地上
+  moon.shadow.mapSize.set(2048, 2048);
+  moon.shadow.camera.left = -30; moon.shadow.camera.right = 30;
+  moon.shadow.camera.top = 30; moon.shadow.camera.bottom = -30;
+  moon.shadow.camera.near = 1; moon.shadow.camera.far = 140;
+  moon.shadow.camera.updateProjectionMatrix();
   moon.shadow.bias = -0.0006;
   moon.shadow.normalBias = 0.02;
   scene.add(moon);
@@ -781,11 +803,10 @@ export async function createRoadScene3D(container, hooks = {}) {
         float gdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float gdNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(gdHash(i), gdHash(i + vec2(1, 0)), f.x), mix(gdHash(i + vec2(0, 1)), gdHash(i + vec2(1, 1)), f.x), f.y); }
+        ${VISTA_GLSL}
         float gdH(float x, float z) {
-          float side = smoothstep(${(ROAD_HALF + 7.0).toFixed(1)}, ${(ROAD_HALF + 20.0).toFixed(1)}, abs(x));   // 路肩十来米内是平地（路边摊、废车都摆在这），再往外才起雪丘
-          float zz = -z - uScroll;   // 沿路的世界坐标（uScroll = -carS）：雪丘固定在地上，车开过去它往后退
-          float h = gdNoise(vec2(x * 0.045, zz * 0.035)) * 3.2 + gdNoise(vec2(x * 0.16, zz * 0.12)) * 0.9 + gdNoise(vec2(x * 0.5, zz * 0.4)) * 0.18;
-          return h * side * uDrift;
+          // 沿路的世界坐标（uScroll = -carS）：起伏钉在地上，车开过去它往后退
+          return vistaH(vec2(x, -z - uScroll)) * uDrift;
         }
 `;
   const groundGeo = new THREE.PlaneGeometry(520, ROAD_LEN, 96, 120);
@@ -813,6 +834,9 @@ export async function createRoadScene3D(container, hooks = {}) {
   ground.position.y = -0.05;
   ground.receiveShadow = true;
   scene.add(ground);
+  // 天地：天空、远山、铺到天边的大地（照复刻页面的做法）；旧的地面、远方大地、天空球、天际线都不再画
+  const vista = createVista(THREE, { scene, bendify, groundUniforms: { uScroll: groundScroll, uDrift: groundDrift }, small: isSmallScreen });
+  ground.visible = false;
   // 公路两边的草地（冬天是结霜的芒草和冰晶）
   const meadow = createMeadow(THREE, { scene, bendify, groundGLSL: GROUND_GLSL, groundUniforms: { uScroll: groundScroll, uDrift: groundDrift }, ROAD_HALF, small: isSmallScreen });
 
@@ -1067,7 +1091,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 近处稀、远处密：大多数树在路肩外 6～30 米，形成一道林带
     it.x = it.side * (ROAD_HALF + 6 + Math.pow(Math.random(), 0.7) * 34);
     const s = rand(0.8, 1.7);
-    it.sx = s; it.sy = s * rand(0.8, 1.3); it.sz = s;
+    it.sx = s; it.sy = s * rand(0.92, 1.1); it.sz = s;
     it.rot = rand(0, Math.PI * 2);
   };
   const trees = makeStrip({ geo: trunkGeo, mat: new THREE.MeshStandardMaterial({ color: '#2b2622', roughness: 1 }), count: 90, spacing: 5, place: placeTree });
@@ -1088,6 +1112,13 @@ export async function createRoadScene3D(container, hooks = {}) {
     const pk = m.customProgramCacheKey?.bind(m);
     m.customProgramCacheKey = () => (pk ? pk() : '') + '|leaf';
   }
+  // 换成精细的树：弯曲的主干、分叉的枝、一团团叶簇（冬天是冷杉），随风摆，影子按叶片的形状落地
+  const treeKit = createTreeKit(THREE, { BGU, bendify, small: isSmallScreen, groundGLSL: GROUND_GLSL, groundUniforms: { uScroll: groundScroll, uDrift: groundDrift } });
+  const leafMatBroad = treeKit.leafMat(treeKit.kinds.broad.tex), leafMatSpruce = treeKit.leafMat(treeKit.kinds.spruce.tex);
+  const leafDepthBroad = treeKit.leafDepth(treeKit.kinds.broad.tex), leafDepthSpruce = treeKit.leafDepth(treeKit.kinds.spruce.tex);
+  trees.mesh.geometry = treeKit.kinds.broad.wood; trees.mesh.material = treeKit.woodMat(); trees.mesh.customDepthMaterial = treeKit.woodDepth();
+  treeTops.mesh.geometry = treeKit.kinds.broad.leaf; treeTops.mesh.material = leafMatBroad; treeTops.mesh.customDepthMaterial = leafDepthBroad;
+  treeTops.mesh.castShadow = true;
   const LEAF = { winter: ['#1d4a3e', '#1d4a3e', 1], spring: ['#1f5a22', '#6cb03a', 0], summer: ['#245a1c', '#8ab83a', 0], autumn: ['#7a3a1a', '#e0902e', 0] };
 
   // 城市废墟楼群
@@ -1114,62 +1145,106 @@ export async function createRoadScene3D(container, hooks = {}) {
       prev?.call(mat, sh, r);
       sh.uniforms.uWinLit = winLitU;
       sh.uniforms.uSnowRoof = snowRoofU;
-      sh.vertexShader = 'varying vec3 vFac; varying vec3 vFacN; varying float vSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.uniforms.uFacKey = facKeyU;
+      sh.uniforms.uSkyRef = skyRefU;
+      sh.vertexShader = 'varying vec3 vFac; varying vec3 vFacN; varying float vSeed; varying vec3 vFacV;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 iS = vec3(1.0);
+        vFacV = vec3(0.0, 0.0, 1.0);
         #ifdef USE_INSTANCING
           iS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
           vSeed = floor(instanceMatrix[3].x * 1.7) + floor(iS.y);
+          mat3 iR = mat3(instanceMatrix[0].xyz / iS.x, instanceMatrix[1].xyz / iS.y, instanceMatrix[2].xyz / iS.z);
+          vec4 iW = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vFacV = transpose(iR) * (cameraPosition - iW.xyz);     // 楼自己坐标里，从这一点指向镜头（米）
         #else
           vSeed = 0.0;
         #endif
         vFac = position * iS; vFacN = normal;`);
-      sh.fragmentShader = `varying vec3 vFac; varying vec3 vFacN; varying float vSeed; uniform float uWinLit; uniform float uSnowRoof;
+      sh.fragmentShader = `varying vec3 vFac; varying vec3 vFacN; varying float vSeed; varying vec3 vFacV; uniform float uWinLit; uniform float uSnowRoof; uniform float uFacKey; uniform vec3 uSkyRef;
         float fHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
         float fNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(fHash(vec3(i, 1.0)), fHash(vec3(i + vec2(1, 0), 1.0)), f.x), mix(fHash(vec3(i + vec2(0, 1), 1.0)), fHash(vec3(i + vec2(1, 1), 1.0)), f.x), f.y); }
       ` + sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
           bool roof = vFacN.y > 0.5;
-          float hz = abs(vFacN.x) > 0.5 ? vFac.z : vFac.x;
-          vec2 cell = vec2(hz / 2.7, vFac.y / 3.3);
+          bool sideX = abs(vFacN.x) > 0.5;
+          float hz = sideX ? vFac.z * sign(vFacN.x) : -vFac.x * sign(vFacN.z);
+          float kind = fHash(vec3(vSeed, 3.0, 1.0));            // 0~0.45 浅色板楼，0.45~0.78 砖楼，0.78~1 玻璃幕墙
+          bool glassT = kind > 0.78;
+          vec2 cs = glassT ? vec2(1.6, 3.6) : vec2(2.9, 3.2);
+          vec2 cell = vec2(hz / cs.x, vFac.y / cs.y);
           vec2 cf = fract(cell); vec2 cid = floor(cell);
-          float win = step(0.2, cf.x) * step(cf.x, 0.8) * step(0.26, cf.y) * step(cf.y, 0.82) * (roof ? 0.0 : 1.0);
-          float slab = (1.0 - step(0.08, cf.y)) * (roof ? 0.0 : 1.0);                 // 楼板线
+          vec2 wl = glassT ? vec2(0.04, 0.96) : vec2(0.22, 0.78);
+          vec2 wv = glassT ? vec2(0.1, 0.94) : vec2(0.28, 0.8);
+          float win = step(wl.x, cf.x) * step(cf.x, wl.y) * step(wv.x, cf.y) * step(cf.y, wv.y) * (roof ? 0.0 : 1.0) * step(3.5, vFac.y + 12.0);
+          // 外墙
           float grime = fNoise(vec2(hz * 0.15, vFac.y * 0.08) + vSeed) * 0.5 + fNoise(vec2(hz * 0.9, vFac.y * 0.3)) * 0.25;
-          vec3 concrete = mix(vec3(0.32, 0.34, 0.37), vec3(0.42, 0.43, 0.45), fHash(vec3(vSeed, 3.0, 1.0)));
-          concrete *= 0.75 + 0.35 * grime;
-          // 雪水顺着墙往下淌的竖条
-          concrete *= 1.0 - 0.18 * smoothstep(0.6, 0.9, fNoise(vec2(hz * 1.3, vFac.y * 0.02 + vSeed)));
-          vec3 glass = vec3(0.05, 0.06, 0.075);
-          vec3 wallCol = mix(concrete, concrete * 0.55, slab);
-          wallCol = mix(wallCol, glass, win);
-          // 窗台积雪
-          float sill = step(0.82, cf.y) * step(cf.y, 0.9) * step(0.18, cf.x) * step(cf.x, 0.82) * (roof ? 0.0 : 1.0);
-          wallCol = mix(wallCol, vec3(0.8, 0.85, 0.9), sill * 0.7 * uSnowRoof);
-          if (roof) wallCol = mix(vec3(0.3, 0.31, 0.33), vec3(0.88, 0.92, 0.96), uSnowRoof);
-          diffuseColor.rgb = wallCol;
+          vec3 panel = mix(vec3(0.70, 0.67, 0.62), vec3(0.84, 0.82, 0.78), fHash(vec3(vSeed, 5.0, 2.0)));
+          vec2 bk = vec2(hz / 0.25 + floor(vFac.y / 0.085) * 0.5, vFac.y / 0.085);
+          float brickL = step(0.08, fract(bk.x)) * step(0.14, fract(bk.y));
+          vec3 brick = mix(vec3(0.42, 0.22, 0.16), vec3(0.58, 0.33, 0.24), fHash(vec3(floor(bk), vSeed))) * mix(0.72, 1.0, brickL);
+          vec3 curtain = vec3(0.30, 0.34, 0.40);
+          vec3 wallCol = glassT ? curtain : kind > 0.45 ? brick : panel;
+          wallCol *= 0.8 + 0.3 * grime;
+          wallCol *= 1.0 - 0.16 * smoothstep(0.6, 0.9, fNoise(vec2(hz * 1.3, vFac.y * 0.02 + vSeed)));   // 雪水顺墙淌下的竖条
+          // 楼板线和窗框
+          float slab = (1.0 - step(0.07, cf.y)) * (roof ? 0.0 : 1.0) * (glassT ? 0.6 : 1.0);
+          wallCol = mix(wallCol, wallCol * 0.72, slab);
+          float frameW = (step(wl.x - 0.035, cf.x) * step(cf.x, wl.y + 0.035) * step(wv.x - 0.035, cf.y) * step(cf.y, wv.y + 0.035)) * (1.0 - win) * (roof ? 0.0 : 1.0);
+          wallCol = mix(wallCol, vec3(0.86, 0.85, 0.82), frameW * (glassT ? 0.0 : 0.7));
+          // 窗里：一间间屋子（按视线射进一个 3 米深的盒子，看得到墙、地板、天花板）
+          vec3 Vd = normalize(vFacV);
+          vec3 uAx = sideX ? vec3(0.0, 0.0, sign(vFacN.x)) : vec3(-sign(vFacN.z), 0.0, 0.0);
+          vec3 nO = normalize(vFacN);
+          vec3 rd = vec3(dot(-Vd, uAx), -Vd.y, dot(Vd, nO));
+          rd.z = max(rd.z, 0.05);
+          vec2 wsz = vec2((wl.y - wl.x) * cs.x, (wv.y - wv.x) * cs.y);
+          vec3 ro = vec3((cf.x - wl.x) * cs.x, (cf.y - wv.x) * cs.y, 0.0);
+          float D = 3.2;
+          vec3 bmax = vec3(wsz.x + 0.6, wsz.y + 0.5, D), bmin = vec3(-0.6, -0.4, 0.0);
+          vec3 tA = (bmin - ro) / rd, tB = (bmax - ro) / rd;
+          vec3 tF = max(tA, tB);
+          float tHit = min(min(tF.x, tF.y), tF.z);
+          vec3 hp = ro + rd * tHit;
+          float rs = fHash(vec3(cid, vSeed + 4.0));
+          vec3 wallIn = mix(vec3(0.62, 0.55, 0.46), vec3(0.72, 0.70, 0.66), rs);
+          vec3 room = tHit == tF.z ? wallIn * 0.75 : tHit == tF.x ? wallIn * 0.9 : (rd.y < 0.0 ? vec3(0.32, 0.26, 0.2) : wallIn * 1.05);
+          room *= mix(1.0, 0.45, hp.z / D);                                 // 越往屋里越暗
+          room *= step(0.12, fHash(vec3(cid, vSeed + 8.0))) * 0.9 + 0.1;    // 有的窗是黑的（没人、窗帘拉着）
+          float broken = step(0.93, fHash(vec3(cid, vSeed + 13.0)));          // 碎掉的窗：看得见屋里更深的黑
+          // 玻璃：屋里的样子 + 斜着看时反射天色
+          float fres = pow(1.0 - clamp(rd.z, 0.0, 1.0), 3.0) * (1.0 - broken);
+          vec3 glassCol = mix(room * 0.55, uSkyRef * 0.9, clamp(fres * 0.85 + (glassT ? 0.35 : 0.12), 0.0, 1.0));
+          vec3 col = mix(wallCol, glassCol, win);
+          // 积雪：窗台、楼板外沿、屋顶
+          float sill = step(wv.y, cf.y) * step(cf.y, wv.y + 0.06) * step(wl.x - 0.03, cf.x) * step(cf.x, wl.y + 0.03) * (roof ? 0.0 : 1.0);
+          float ledge = (1.0 - step(0.035, cf.y)) * (roof ? 0.0 : 1.0) * (glassT ? 0.3 : 0.6);
+          col = mix(col, vec3(0.9, 0.93, 0.98), (sill * 0.85 + ledge) * uSnowRoof);
+          if (roof) col = mix(vec3(0.34, 0.34, 0.36), vec3(0.9, 0.93, 0.98), uSnowRoof);
+          diffuseColor.rgb = col;
           float lit = step(fHash(vec3(cid, vSeed)), uWinLit * (0.5 + fHash(vec3(cid.y, vSeed, 7.0))));
-          float flick = 0.8 + 0.2 * fHash(vec3(cid, vSeed + 2.0));
           vec3 litCol = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.86, 0.62), fHash(vec3(cid, 9.0)));
-          litCol = mix(litCol, vec3(0.55, 0.75, 1.0), step(0.93, fHash(vec3(cid, 5.0))));   // 少数是冷白、电视蓝
-          float mull = 1.0 - (1.0 - step(0.035, abs(cf.x - 0.5))) ;                       // 竖窗棂
-          float inner = mix(0.55, 1.15, smoothstep(0.26, 0.82, cf.y));                      // 屋里灯在上面：上亮下暗
-          float curtain = step(0.6, fHash(vec3(cid, 11.0))) * step(cf.y, 0.55);            // 有的拉了下半截窗帘
-          vec3 winGlow = litCol * lit * win * flick * mull * inner * (1.0 - curtain * 0.75);`)
+          litCol = mix(litCol, vec3(0.55, 0.75, 1.0), step(0.93, fHash(vec3(cid, 5.0))));
+          vec3 winGlow = litCol * lit * win * (1.0 - broken) * mix(0.5, 1.0, room.r);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          totalEmissiveRadiance = winGlow * 2.2;`)
+          totalEmissiveRadiance = winGlow * 1.3;
+          // 白天窗玻璃的反光和屋里的颜色不靠太阳照，自己带一点
+          totalEmissiveRadiance += (glassCol - room * 0.3) * win * 0.35 * uFacKey;
+          // 楼专用的主光（照复刻白城）：朝太阳的面亮，背光面靠天光染成蓝紫
+          vec3 fWN = normalize(inverseTransformDirection(normal, viewMatrix));
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.95, 0.88) * max(dot(fWN, normalize(vec3(0.62, 0.68, -0.4))), 0.0) * 0.45 * uFacKey * (1.0 - win);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          roughnessFactor = mix(roughnessFactor, 0.15, win);`)
+          roughnessFactor = mix(roughnessFactor, 0.12, win);`)
         .replace('#include <fog_fragment>', `#include <fog_fragment>
           #ifdef USE_FOG
-            gl_FragColor.rgb += winGlow * 1.6 * (1.0 - fogFactor * 0.5);   // 灯光能穿透风雪：远处的窗也隐约亮着
+            gl_FragColor.rgb += winGlow * 0.6 * (1.0 - fogFactor * 0.5);   // 灯光能穿透风雪：远处的窗也隐约亮着
           #endif`);
     };
     const prevKey = mat.customProgramCacheKey?.bind(mat);
-    mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|facade';
+    mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|facade2';
     mat.needsUpdate = true;
   }
-  const winLitU = { value: 0.22 }, snowRoofU = { value: 1 };
+  const winLitU = { value: 0.22 }, snowRoofU = { value: 1 }, facKeyU = { value: 1 }, skyRefU = { value: new THREE.Color('#9fb6f2') };
   const bldMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, emissive: '#ffffff' });
   const buildings = makeStrip({ geo: buildingGeo, mat: bldMat, count: 14, spacing: 44, place: placeBuilding, castShadow: false });
   facadeShader(buildings.mesh.material);
@@ -1225,6 +1300,55 @@ export async function createRoadScene3D(container, hooks = {}) {
   const wreckTops = makeStrip({ geo: wreckTopGeo, mat: new THREE.MeshStandardMaterial({ color: '#12161b', roughness: 0.25, metalness: 0.5 }), count: 7, spacing: 64, place: placeWreck });
   const wreckSnow = makeStrip({ geo: wreckSnowGeo, mat: new THREE.MeshStandardMaterial({ color: '#eef3f8', roughness: 0.95 }), count: 7, spacing: 64, place: placeWreck, castShadow: false });
   wreckTops.items = wrecks.items; wreckSnow.items = wrecks.items;
+  // 路肩上被丢下的车：用精细建模的车（五菱、三轮、电动车、自行车），歪着、翻着，做旧，冬天车顶积雪。
+  // 原来那套方块废车只留着管位置（循环复用），不再画。
+  const WRECK_KINDS = ['wuling', 'tricycle', 'bicycle', 'wuling', 'ebike', 'tricycle', 'wuling'];
+  const WRECK_LEN = { wuling: 4.4, tricycle: 2.9, ebike: 1.9, bicycle: 1.8 };
+  const wreckSnowU = { value: 1 };
+  const wreckModels = [];
+  function wreckMaterial(src) {
+    const m = bendify(src.clone());
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev(sh, r);
+      sh.uniforms.uWSnow = wreckSnowU;
+      sh.fragmentShader = 'uniform float uWSnow;\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          // 做旧：褪色、蒙一层灰
+          float wl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(wl) * vec3(0.95, 0.9, 0.84), 0.35) * 0.82;`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          // 朝上的面压着雪
+          vec3 wN = inverseTransformDirection(normal, viewMatrix);
+          float wSnowK = smoothstep(0.45, 0.8, wN.y) * uWSnow;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.99), wSnowK);
+          roughnessFactor = mix(roughnessFactor, 0.85, wSnowK);
+          metalnessFactor = mix(metalnessFactor, 0.0, wSnowK);`);
+    };
+    const pk = m.customProgramCacheKey?.bind(m);
+    m.customProgramCacheKey = () => (pk ? pk() : '') + '|wreckGlb';
+    return m;
+  }
+  WRECK_KINDS.forEach((id, i) => {
+    const p = fetchVehicleModel(id);
+    if (!p) return;
+    p.then(({ gltf }) => {
+      const g = SKU ? SKU.clone(gltf.scene) : gltf.scene.clone(true);
+      g.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(wreckMaterial) : wreckMaterial(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.customDepthMaterial = bentDepthMat; } });
+      const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
+      g.scale.setScalar(WRECK_LEN[id] / Math.max(size.x, size.z, 0.01));
+      const b2 = new THREE.Box3().setFromObject(g), c2 = b2.getCenter(new THREE.Vector3());
+      g.position.set(-c2.x, -b2.min.y, -c2.z);
+      const tilt = new THREE.Group(); tilt.add(g);
+      const holder = new THREE.Group(); holder.add(tilt); holder.visible = false;
+      scene.add(holder);
+      const two = id === 'ebike' || id === 'bicycle';
+      // 两轮的横倒在地上；四轮、三轮的歪在路肩沟里
+      if (two) { tilt.rotation.z = 1.45; tilt.position.y = (b2.max.x - b2.min.x) * 0.0 + 0.18; }
+      else { tilt.rotation.z = (i % 2 ? 1 : -1) * 0.12; tilt.rotation.x = 0.05; tilt.position.y = -0.12; }
+      wreckModels[i] = holder;
+    }).catch(() => {});
+  });
 
   // 里程牌：「赤道方舟 xxx km」
   const signs = [];
@@ -1966,7 +2090,67 @@ export async function createRoadScene3D(container, hooks = {}) {
   });
   const snowPoints = new THREE.Points(snowGeo, flakeMat);
   snowPoints.frustumCulled = false;
+  snowPoints.visible = false;
   scene.add(snowPoints);
+  // 雪和雨（取代上面的圆点）：每片雪、每滴雨按自己相对镜头的运动拉出一道拖影——
+  // 近处的大而虚、远处的细而密；雨是又细又长的斜线。和画面的拖影是同一个快门时间。
+  const precipVel = new Float32Array(SNOW_N * 3), precipRnd = new Float32Array(SNOW_N);
+  for (let i = 0; i < SNOW_N; i++) precipRnd[i] = Math.random();
+  const precipGeo = new THREE.InstancedBufferGeometry();
+  precipGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3));
+  precipGeo.setIndex([0, 1, 2, 1, 3, 2]);
+  const precipPosAttr = new THREE.InstancedBufferAttribute(snowPos, 3); precipPosAttr.setUsage(THREE.DynamicDrawUsage);
+  const precipVelAttr = new THREE.InstancedBufferAttribute(precipVel, 3); precipVelAttr.setUsage(THREE.DynamicDrawUsage);
+  precipGeo.setAttribute('aPos', precipPosAttr);
+  precipGeo.setAttribute('aVel', precipVelAttr);
+  precipGeo.setAttribute('aRnd', new THREE.InstancedBufferAttribute(precipRnd, 1));
+  precipGeo.instanceCount = SNOW_N;
+  const precipMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,   // 屏幕上拼出来的条，正反面都要画
+    uniforms: { uColor: { value: new THREE.Color('#f4f8ff') }, uOpacity: { value: 0.9 }, uSize: { value: 0.022 }, uShutter: { value: 0.034 }, uRes: { value: new THREE.Vector2(500, 500) }, uThin: { value: 1 }, uStreakK: { value: 0.18 } },
+    vertexShader: `
+      attribute vec3 aPos; attribute vec3 aVel; attribute float aRnd;
+      uniform float uSize, uShutter, uThin; uniform vec2 uRes;
+      varying vec2 vQ; varying float vL; varying float vR; varying float vFade; varying float vSoft;
+      void main() {
+        vec4 c0 = projectionMatrix * modelViewMatrix * vec4(aPos, 1.0);
+        vec4 c1 = projectionMatrix * modelViewMatrix * vec4(aPos - aVel * uShutter, 1.0);
+        float w0 = max(c0.w, 0.05), w1 = max(c1.w, 0.05);
+        vec2 h = uRes * 0.5;
+        vec2 s0 = c0.xy / w0 * h, s1 = c1.xy / w1 * h;
+        // 半径（像素）：近大远小；近处的再放大一点、变虚（像镜头前飘过的雪）
+        float rad = uSize * (0.55 + 0.9 * aRnd) * h.y * projectionMatrix[1][1] / w0;
+        vSoft = smoothstep(4.0, 14.0, rad);
+        rad = clamp(rad, 0.7, 22.0) * uThin;   // 雨滴细
+        vec2 d = s0 - s1; float L = min(length(d), 260.0);
+        vec2 dir = L > 1e-3 ? d / max(length(d), 1e-3) : vec2(0.0, 1.0);
+        vec2 nrm = vec2(-dir.y, dir.x);
+        float along = position.y * (L + 2.0 * rad) - rad;
+        vec2 sp = s1 + dir * along + nrm * position.x * rad;
+        vQ = vec2(position.x * rad, along); vL = L; vR = rad;
+        vFade = smoothstep(0.6, 2.6, c0.w) * (1.0 - smoothstep(28.0, 55.0, c0.w));
+        gl_Position = vec4(sp / h * w0, c0.z, w0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uOpacity, uStreakK;
+      varying vec2 vQ; varying float vL; varying float vR; varying float vFade; varying float vSoft;
+      void main() {
+        float a = clamp(vQ.y, 0.0, vL);
+        float dist = length(vec2(vQ.x, vQ.y - a)) / max(vR, 1e-3);
+        float edge = mix(0.55, 0.05, vSoft);
+        float alpha = 1.0 - smoothstep(edge, 1.0, dist);
+        // 拖得越长越淡（同样多的光摊开了）；近处虚的雪也淡一些
+        alpha *= clamp(vR * 2.2 / (vR + vL * uStreakK), 0.0, 1.0) * mix(1.0, 0.5, vSoft) * vFade * uOpacity;
+        alpha *= mix(0.3, 1.0, vL > 1.0 ? a / vL : 1.0);   // 拖影尾巴淡、头上实
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(uColor, alpha);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const precip = new THREE.Mesh(precipGeo, precipMat);
+  precip.frustumCulled = false;
+  precip.renderOrder = 5;
+  scene.add(precip);
 
   const STREAK_N = isSmallScreen ? 260 : 420;
   const streakPos = new Float32Array(STREAK_N * 6);
@@ -2044,6 +2228,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   const themeTarget = {};
   const dayCur = {}, dayTarget = {};   // 白天的配色
   const tv = {};                        // 这一帧实际用的颜色：夜间色和白天色按 dayAmt 混合
+  let windNow = 0.8;
+  const WIND_DIR = new THREE.Vector2(-0.62, 0.78).normalize();   // 风从右边吹过来，往左、往镜头这边压
   let dayAmt = 0.9, eerie = 0, revealT = 0, riderTopRel = 0, riderXRel = 0, riderBoxT = -9;
   const riderBox = new THREE.Box3();
   const colorKeys = ['skyTop', 'skyHorizon', 'fog', 'hemiSky', 'hemiGround', 'moon', 'ground', 'lampColor'];
@@ -2198,6 +2384,12 @@ export async function createRoadScene3D(container, hooks = {}) {
       if (typeof window !== 'undefined' && typeof window.__forceDay === 'number') goal = window.__forceDay;
       dayAmt = smooth(dayAmt, goal, 0.9, dt);
     }
+    // 风：天气定底风，再叠一阵一阵的阵风（草浪、雪、围巾都按它动）
+    {
+      const base = weather === 'blizzard_spike' ? 1.35 : weather === 'dust_wind' ? 1.25 : weather === 'thunder_rain' ? 1.1 : weather === 'clear_ice' ? 0.6 : 0.8;
+      const g = 0.5 + 0.5 * Math.sin(time * 0.53) * Math.sin(time * 0.21 + 1.3);
+      windNow = base * (0.75 + 0.5 * g);
+    }
     for (const k of colorKeys) { tv[k] = tv[k] || new THREE.Color(); tv[k].copy(themeCur[k]).lerp(dayCur[k], dayAmt); }
     for (const k of numKeys) tv[k] = themeCur[k] + (dayCur[k] - themeCur[k]) * dayAmt;
     const weatherFog = weather === 'blizzard_spike' ? 1.5 : weather === 'clear_ice' ? 0.55 : weather === 'dust_wind' ? 1.7 : weather === 'scorch_sun' ? 0.8 : weather === 'thunder_rain' ? 1.3 : 1.0;
@@ -2210,10 +2402,11 @@ export async function createRoadScene3D(container, hooks = {}) {
       const dg = dayAmt;
       const L = (a, b2) => a + (b2 - a) * dg;
       postFx.setGrade({ ...gb,
-        saturation: L(gb.saturation, 1.42), contrast: L(gb.contrast, 1.12),
-        vignette: L(gb.vignette, 0.26), bloom: L(gb.bloom, 0.32), bloomThreshold: L(0.82, 0.95),
-        grain: L(0.035, 0.012), exposure: L(gb.exposure, 1.0),
-        shadowTint: gb.shadowTint.map((v, i) => L(v, [0.36, 0.4, 0.84][i])), highTint: gb.highTint.map((v, i) => L(v, [0.6, 0.56, 0.47][i])),
+        // 白天照复刻页面的调色：饱和 1.16、对比 1.1、暗部偏蓝紫、亮部偏暖、淡暗角、辉光只给最亮的地方
+        saturation: L(1.05, 1.16), contrast: L(1.08, 1.1),
+        vignette: L(0.42, 0.32), bloom: L(0.65, 0.3), bloomThreshold: L(0.8, 1.15),
+        grain: L(0.03, 0.02), exposure: L(1.12, 1.0), barrel: 0.16,
+        shadowTint: [0.44, 0.47, 0.66].map((v, i) => L(v, [0.41, 0.455, 0.82][i])), highTint: [0.56, 0.54, 0.5].map((v, i) => L(v, [0.667, 0.583, 0.389][i])),
         heat: seasonId === 'summer' ? Math.max(0, Math.min(1, (outT - 40) / 55)) : 0,
         frost: seasonId === 'winter' ? Math.max(0, Math.min(0.9, (-outT - 65) / 35)) : 0 });
     }
@@ -2263,6 +2456,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     bendUniforms.uBendX.value = bend.x;
     bendUniforms.uBendX3.value = bend.x3;
     bendUniforms.uBendY.value = bend.y;
+    bendUniforms.uHillS.value = carS;
+    bendUniforms.uHill0.value = hillY(carS);
 
     // 操控：手指或键盘给目标横向位置，车身有惯性；弯道把车往外甩
     const driving = !!drive.driving;
@@ -2309,7 +2504,9 @@ export async function createRoadScene3D(container, hooks = {}) {
     } else {
       vg.rotation.z = smooth(vg.rotation.z, carVX * 0.012 + k * speedMs * speedMs * 0.08, 6, dt);
     }
-    vg.rotation.x = smooth(vg.rotation.x, (brakeFlash > 0 ? 0.03 : 0) - boostAmt * 0.02, 6, dt);
+    // 车身跟着坡度前后倾（上坡车头抬起）
+    const slopeNow = (hillRel(-1.5) - hillRel(1.5)) / 3;
+    vg.rotation.x = smooth(vg.rotation.x, (brakeFlash > 0 ? 0.03 : 0) - boostAmt * 0.02 + Math.atan(slopeNow), 6, dt);
     for (const w of vehicle.wheels) w.spin.rotation.x += (w.sign || -1) * (speedMs / w.r) * dt;
     if (vehicle.voxelUpdate) vehicle.voxelUpdate(dt, time, speedMs);
     if (vehicle.steerPivots) {
@@ -2377,11 +2574,25 @@ export async function createRoadScene3D(container, hooks = {}) {
     hemi.intensity = tv.hemiIntensity;
     moon.color.copy(tv.moon);
     moon.intensity = tv.moonIntensity;
-    moon.position.set(carX - 14, 26, 12);
-    moon.target.position.set(carX, 0, -4);
-    scene.fog.color.copy(tv.fog);
-    scene.fog.density = tv.fogDensity * weatherFog;
-    renderer.setClearColor(tv.fog);
+    // 白天太阳在右前方偏低（影子朝镜头左边拖过来，草和人的边缘透光）；夜里月亮在左前方高处
+    {
+      const sx = -0.35 + 0.97 * dayAmt, sy = 0.86 - 0.18 * dayAmt, sz = -0.36 - 0.04 * dayAmt;
+      const sl = Math.hypot(sx, sy, sz);
+      moon.target.position.set(carX, 0, -16);
+      moon.position.set(carX + (sx / sl) * 60, (sy / sl) * 60, -16 + (sz / sl) * 60);
+    }
+    {
+      const sd = tmpB.copy(moon.position).sub(moon.target.position).normalize();
+      const air = vista.update({ camera, carS, carX, time, dayAmt, season: seasonId, zone: zoneIdx, weather, snowy: seasonId === 'winter' && weather !== 'clear_ice' ? snowAmount : 0, groundY: tv.groundY, bridge: flags.bridge === 1, heading, sunDir: sd });
+      hemi.color.copy(air.hemiSky); hemi.groundColor.copy(air.hemiGround); hemi.intensity = air.hemiI;
+      moon.color.copy(air.sun); moon.intensity = air.sunI;
+      tv.fog.copy(air.fog); tv.skyHorizon.copy(air.skyHorizon); tv.skyTop.copy(air.skyTop);
+      scene.fog.color.copy(air.fog);
+      scene.fog.density = air.fogD;
+      renderer.setClearColor(air.fog);
+      sky.visible = false; skyline.visible = false; skylineFar.visible = false;
+      for (const m of mists) m.visible = false;
+    }
     groundMat.color.copy(tv.ground);
     groundMat.roughness = tv.groundRough;
     ground.position.y = tv.groundY;
@@ -2413,7 +2624,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     roadBleach.uVerge.value.set(meadow.look(seasonId).ground);
     roadBleach.uVergeOn.value = flags.bridge === 1 || horrorIndoor ? 0 : 1;
     moon.shadow.intensity = 1 - 0.42 * dayAmt;   // 白天的影子是透着天光的蓝紫色，不是死黑
-    meadow.update({ time, carS, carX, season: seasonId, wind: weather === 'blizzard_spike' ? 1.3 : weather === 'dust_wind' ? 1.1 : 0.6, show: flags.bridge === 1 || tv.groundY < -1 || horrorIndoor ? 0 : 1, dayAmt });
+    treeKit.update(time, windNow, WIND_DIR);
+    meadow.update({ time, carS, carX, season: seasonId, wind: windNow, windDir: WIND_DIR, show: flags.bridge === 1 || tv.groundY < -1 || horrorIndoor ? 0 : 1, dayAmt });
     if (sandMap) sandMap.offset.y = snowMap.offset.y;
     if (thawMap) thawMap.offset.y = snowMap.offset.y;
     deck.visible = flags.bridge === 1;
@@ -2430,8 +2642,22 @@ export async function createRoadScene3D(container, hooks = {}) {
     wreckSnow.enabled = !seasonDry;
     stripClearBox = stage.clearBox?.() || null;
     for (const st of strips) updateStrip(st, carS);
-    poleHeads.mesh.material.emissive.copy(tv.lampColor);
-    winLitU.value = 0.22 * (1 - 0.85 * dayAmt);   // 白天窗户基本不亮灯
+    // 精模废车跟着原来的位置走；方块废车不画
+    wrecks.mesh.visible = wreckTops.mesh.visible = wreckSnow.mesh.visible = false;
+    wreckSnowU.value = seasonDry ? 0 : (seasonId === 'spring' ? 0.4 : 1);
+    for (const it of wrecks.items) {
+      const h = wreckModels[it.idx];
+      if (!h) continue;
+      const z = -(it.s - carS);
+      const cb = stripClearBox;
+      h.visible = !(cb && it.x > cb.x0 && it.x < cb.x1 && z > cb.z0 && z < cb.z1);
+      h.position.set(it.x, 0, z);
+      h.rotation.y = it.rot;
+    }
+    poleHeads.mesh.material.emissive.copy(tv.lampColor).multiplyScalar(Math.max(0, 1 - dayAmt * 1.5));
+    winLitU.value = 0.15 * Math.max(0, 1 - dayAmt * 1.6);   // 白天窗户不亮灯，天黑下来才一扇扇亮起来
+    facKeyU.value = dayAmt;
+    skyRefU.value.copy(tv.skyHorizon);
     snowRoofU.value = seasonDry ? 0 : 1;
 
     // 路灯：光晕、光锥与离车最近的三盏真实灯光
@@ -2442,11 +2668,11 @@ export async function createRoadScene3D(container, hooks = {}) {
       const lit = flags.poles === 1 && !it.broken;
       bentPoint(it.x - it.side * 2.5, 8.6, z, tmpB);
       const sp = lampGlows[i];
-      sp.visible = lit && z < 10;
+      sp.visible = lit && z < 10 && dayAmt < 0.6;   // 白天路灯不亮
       sp.position.copy(tmpB);
       sp.material.color.copy(tv.lampColor);
       const cone = lampCones[i];
-      cone.visible = lit && z < 10;
+      cone.visible = lit && z < 10 && dayAmt < 0.6;
       cone.position.copy(tmpB);
       if (lit && z < 6 && z > -140) nearLamps.push({ z, pos: tmpB.clone() });
     });
@@ -2592,8 +2818,8 @@ export async function createRoadScene3D(container, hooks = {}) {
       }
     }
 
-    // 雪
-    const wind = 1.5 + speedMs * 0.05;
+    // 雪：跟着同一股风横着飘，一阵大风过来斜得更厉害
+    const wind = (1.5 + speedMs * 0.05) * (0.6 + windNow * 0.7);
     for (let i = 0; i < SNOW_N; i++) {
       const ix = i * 3;
       snowPos[ix] += (snowVel[ix] - wind * 0.4) * dt;
@@ -2607,6 +2833,27 @@ export async function createRoadScene3D(container, hooks = {}) {
       if (snowPos[ix] < -box3.x) snowPos[ix] += box3.x * 2;
     }
     snowGeo.attributes.position.needsUpdate = true;
+    {
+      const rainy = seasonId !== 'winter' && (weather === 'thunder_rain' || weather === 'thaw_flood' || seasonId === 'spring');
+      for (let i = 0; i < SNOW_N; i++) {
+        const ix = i * 3;
+        // 雪：随阵风打着旋；雨：直直地斜着砸下来
+        const swirl = rainy ? 0 : Math.sin(time * 1.7 + precipRnd[i] * 40) * 0.8 * windNow;
+        precipVel[ix] = snowVel[ix] - wind * 0.4 + swirl;
+        precipVel[ix + 1] = rainy ? -10 - precipRnd[i] * 4 : snowVel[ix + 1] * particleFall;   // 雨直直地砸下来
+        precipVel[ix + 2] = snowVel[ix + 2] + speedMs;
+      }
+      precipPosAttr.needsUpdate = true; precipVelAttr.needsUpdate = true;
+      if (rainy) precipMat.uniforms.uColor.value.set('#cfdcee'); else precipMat.uniforms.uColor.value.copy(flakeMat.uniforms.uColor.value);
+      precipMat.uniforms.uOpacity.value = rainy ? 0.8 * (flakeMat.uniforms.uOpacity.value > 0 ? 1 : 0) : flakeMat.uniforms.uOpacity.value * (weather === 'clear_ice' ? 0.25 : 0.85);   // 晴冷天只有风卷起的零星雪粒
+      precipMat.uniforms.uThin.value = rainy ? 0.5 : 1;
+      precipMat.uniforms.uStreakK.value = rainy ? 0.03 : 0.18;   // 雨丝本来就是一条线，拉长了也不该淡没
+      precipMat.uniforms.uSize.value = rainy ? 0.045 : 0.045 * (0.8 + snowAmount * 0.5);
+      precipMat.uniforms.uShutter.value = rainy ? 0.06 : 0.034;
+      precipMat.uniforms.uRes.value.set(width * renderer.getPixelRatio(), height * renderer.getPixelRatio());
+      precip.visible = snowPoints.visible !== undefined && !horrorIndoor;
+      snowPoints.visible = false;
+    }
     // 薄雾：贴图横向慢慢漂，车开得越快雾带往后退得越快（用纹理纵向不好表现，就让雾片本身前后循环）
     for (const m of mists) {
       m.material.map.offset.x += dt * m.userData.speed;
@@ -2618,6 +2865,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     }
     snowPoints.position.set(carX * 0.6, 0, 0);
     flakeMat.uniforms.uOpacity.value = (0.45 + snowAmount * 0.45) * particleAlpha;
+    // 晴天的春夏秋，空中不飘东西（白天看着像星星）；下雪、下雨、起沙时才有
+    if (seasonId !== 'winter' && !['thunder_rain', 'dust_wind', 'thaw_flood', 'blizzard_spike'].includes(weather)) flakeMat.uniforms.uOpacity.value = 0;
     flakeMat.uniforms.uSize.value = (0.12 + snowAmount * 0.06) * particleSize;
     flakeMat.uniforms.uScale.value = height * renderer.getPixelRatio() * 0.9;
 
@@ -2640,6 +2889,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     }
     streakGeo.attributes.position.needsUpdate = true;
     streakMat.opacity = Math.min(0.28, Math.max(0, (speedMs - 12) / 60)) * (0.6 + snowAmount * 0.6);
+    if (weather !== 'blizzard_spike') streakMat.opacity = 0;   // 速度感交给按深度的拖影，只有暴风雪时留着横飞的雪线
 
     // 车轮扬雪
     if (speedMs > 2) {
@@ -2692,12 +2942,33 @@ export async function createRoadScene3D(container, hooks = {}) {
     tmpA.x = carX * 0.85 + (tmpA.x - carX * 0.85) * 0.6;
     // 白天镜头抬一点：多留天空和远处的方舟城（视频里那种「人很小、天地很大」）
     // 贴地广角：镜头压低、退后一点，人在画面里小，天地大（参考视频的机位）
+    // 跟拍（照复刻页面的镜头）：贴着车侧后方、压低、镜头歪一点，几个机位之间慢慢换——
+    // 右侧近拍 → 正后方 → 左侧近拍 → 拉远看天地 → ……；草从镜头边上擦过去，地平线是斜的
+    let cineRoll = 0, cineW = 0;
     if (!stage.isActive() && nTr === 0) {
-      const lowCam = dayAmt * (1 - sigCam);
-      camera.position.y -= 0.85 * lowCam;
-      camera.position.z += 2.2 * lowCam;
-      tmpA.y += 3.4 * lowCam;
-      tmpA.z -= 22 * lowCam;
+      const w = (1 - sigCam) * (revealT > 0 ? 0 : 1);
+      const ks = vehicle.two ? 1 : Math.max(1.2, vehicle.H / 1.25);           // 车越大，机位按比例拉开
+      const kz = vehicle.two ? 1 : Math.max(1.3, vehicle.L / 2.6);
+      const CINE = [
+        { off: [1.2, 1.15, 3.4], look: [-0.6, 1.5, -18], roll: -0.16 },     // 右侧近拍，地平线斜着
+        { off: [0.3, 1.25, 4.0], look: [-0.2, 1.8, -24], roll: -0.04 },     // 正后方
+        { off: [-1.1, 1.2, 3.6], look: [0.1, 1.5, -18], roll: -0.06 },      // 左侧近拍
+        { off: [0.1, 1.9, 8.0], look: [0.3, 2.2, -50], roll: 0.02 },        // 拉远：人小、天地大
+      ];
+      const PER = 7.5, HOLD = 0.62;                                           // 每个机位 7.5 秒，其中六成时间停着
+      const ph = (time / PER) % CINE.length, i0 = Math.floor(ph), fr = ph - i0;
+      let k = Math.max(0, (fr - HOLD) / (1 - HOLD)); k = k * k * (3 - 2 * k);
+      const A = CINE[i0], B = CINE[(i0 + 1) % CINE.length];
+      const L = (a, b) => a + (b - a) * k;
+      const ox = L(A.off[0], B.off[0]) * ks, oy = L(A.off[1], B.off[1]) * ks, oz = L(A.off[2], B.off[2]) * kz;
+      const tx = carX + ox, ty = oy, tz = rearZ - vehicle.L / 2 + oz + (vehicle.two ? 0 : vehicle.L * 0.5);
+      camera.position.x += (tx + jx - camera.position.x) * w;
+      camera.position.y += (Math.max(ty, 0.75) + jy - camera.position.y) * w;
+      camera.position.z += (tz - camera.position.z) * w;
+      tmpA.x += (carX + L(A.look[0], B.look[0]) - tmpA.x) * w;
+      tmpA.y += (L(A.look[1], B.look[1]) * (vehicle.two ? 1 : 1.2) - tmpA.y) * w;
+      tmpA.z += (L(A.look[2], B.look[2]) - tmpA.z) * w;
+      cineRoll = L(A.roll, B.roll) * w; cineW = w;
     }
     // 发车的头几秒：从高处俯瞰远处的方舟城，慢慢落到车后
     if (revealT > 0 && !stage.isActive()) {
@@ -2706,9 +2977,12 @@ export async function createRoadScene3D(container, hooks = {}) {
       camera.position.y += 11 * e; camera.position.z += 9 * e; camera.position.x -= 3 * e;
       tmpA.y += 7 * e; tmpA.z -= 50 * e; tmpA.x -= 8 * e;
     }
+    // 上下坡：镜头贴着自己脚下的路面，看的点跟着前面的路抬起或沉下去
+    camera.position.y += hillRel(camera.position.z);
+    tmpA.y += hillRel(tmpA.z) * cineW;
     camera.lookAt(tmpA);
-    camera.rotateZ((carVX * -0.006) + (vehicle.two ? vg.rotation.z * 0.15 : 0));
-    const fovTarget = 56 + Math.min(1, speedMs / 45) * 9 + boostAmt * 9 + (stage.isActive() ? 0 : 9 * dayAmt);
+    camera.rotateZ((carVX * -0.006) + (vehicle.two ? vg.rotation.z * 0.15 : 0) + cineRoll);
+    const fovTarget = 56 + Math.min(1, speedMs / 45) * 10 + boostAmt * 9 + (stage.isActive() ? 0 : 12);   // 广角：天地都进画面
     camFov = smooth(camFov, fovTarget, 2.5, dt);
     camera.fov = camFov;
     camera.updateProjectionMatrix();
@@ -2732,8 +3006,8 @@ export async function createRoadScene3D(container, hooks = {}) {
         const vp = vehicle.group.position;
         rider = { x: vp.x + riderXRel + 0.06, y: vp.y + riderTopRel - 0.62, z: vp.z + 0.24 };   // 脖子后面、肩膀上
       }
-      daylight.update({ camera, heading, time, dayAmt, tv, km: drive.displayKm ?? run?.km ?? 0, speedMs, rider, overcast: weather === 'blizzard_spike' || weather === 'thunder_rain' ? 1 : 0, visibleArk: false });
-      farLand.update({ camera, heading, carS, season: seasonId, dayAmt, tv, show: 1 });
+      daylight.update({ camera, heading, time, dayAmt, tv, km: drive.displayKm ?? run?.km ?? 0, speedMs, rider, overcast: weather === 'blizzard_spike' || weather === 'thunder_rain' ? 1 : 0, visibleArk: false, noClouds: true });
+      farLand.update({ camera, heading, carS, season: seasonId, dayAmt, tv, show: 0 });   // 远方大地改由天地模块画
       skylineMat.opacity = 1 - 0.9 * dayAmt; skylineFar.material.opacity = 0.8 * (1 - 0.9 * dayAmt);
     }
     skyline.position.x = camera.position.x; skyline.position.z = camera.position.z;
@@ -2742,8 +3016,10 @@ export async function createRoadScene3D(container, hooks = {}) {
     if (postFx && qual.level < 3) {
       // 速度模糊跟车速走；停车、看摊、打架时关掉
       vg.getWorldPosition(tmpB); tmpB.y += vehicle.two ? 1.0 : vehicle.H * 0.5; tmpB.project(camera);
-      const blurAmt = stage.isActive() ? 0 : Math.max(0, Math.min(1, (speedMs - 6) / 26)) * (0.075 + boostAmt * 0.04);
-      postFx.setBlur?.(blurAmt, (tmpB.x + 1) / 2, (tmpB.y + 1) / 2);
+      // 按深度算的拖影：世界往镜头流的速度 = 车速；座驾、挂车、围巾不拖影；停车、看摊、打架时关掉
+      const roots = [vg, daylight.scarf];
+      for (const t of vehicle.trailers) roots.push(t.group);
+      postFx.setMotion?.(stage.isActive() ? 0 : speedMs * (1 + boostAmt * 0.4), roots, qual.level < 2);
       postFx.render(dt, time);
     } else renderer.render(scene, camera);
     watchQuality(dt);

@@ -5,8 +5,8 @@ import {
   createInitialMeta, normalizeMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun,
   applyRoadHazard, settleDrivingLeg, autoDriveLeg, ROAD_HAZARDS, GRIT_MAX, GRIT_PER_STACK, gritStacksFor,
   checkMilestoneUnlocks, isCarUnlocked,
-} from '../src/engine/gameEngine.js?v=135';
-import { ORIGINS, GOLDEN_FINGERS, VEHICLE_CATALOG } from '../src/data/catalog.js?v=135';
+} from '../src/engine/gameEngine.js?v=136';
+import { ORIGINS, GOLDEN_FINGERS, VEHICLE_CATALOG } from '../src/data/catalog.js?v=136';
 
 function fresh(meta = createInitialMeta(), opts = {}) {
   const finger = GOLDEN_FINGERS.find((f) => (meta.fingerLevels[f.id] || 0) > 0) || GOLDEN_FINGERS[0];
@@ -87,7 +87,7 @@ test('后三台车要靠灾变 4、8、12 级解锁，集齐车库是长线目�
 });
 
 test('自动驾驶卡：比直接冲抵少撞很多；没卡用不了。自动拾取卡：跳过的路也能补捡物资', async () => {
-  const { useAutoDriveCard, useAutoLootCard, autoLootLeg } = await import('../src/engine/gameEngine.js?v=135');
+  const { useAutoDriveCard, useAutoLootCard, autoLootLeg } = await import('../src/engine/gameEngine.js?v=136');
   let cardHits = 0;
   let skipHits = 0;
   for (let i = 0; i < 300; i++) {
