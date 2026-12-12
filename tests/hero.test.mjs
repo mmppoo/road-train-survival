@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createInitialMeta, normalizeMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun,
-} from '../src/engine/gameEngine.js?v=134';
+} from '../src/engine/gameEngine.js?v=135';
 import {
   heroStats, gainHeroXp, createFootFight, stepFootFight, footFightInput, autoResolveFootFight, settleFootFight,
   ramRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, rollLegEncounters, rollSupplyPool, grantCarShards,
   useConsumable, layBedding, comfortBonus, scaledMonster,
-} from '../src/engine/heroEngine.js?v=134';
-import { ROAD_MONSTERS, ROADSIDE_SHOPS, SUPPLY_POOLS, CONSUMABLES, BEDDING, HERO_WEAPONS, HERO_COATS, heroXpNeed } from '../src/data/heroItems.js?v=134';
-import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=134';
+} from '../src/engine/heroEngine.js?v=135';
+import { ROAD_MONSTERS, ROADSIDE_SHOPS, SUPPLY_POOLS, CONSUMABLES, BEDDING, HERO_WEAPONS, HERO_COATS, heroXpNeed } from '../src/data/heroItems.js?v=135';
+import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=135';
 
 function seeded(seed = 7) {
   let x = seed;
@@ -219,7 +219,7 @@ test('物品表文字齐全、没有英文和真实品牌', () => {
 });
 
 test('铺进车里的床被会出现在车内视角里', async () => {
-  const { buildLayout } = await import('../src/ui/interiorLayouts.js?v=134');
+  const { buildLayout } = await import('../src/ui/interiorLayouts.js?v=135');
   const { meta, run } = fresh('rv');
   run.carId = 'rv';
   meta.bedding.b_stove = 1;
@@ -230,7 +230,7 @@ test('铺进车里的床被会出现在车内视角里', async () => {
 });
 
 test('同一段路刷新重开：碰过的遭遇不再出现，剩下的也不会重新随机（防反复刷战利品）', async () => {
-  const { createEncounterUI } = await import('../src/ui/encounterUI.js?v=134');
+  const { createEncounterUI } = await import('../src/ui/encounterUI.js?v=135');
   const { meta, run } = fresh();
   meta.hero.fights = 5; // 过了新手段
   let journey = null;

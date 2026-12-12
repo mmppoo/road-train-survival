@@ -5,9 +5,9 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
-import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=134';
-import { lobbyRoadside, normalizeLobby, convoyActive, lobbyReact, ruleVerify } from './lobbyChat.js?v=134';
-import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=134';
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=135';
+import { lobbyRoadside, normalizeLobby, convoyActive, lobbyReact, ruleVerify } from './lobbyChat.js?v=135';
+import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=135';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -44,7 +44,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=134';
+} from '../data/catalog.js?v=135';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -56,8 +56,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=134';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=134';
+} from '../data/events.js?v=135';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=135';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -65,18 +65,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=134';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=134';
-import { getNextSagaChapter } from '../data/stories100.js?v=134';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=134';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=134';
+} from '../data/worldContent.js?v=135';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=135';
+import { getNextSagaChapter } from '../data/stories100.js?v=135';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=135';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=135';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=134';
+} from './worldSocialEngine.js?v=135';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;

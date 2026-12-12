@@ -8,13 +8,13 @@ import {
   autoResolveFootFight, ramRoadMonster, avoidRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, currencyName,
   heroStats, scaledMonster, ensureHeroMeta, equipHeroGear, layBedding, beddingSlots, useConsumable, regenHeroHp,
   rollSupplyPool, itemDef, comfortBonus, RARITY_NAME,
-} from '../engine/heroEngine.js?v=134';
+} from '../engine/heroEngine.js?v=135';
 import {
   HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
   ROAD_MONSTERS, ROADSIDE_SHOPS,
-} from '../data/heroItems.js?v=134';
-import { VEHICLE_CATALOG } from '../data/catalog.js?v=134';
-import { computeVehicleStats } from '../engine/gameEngine.js?v=134';
+} from '../data/heroItems.js?v=135';
+import { VEHICLE_CATALOG } from '../data/catalog.js?v=135';
+import { computeVehicleStats } from '../engine/gameEngine.js?v=135';
 
 const RARITY_COLOR = { blue: '#79c4f2', purple: '#b59cf0', gold: '#e5a23e', red: '#e0524f' };
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];

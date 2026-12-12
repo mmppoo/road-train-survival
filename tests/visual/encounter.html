@@ -19,11 +19,11 @@
 <div class="cell" id="cell"><canvas id="vehicleCanvas"></canvas></div>
 <script>window.__noAutoQuality = true;</script>
 <script type="module">
-import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=134';
-import * as G from '../../src/engine/gameEngine.js?v=134';
-import * as H from '../../src/engine/heroEngine.js?v=134';
-import { eventSceneFor } from '../../src/ui/eventScenes.js?v=134';
-import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=134';
+import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=135';
+import * as G from '../../src/engine/gameEngine.js?v=135';
+import * as H from '../../src/engine/heroEngine.js?v=135';
+import { eventSceneFor } from '../../src/ui/eventScenes.js?v=135';
+import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=135';
 const p = new URLSearchParams(location.search);
 const cell = document.getElementById('cell');
 if (p.get('size')) { const [w, h] = p.get('size').split('x').map(Number); cell.style.width = w + 'px'; cell.style.height = h + 'px'; }

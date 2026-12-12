@@ -25,7 +25,7 @@ export function createRoadHorror(THREE, opts) {
   const flash = new THREE.PointLight('#ff9a2a', 0, 0, 2);
   scene.add(flash);
   let HG = null;           // 精细人物（大厅里求救的真人用）
-  import('./heroGlb.js?v=134').then((m) => { HG = m; if (realInfo && !realInfo.scam) m.preloadHero?.(); }).catch(() => {});
+  import('./heroGlb.js?v=135').then((m) => { HG = m; if (realInfo && !realInfo.scam) m.preloadHero?.(); }).catch(() => {});
   let realInfo = null;     // 下一个招手的人是大厅里的谁 { postId, who, scam }
   let realWait = 0;
   let cur = null;          // 当前的怪事

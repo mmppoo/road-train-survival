@@ -4,17 +4,20 @@
 
 // ---------- 五个战区的白天配色（键和夜间主题一样，按 dayAmt 和夜间颜色混合） ----------
 export const DAY_ZONE = [
-  { skyTop: '#1f57c8', skyHorizon: '#8fb8ec', fog: '#b4cbe6', fogDensity: 0.0032, hemiSky: '#d2e3ff', hemiGround: '#7d8ea3', hemiIntensity: 1.15, moon: '#fff0da', moonIntensity: 2.7, ground: '#eaf1f7', lampColor: '#ffb066' },   // 冰封死城：雪城上空一片湛蓝
-  { skyTop: '#1a52cc', skyHorizon: '#8cbcef', fog: '#aac8ea', fogDensity: 0.0028, hemiSky: '#cfe4ff', hemiGround: '#6f8aa4', hemiIntensity: 1.2, moon: '#fff3e2', moonIntensity: 2.8, ground: '#bcd8ec', lampColor: '#cfe3ff' },   // 冰桥：冰河反光
-  { skyTop: '#2a66c0', skyHorizon: '#b8d4c4', fog: '#bccbb0', fogDensity: 0.004, hemiSky: '#e0ecd0', hemiGround: '#6f7a58', hemiIntensity: 1.1, moon: '#fff2d0', moonIntensity: 2.5, ground: '#c9d2b4', lampColor: '#c6f26b' },  // 荒原：带点黄绿的雾
-  { skyTop: '#4560aa', skyHorizon: '#e2aea0', fog: '#d6a49a', fogDensity: 0.0055, hemiSky: '#f2d2d0', hemiGround: '#7a5a60', hemiIntensity: 1.0, moon: '#ffe2d0', moonIntensity: 2.2, ground: '#e2d2d2', lampColor: '#ff6b6b' },  // 血雾区：大白天也泛着粉红
-  { skyTop: '#164dd0', skyHorizon: '#9cc6f6', fog: '#b8d2f0', fogDensity: 0.0024, hemiSky: '#e2eeff', hemiGround: '#8193ab', hemiIntensity: 1.25, moon: '#fff4e6', moonIntensity: 3.0, ground: '#eef3f8', lampColor: '#ffd28a' },  // 方舟前线：最透亮
+  // 照参考视频取色：天顶浓群青、地平线亮天蓝；环境光是很浓的蓝紫（阴影就是天空色），阳光是暖白
+  { skyTop: '#2348d8', skyHorizon: '#7ba7f6', fog: '#93b4f2', fogDensity: 0.0016, hemiSky: '#6f86ea', hemiGround: '#9aa6d8', hemiIntensity: 1.7, moon: '#fff0d8', moonIntensity: 3.6, ground: '#eef2fb', lampColor: '#ffb066' },   // 冰封死城
+  { skyTop: '#1f45d6', skyHorizon: '#78a8f6', fog: '#8fb3f2', fogDensity: 0.0014, hemiSky: '#6d88ee', hemiGround: '#8fa8dc', hemiIntensity: 1.75, moon: '#fff2e0', moonIntensity: 3.7, ground: '#cfe2f6', lampColor: '#cfe3ff' },   // 冰桥
+  { skyTop: '#2a4fd2', skyHorizon: '#86b0ee', fog: '#9fbbe8', fogDensity: 0.0018, hemiSky: '#7488e0', hemiGround: '#8c9a70', hemiIntensity: 1.6, moon: '#fff0d0', moonIntensity: 3.5, ground: '#dfe6d0', lampColor: '#c6f26b' },  // 荒原
+  { skyTop: '#3a40c0', skyHorizon: '#e2a6c0', fog: '#d6a2c2', fogDensity: 0.0024, hemiSky: '#8a7ae0', hemiGround: '#a07a98', hemiIntensity: 1.5, moon: '#ffe4d2', moonIntensity: 3.2, ground: '#ecdbe4', lampColor: '#ff6b6b' },  // 血雾区：天是紫的，地平线泛粉
+  { skyTop: '#1a3fd6', skyHorizon: '#8cb6fa', fog: '#a0c0f6', fogDensity: 0.0012, hemiSky: '#6a86f0', hemiGround: '#a2b0e0', hemiIntensity: 1.8, moon: '#fff4e6', moonIntensity: 3.8, ground: '#f2f5fc', lampColor: '#ffd28a' },  // 方舟前线：最透亮
 ];
-// 季节在白天的颜色（weight 越大越接近这一季）
+// 季节在白天的颜色（weight 越大越接近这一季）：春夏秋的地面是浓绿、金绿、琥珀，不是灰白
 export const DAY_SEASON = {
-  spring: { weight: 0.55, skyHorizon: '#cfe6d8', fog: '#c8dccf', hemiGround: '#6f8a62', ground: '#b8cfa8' },
-  summer: { weight: 0.8, skyTop: '#2468dc', skyHorizon: '#ffe2ad', fog: '#f0d9b2', hemiSky: '#fff0d6', hemiGround: '#8a6a48', moon: '#fff0c8', moonIntensity: 3.2, ground: '#d6bb8a' },
-  autumn: { weight: 0.7, skyHorizon: '#f2d6b0', fog: '#e6ccaa', hemiGround: '#7a6448', ground: '#cdb89a' },
+  // 冬天（自己设计的）：太阳压得很低、颜色偏金，雪的受光面是暖桃色，背光面是透着天光的蓝紫；天更深更冷
+  winter: { weight: 0.85, moon: '#ffd4a0', moonIntensity: 3.3, hemiSky: '#5f74e6', hemiIntensity: 1.55, skyTop: '#1838c8', skyHorizon: '#9ab6f2', ground: '#f4f0f6' },
+  spring: { weight: 0.9, ground: '#4e9a26', hemiGround: '#5f8a3a', fog: '#9cbcf0' },
+  summer: { weight: 0.9, ground: '#7fa22c', hemiGround: '#8a8a3a', skyHorizon: '#9cc0f6', moon: '#fff0c8', moonIntensity: 4.0 },
+  autumn: { weight: 0.9, ground: '#b08436', hemiGround: '#9a7a4a', skyHorizon: '#a6c2f0' },
 };
 
 // ---------- 积云：在画布上一团一团画出来，顶亮底暗，边缘带一点笔触 ----------

@@ -50,7 +50,7 @@ function rewriteModule(rel, code, onDep) {
     return `${head}${q}${PREFIX}${dep}${q}`;
   });
 
-  // 3) 动态 import(`./stalls/${kind}.js?v=134`)：按模板的固定前后缀把整个目录下匹配的模块都打进来
+  // 3) 动态 import(`./stalls/${kind}.js?v=135`)：按模板的固定前后缀把整个目录下匹配的模块都打进来
   out = out.replace(/(\bimport\s*\(\s*)`(\.{1,2}\/[^`]*)`/g, (m, head, tpl) => {
     const clean = stripQuery(tpl);
     const firstVar = clean.indexOf('${');

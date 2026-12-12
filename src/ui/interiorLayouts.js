@@ -4,7 +4,7 @@
 // 车厢坐标（米）：x 从车尾门（-L/2，镜头所在）指向车头（+L/2），z 从左墙（-W/2）到右墙（+W/2），y 朝上。
 // 家具模型约定：正面朝模型 +x，长边沿模型 z（行军床 cot 例外：长边沿 x，见 PROP_INFO.alongX）。
 
-import { VEHICLE_CATALOG, TRAILER_CATALOG } from '../data/catalog.js?v=134';
+import { VEHICLE_CATALOG, TRAILER_CATALOG } from '../data/catalog.js?v=135';
 
 // ---------- 家具：名称与尺寸（x 进深、y 高、z 长；与 assets/models/props/<编号>/size.json 一致，测试会核对） ----------
 export const PROP_INFO = {

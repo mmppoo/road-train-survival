@@ -1,6 +1,8 @@
-import { weatherMaterial } from './weathering.js?v=134';
-import { createDaylight, DAY_ZONE, DAY_SEASON } from './daylight.js?v=134';
-import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=134';
+import { weatherMaterial } from './weathering.js?v=135';
+import { createDaylight, DAY_ZONE, DAY_SEASON } from './daylight.js?v=135';
+import { createMeadow } from './meadow.js?v=135';
+import { createFarLand } from './farLand.js?v=135';
+import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=135';
 // 《这车我改定了》实时 3D 公路驾驶画面（three.js）
 // 追尾视角：弯道与起伏、车灯投影、路灯光池、暴风雪、路边物资（开过去即拾取）。
 // 由 vehicleCanvas.js 动态加载；加载失败或设备不支持 WebGL 时，自动退回原 2D 画面。
@@ -231,11 +233,11 @@ export async function createRoadScene3D(container, hooks = {}) {
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 1400);
   scene.add(camera);   // 镜头挂进场景，它的子物体才会被画出来
   // 后期：辉光 + 电影感调色 + 暗角（取代原来贴在镜头前的暗角片）；加载失败就直接画
-  const postFx = await import('./postFx.js?v=134').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
+  const postFx = await import('./postFx.js?v=135').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
   camera.position.set(1.5, 3, 7);
   // 路边遭遇舞台（怪物、人物、宝箱、路边摊）：停车后接管镜头
-  const { createEncounterStage } = await import('./encounterStage.js?v=134');
-  const voxelMod = await import('./voxelCars.js?v=134').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
+  const { createEncounterStage } = await import('./encounterStage.js?v=135');
+  const voxelMod = await import('./voxelCars.js?v=135').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
   const stage = createEncounterStage(THREE, scene, camera);
 
   const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 } };
@@ -261,20 +263,22 @@ export async function createRoadScene3D(container, hooks = {}) {
     return out;
   }
   // 红绿灯路口和过马路的异界之物
-  const signal = await import('./trafficSignal.js?v=134')
+  const signal = await import('./trafficSignal.js?v=135')
     .then((m) => m.createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HALF, hooks }))
     .catch((e) => { console.warn('红绿灯模块加载失败：', e); return null; });
   // 招手的人、镜像车（镜像车要连骨骼一起复制，不然会画回原车的位置）
   const SKU = await import('../../vendor/three/addons/utils/SkeletonUtils.js').catch(() => null);
-  const horror = await import('./roadHorror.js?v=134')
+  const horror = await import('./roadHorror.js?v=135')
     .then((m) => m.createRoadHorror(THREE, { scene, bendify, ROAD_HALF, hooks, cloneVehicle: () => (vehicle?.group ? (SKU ? SKU.clone(vehicle.group) : vehicle.group.clone(true)) : null), getSedan: () => ({ body: wreckBodyGeo, top: wreckTopGeo, snow: wreckSnowGeo }) }))
     .catch((e) => { console.warn('公路怪事模块加载失败：', e); return null; });
   // 回合车战：敌人在旁边车道追着车跑，每回合在画面里一来一回
-  const chase = await import('./combatChase.js?v=134')
+  const chase = await import('./combatChase.js?v=135')
     .then((m) => m.createCombatChase(THREE, { scene, ROAD_HALF }))
     .catch((e) => { console.warn('车战演出模块加载失败：', e); return null; });
   // 白天：蓝天积云、地平线上的方舟城、骑手的红围巾
   const daylight = createDaylight(THREE, { scene, BGU });
+  // 路尽头往上卷起来的大地（田野、树林、河湖、小镇）
+  const farLand = createFarLand(THREE, { scene, small: isSmallScreen });
   let sigOut = { hold: false, blackout: 0, shake: 0 };
   let sigCam = 0;
   let evPrev = false;
@@ -473,9 +477,12 @@ export async function createRoadScene3D(container, hooks = {}) {
     roadMat.map = seasonDry ? roadMapDry : roadMap;
     roadMat.roughnessMap = seasonDry ? roadRoughDry : roadRough;
     roadMat.color.set(seasonId === 'spring' ? '#c9ced4' : '#ffffff');   // 春天路面湿，偏暗
+    roadBaseColor.copy(roadMat.color);
     roadMat.needsUpdate = true;
     for (const m of vehicleSnowMats) m.visible = !seasonDry;
     lumps.mesh.material.color.set(LUMP_COLOR[seasonId] || LUMP_COLOR.winter);
+    { const lf = LEAF[seasonId] || LEAF.winter; leafU.uLeafDark.value.set(lf[0]); leafU.uLeafLit.value.set(lf[1]); leafU.uSnowOn.value = lf[2]; }
+    treeTops.mesh.geometry = seasonId === 'winter' ? branchGeo : leafyGeo;   // 冬天冷杉压雪，其他季节换成圆蓬蓬的阔叶树
     const MIST = { winter: ['#b8c8da', 1], spring: ['#a7b7b0', 0.9], summer: ['#c4875a', 0.45], autumn: ['#8f8378', 0.8] };
     const mc = MIST[seasonId] || MIST.winter;
     for (const m of mists) { m.material.color.set(mc[0]); m.userData.season = mc[1]; }
@@ -636,6 +643,7 @@ export async function createRoadScene3D(container, hooks = {}) {
           col += star * smoothstep(0.15, 0.5, h) * 0.5 * (1.0 - uDay);
           // 白天：太阳在身后偏左高处，那一侧的天更亮更暖；地平线一圈发白的光
           if (uDay > 0.0) {
+            col = mix(col, vec3(0.08, 0.17, 0.78), smoothstep(0.18, 0.75, h) * uDay * 0.75);   // 天顶的浓群青
             vec3 sunD = normalize(vec3(-0.45, 0.62, 0.64));
             float g = max(0.0, dot(vDir, sunD));
             col += vec3(1.0, 0.93, 0.8) * (pow(g, 6.0) * 0.32 + pow(g, 40.0) * 0.5) * uDay;
@@ -737,9 +745,49 @@ export async function createRoadScene3D(container, hooks = {}) {
     map: roadMap, roughnessMap: roadRough, roughness: 1.0, metalness: 0.0, color: '#ffffff',
   }));
   const road = new THREE.Mesh(roadGeo, roadMat);
+  const roadBaseColor = new THREE.Color('#ffffff');
+  // 白天的路面：晒褪色的浅色旧路（冬天是压实的雪路），保留裂缝和标线的明暗，不再是一大片黑沥青
+  const roadBleach = { uBleach: { value: 0 }, uBleachCol: { value: new THREE.Color('#d8cdb4') }, uVerge: { value: new THREE.Color('#4f8a2a') }, uVergeOn: { value: 1 }, uRoadScroll: null };
+  {
+    const prev = roadMat.onBeforeCompile;
+    roadMat.onBeforeCompile = (sh, r) => {
+      prev(sh, r);
+      Object.assign(sh.uniforms, roadBleach, { uRoadScroll: groundScroll });
+      sh.vertexShader = 'varying vec2 vRoadP; uniform float uRoadScroll;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadP = vec2(position.x, -position.z - uRoadScroll);');
+      sh.fragmentShader = 'uniform float uBleach, uVergeOn; uniform vec3 uBleachCol, uVerge; varying vec2 vRoadP;\n'
+        + 'float rvH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n'
+        + 'float rvN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rvH(i), rvH(i + vec2(1, 0)), f.x), mix(rvH(i + vec2(0, 1)), rvH(i + vec2(1, 1)), f.x), f.y); }\n'
+        + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float rl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 bleached = uBleachCol * (0.62 + 0.9 * rl);
+        bleached = mix(bleached, diffuseColor.rgb * 1.6, smoothstep(0.45, 0.7, max(diffuseColor.r, diffuseColor.g) - diffuseColor.b + rl * 0.3) * 0.6);   // 黄色标线留着
+        diffuseColor.rgb = mix(diffuseColor.rgb, bleached, uBleach);
+        // 路两边被草 / 雪吞掉：边沿参差不齐，偶尔有一块伸进路中间
+        float vn = rvN(vRoadP * vec2(0.9, 0.35)) * 0.9 + rvN(vRoadP * vec2(3.0, 1.4)) * 0.35;
+        float verge = smoothstep(1.3, 1.95, abs(vRoadP.x) + (vn - 0.6) * 1.1) * uVergeOn;
+        vec3 vc = uVerge * (0.82 + 0.3 * rvN(vRoadP * 1.7));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vc, verge);`);
+    };
+    const pk = roadMat.customProgramCacheKey?.bind(roadMat);
+    roadMat.customProgramCacheKey = () => (pk ? pk() : '') + '|bleach';
+  }
+  let horrorIndoor = false;   // 正在隧道里
+  const ROAD_BLEACH = { winter: '#cfd0e6', spring: '#a29e98', summer: '#b8ab92', autumn: '#ab9a80' };
   road.receiveShadow = true;
   scene.add(road);
 
+  // 地面起伏（草地也用同一个函数，让草根正好长在地面上）
+  const GROUND_GLSL = `uniform float uScroll; uniform float uDrift;
+        float gdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float gdNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(gdHash(i), gdHash(i + vec2(1, 0)), f.x), mix(gdHash(i + vec2(0, 1)), gdHash(i + vec2(1, 1)), f.x), f.y); }
+        float gdH(float x, float z) {
+          float side = smoothstep(${(ROAD_HALF + 7.0).toFixed(1)}, ${(ROAD_HALF + 20.0).toFixed(1)}, abs(x));   // 路肩十来米内是平地（路边摊、废车都摆在这），再往外才起雪丘
+          float zz = -z - uScroll;   // 沿路的世界坐标（uScroll = -carS）：雪丘固定在地上，车开过去它往后退
+          float h = gdNoise(vec2(x * 0.045, zz * 0.035)) * 3.2 + gdNoise(vec2(x * 0.16, zz * 0.12)) * 0.9 + gdNoise(vec2(x * 0.5, zz * 0.4)) * 0.18;
+          return h * side * uDrift;
+        }
+`;
   const groundGeo = new THREE.PlaneGeometry(520, ROAD_LEN, 96, 120);
   groundGeo.rotateX(-Math.PI / 2);
   groundGeo.translate(0, 0, -(ROAD_LEN / 2 - ROAD_BACK));
@@ -750,16 +798,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     groundMat.onBeforeCompile = (sh, r) => {
       prev(sh, r);
       sh.uniforms.uScroll = groundScroll; sh.uniforms.uDrift = groundDrift;
-      sh.vertexShader = `uniform float uScroll; uniform float uDrift;
-        float gdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float gdNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(gdHash(i), gdHash(i + vec2(1, 0)), f.x), mix(gdHash(i + vec2(0, 1)), gdHash(i + vec2(1, 1)), f.x), f.y); }
-        float gdH(float x, float z) {
-          float side = smoothstep(${(ROAD_HALF + 7.0).toFixed(1)}, ${(ROAD_HALF + 20.0).toFixed(1)}, abs(x));   // 路肩十来米内是平地（路边摊、废车都摆在这），再往外才起雪丘
-          float zz = z - uScroll;
-          float h = gdNoise(vec2(x * 0.045, zz * 0.035)) * 3.2 + gdNoise(vec2(x * 0.16, zz * 0.12)) * 0.9 + gdNoise(vec2(x * 0.5, zz * 0.4)) * 0.18;
-          return h * side * uDrift;
-        }
+      sh.vertexShader = GROUND_GLSL + `
       ` + sh.vertexShader
         .replace('#include <beginnormal_vertex>', `
           float gdE = 0.6;
@@ -774,6 +813,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   ground.position.y = -0.05;
   ground.receiveShadow = true;
   scene.add(ground);
+  // 公路两边的草地（冬天是结霜的芒草和冰晶）
+  const meadow = createMeadow(THREE, { scene, bendify, groundGLSL: GROUND_GLSL, groundUniforms: { uScroll: groundScroll, uDrift: groundDrift }, ROAD_HALF, small: isSmallScreen });
 
   // 冰桥区的桥面侧板（桥面下方是冰河）
   const deckGeo = new THREE.BoxGeometry(ROAD_HALF * 2 + 3, 1.4, ROAD_LEN, 1, 1, 120);
@@ -993,6 +1034,34 @@ export async function createRoadScene3D(container, hooks = {}) {
     merged.computeVertexNormals();
     return merged;
   })();
+  // 阔叶树冠（春夏秋用）：七八团不规则的叶簇堆成一棵圆蓬蓬的树，朝上的面亮、底下暗
+  const leafyGeo = (() => {
+    const parts = [];
+    const blobs = [[0, 5.6, 0, 2.3], [1.5, 5.0, 0.4, 1.6], [-1.4, 5.2, -0.3, 1.7], [0.3, 4.6, 1.5, 1.5], [-0.4, 4.8, -1.5, 1.5], [0.6, 7.0, -0.2, 1.6], [-0.7, 6.8, 0.6, 1.4], [0, 3.9, 0, 1.4]];
+    blobs.forEach(([x, y, z, r], i) => {
+      const g = new THREE.IcosahedronGeometry(r, 1);
+      const pos = g.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const px = pos.getX(k), py = pos.getY(k), pz = pos.getZ(k);
+        const j = 1 + 0.16 * Math.sin(px * 3.1 + i) * Math.cos(pz * 2.7 - i) + 0.08 * Math.sin(py * 5.3 + i * 2);
+        pos.setXYZ(k, px * j, py * j * 0.92, pz * j);
+      }
+      g.translate(x, y, z);
+      g.computeVertexNormals();
+      const n = g.attributes.normal, col = new Float32Array(pos.count * 3);
+      for (let k = 0; k < pos.count; k++) {
+        const up = Math.max(0, n.getY(k)) * 0.75 + Math.max(0, -n.getX(k) * 0.4 + n.getZ(k) * 0.3);
+        const v = 0.14 + 0.8 * Math.min(1, up);
+        col[k * 3] = v; col[k * 3 + 1] = v; col[k * 3 + 2] = v;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.deleteAttribute('uv');
+      parts.push(g.index ? g.toNonIndexed() : g);
+    });
+    const merged = BGU.mergeGeometries(parts);
+    merged.computeVertexNormals();
+    return merged;
+  })();
   const placeTree = (it) => {
     it.side = Math.random() < 0.5 ? -1 : 1;
     // 近处稀、远处密：大多数树在路肩外 6～30 米，形成一道林带
@@ -1004,6 +1073,22 @@ export async function createRoadScene3D(container, hooks = {}) {
   const trees = makeStrip({ geo: trunkGeo, mat: new THREE.MeshStandardMaterial({ color: '#2b2622', roughness: 1 }), count: 90, spacing: 5, place: placeTree });
   const treeTops = makeStrip({ geo: branchGeo, mat: new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.95 }), count: 90, spacing: 5, place: placeTree, castShadow: false });
   treeTops.items = trees.items;
+  // 树冠颜色跟季节走：冬天压雪，其他季节雪的部分换成向阳的亮绿 / 金黄（不然春夏也顶着雪）
+  const leafU = { uSnowOn: { value: 1 }, uLeafDark: { value: new THREE.Color('#1f4a2a') }, uLeafLit: { value: new THREE.Color('#5a9a38') } };
+  {
+    const m = treeTops.mesh.material, prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev?.(sh, r);
+      Object.assign(sh.uniforms, leafU);
+      sh.fragmentShader = 'uniform float uSnowOn; uniform vec3 uLeafDark, uLeafLit;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float snowK = smoothstep(0.35, 0.8, dot(diffuseColor.rgb, vec3(0.333)));
+        vec3 leaf = mix(uLeafDark, uLeafLit, snowK);
+        diffuseColor.rgb = mix(leaf, mix(uLeafDark, vec3(0.93, 0.95, 1.0), snowK), uSnowOn);`);
+    };
+    const pk = m.customProgramCacheKey?.bind(m);
+    m.customProgramCacheKey = () => (pk ? pk() : '') + '|leaf';
+  }
+  const LEAF = { winter: ['#1d4a3e', '#1d4a3e', 1], spring: ['#1f5a22', '#6cb03a', 0], summer: ['#245a1c', '#8ab83a', 0], autumn: ['#7a3a1a', '#e0902e', 0] };
 
   // 城市废墟楼群
   // 板楼：一个方体；塔楼：下部方体 + 收进去的顶部（都按 1×1×1 建，实例里再拉伸）
@@ -2123,10 +2208,12 @@ export async function createRoadScene3D(container, hooks = {}) {
     if (postFx) {
       const gb = SEASON_GRADE[seaNow.id] || SEASON_GRADE.winter;
       const dg = dayAmt;
+      const L = (a, b2) => a + (b2 - a) * dg;
       postFx.setGrade({ ...gb,
-        saturation: gb.saturation * (1 + 0.24 * dg), contrast: gb.contrast * (1 - 0.03 * dg),
-        vignette: gb.vignette * (1 - 0.5 * dg), bloom: gb.bloom * (1 - 0.4 * dg), bloomThreshold: 0.82 + 0.12 * dg,
-        grain: 0.035 * (1 - 0.6 * dg), exposure: gb.exposure * (1 - 0.06 * dg),
+        saturation: L(gb.saturation, 1.42), contrast: L(gb.contrast, 1.12),
+        vignette: L(gb.vignette, 0.26), bloom: L(gb.bloom, 0.32), bloomThreshold: L(0.82, 0.95),
+        grain: L(0.035, 0.012), exposure: L(gb.exposure, 1.0),
+        shadowTint: gb.shadowTint.map((v, i) => L(v, [0.36, 0.4, 0.84][i])), highTint: gb.highTint.map((v, i) => L(v, [0.6, 0.56, 0.47][i])),
         heat: seasonId === 'summer' ? Math.max(0, Math.min(1, (outT - 40) / 55)) : 0,
         frost: seasonId === 'winter' ? Math.max(0, Math.min(0.9, (-outT - 65) / 35)) : 0 });
     }
@@ -2148,7 +2235,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     if (evNow && !evPrev) clearHazards();
     evPrev = evNow;
     // 隧道里不下雪
-    { const indoor = !!o2.indoor; snowPoints.visible = !indoor; streaks.visible = !indoor; }
+    { const indoor = !!o2.indoor; horrorIndoor = indoor; snowPoints.visible = !indoor; streaks.visible = !indoor; }
     sigOut = {
       hold: o1.hold || o2.hold,
       limit: Math.min(o1.hold ? (o1.limit ?? 0) : Infinity, o2.hold ? (o2.limit ?? 0) : Infinity),
@@ -2320,6 +2407,13 @@ export async function createRoadScene3D(container, hooks = {}) {
     roadRough.offset.y = carS / TILE_LEN;
     snowMap.offset.y = carS / 12;
     groundScroll.value = -carS;
+    roadMat.color.copy(roadBaseColor);
+    roadBleach.uBleach.value = 0.6 * dayAmt * (flags.bridge === 1 ? 0.4 : 1);
+    roadBleach.uBleachCol.value.set(ROAD_BLEACH[seasonId] || ROAD_BLEACH.winter);
+    roadBleach.uVerge.value.set(meadow.look(seasonId).ground);
+    roadBleach.uVergeOn.value = flags.bridge === 1 || horrorIndoor ? 0 : 1;
+    moon.shadow.intensity = 1 - 0.42 * dayAmt;   // 白天的影子是透着天光的蓝紫色，不是死黑
+    meadow.update({ time, carS, carX, season: seasonId, wind: weather === 'blizzard_spike' ? 1.3 : weather === 'dust_wind' ? 1.1 : 0.6, show: flags.bridge === 1 || tv.groundY < -1 || horrorIndoor ? 0 : 1, dayAmt });
     if (sandMap) sandMap.offset.y = snowMap.offset.y;
     if (thawMap) thawMap.offset.y = snowMap.offset.y;
     deck.visible = flags.bridge === 1;
@@ -2329,7 +2423,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     barriers.enabled = flags.barriers === 1;
     barrierSnow.enabled = flags.barriers === 1 && !seasonDry;
     rails.enabled = pylons.enabled = flags.bridge === 1;
-    lumps.enabled = flags.bridge !== 1;
+    lumps.enabled = flags.bridge !== 1 && seasonId === 'winter';   // 只有冬天路边才有雪堆
     trees.enabled = treeTops.enabled = flags.trees === 1;
     buildings.enabled = towers.enabled = flags.buildings === 1;
     wrecks.enabled = wreckTops.enabled = true;
@@ -2597,7 +2691,14 @@ export async function createRoadScene3D(container, hooks = {}) {
     bentPoint(carX * 0.85, (vehicle.two ? 1.0 : vehicle.H * 0.45) + sigCam * 1.4, -lookAhead, tmpA);
     tmpA.x = carX * 0.85 + (tmpA.x - carX * 0.85) * 0.6;
     // 白天镜头抬一点：多留天空和远处的方舟城（视频里那种「人很小、天地很大」）
-    if (!stage.isActive()) tmpA.y += 1.25 * dayAmt * (1 - sigCam);
+    // 贴地广角：镜头压低、退后一点，人在画面里小，天地大（参考视频的机位）
+    if (!stage.isActive() && nTr === 0) {
+      const lowCam = dayAmt * (1 - sigCam);
+      camera.position.y -= 0.85 * lowCam;
+      camera.position.z += 2.2 * lowCam;
+      tmpA.y += 3.4 * lowCam;
+      tmpA.z -= 22 * lowCam;
+    }
     // 发车的头几秒：从高处俯瞰远处的方舟城，慢慢落到车后
     if (revealT > 0 && !stage.isActive()) {
       revealT = Math.max(0, revealT - dt);
@@ -2607,7 +2708,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     }
     camera.lookAt(tmpA);
     camera.rotateZ((carVX * -0.006) + (vehicle.two ? vg.rotation.z * 0.15 : 0));
-    const fovTarget = 56 + Math.min(1, speedMs / 45) * 9 + boostAmt * 9;
+    const fovTarget = 56 + Math.min(1, speedMs / 45) * 9 + boostAmt * 9 + (stage.isActive() ? 0 : 9 * dayAmt);
     camFov = smooth(camFov, fovTarget, 2.5, dt);
     camera.fov = camFov;
     camera.updateProjectionMatrix();
@@ -2631,12 +2732,20 @@ export async function createRoadScene3D(container, hooks = {}) {
         const vp = vehicle.group.position;
         rider = { x: vp.x + riderXRel + 0.06, y: vp.y + riderTopRel - 0.5, z: vp.z + 0.22 };   // 脖子后面
       }
-      daylight.update({ camera, heading, time, dayAmt, tv, km: drive.displayKm ?? run?.km ?? 0, speedMs, rider, overcast: weather === 'blizzard_spike' || weather === 'thunder_rain' ? 1 : 0 });
+      daylight.update({ camera, heading, time, dayAmt, tv, km: drive.displayKm ?? run?.km ?? 0, speedMs, rider, overcast: weather === 'blizzard_spike' || weather === 'thunder_rain' ? 1 : 0, visibleArk: false });
+      farLand.update({ camera, heading, carS, season: seasonId, dayAmt, tv, show: 1 });
+      skylineMat.opacity = 1 - 0.9 * dayAmt; skylineFar.material.opacity = 0.8 * (1 - 0.9 * dayAmt);
     }
     skyline.position.x = camera.position.x; skyline.position.z = camera.position.z;
     skylineFar.position.x = camera.position.x; skylineFar.position.z = camera.position.z;
 
-    if (postFx && qual.level < 3) postFx.render(dt, time); else renderer.render(scene, camera);
+    if (postFx && qual.level < 3) {
+      // 速度模糊跟车速走；停车、看摊、打架时关掉
+      vg.getWorldPosition(tmpB); tmpB.y += vehicle.two ? 1.0 : vehicle.H * 0.5; tmpB.project(camera);
+      const blurAmt = stage.isActive() ? 0 : Math.max(0, Math.min(1, (speedMs - 6) / 26)) * (0.075 + boostAmt * 0.04);
+      postFx.setBlur?.(blurAmt, (tmpB.x + 1) / 2, (tmpB.y + 1) / 2);
+      postFx.render(dt, time);
+    } else renderer.render(scene, camera);
     watchQuality(dt);
     const cost = performance.now() - tStart;
     perf.frames += 1;

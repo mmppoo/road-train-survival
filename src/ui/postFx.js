@@ -15,6 +15,9 @@ const GRADE_SHADER = {
     uHeat: { value: 0 },            // 热浪扭曲强度（酷暑）
     uFrost: { value: 0 },           // 画面四周的霜（极寒）
     uAspect: { value: 1 },
+    uBlur: { value: 0 },            // 速度模糊（骑手周围保持清晰）
+    uRider: { value: null },
+    uTaps: { value: 8 },            // 模糊采样次数（手机上 5 次）
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -23,6 +26,7 @@ const GRADE_SHADER = {
     uniform sampler2D tDiffuse;
     uniform float uTime, uContrast, uSaturation, uVignette, uGrain, uHeat, uFrost, uAspect;
     uniform vec3 uShadowTint, uHighTint;
+    uniform float uBlur, uTaps; uniform vec2 uRider;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -36,7 +40,21 @@ const GRADE_SHADER = {
         uv.x += w * 0.006 * uHeat * band;
         uv.y += (noise(vec2(uv.x * 9.0 + 3.0, uv.y * 30.0 - uTime * 1.7)) - 0.5) * 0.004 * uHeat * band;
       }
-      vec3 c = texture2D(tDiffuse, uv).rgb;
+      vec3 c;
+      // 速度模糊：从画面中心往外拉的放射状拖影；骑手那一团保持清晰，越靠画面边缘拖得越长
+      vec2 dir = uv - vec2(0.5, 0.56);
+      float rd = length((uv - uRider) * vec2(uAspect, 1.0));
+      // 只糊近处的地面和两侧，远景（天、远方大地）保持清楚
+      float near = max(smoothstep(0.62, 0.22, uv.y), smoothstep(0.3, 0.5, abs(uv.x - 0.5)) * smoothstep(0.85, 0.45, uv.y));
+      float amt = uBlur * near * smoothstep(0.1, 0.32, rd) * smoothstep(0.05, 0.6, length(dir * vec2(uAspect, 1.0)));
+      if (amt > 0.0008) {
+        float j = hash(uv * 911.0 + fract(uTime) * 61.0);
+        c = vec3(0.0);
+        for (int i = 0; i < 8; i++) { if (float(i) >= uTaps) break; float t = (float(i) + j) / uTaps; c += texture2D(tDiffuse, uv - dir * amt * t).rgb; }
+        c /= uTaps;
+      } else {
+        c = texture2D(tDiffuse, uv).rgb;
+      }
       // 对比度（围绕中灰）
       c = (c - 0.5) * uContrast + 0.5;
       // 饱和度
@@ -89,6 +107,8 @@ export async function createPostFx(THREE, renderer, scene, camera, { small = fal
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const shader = { ...GRADE_SHADER, uniforms: THREE.UniformsUtils.clone(GRADE_SHADER.uniforms) };
+  shader.uniforms.uRider.value = new THREE.Vector2(0.5, 0.35);
+  shader.uniforms.uTaps.value = small ? 5 : 8;
   shader.uniforms.uShadowTint.value = new THREE.Color(0.46, 0.5, 0.58);
   shader.uniforms.uHighTint.value = new THREE.Color(0.56, 0.52, 0.46);
   const grade = new ShaderPass(shader);
@@ -134,5 +154,7 @@ export async function createPostFx(THREE, renderer, scene, camera, { small = fal
   }
   // 手机吃不消时：关掉辉光（调色和暗角保留）
   function setLite(on) { bloom.enabled = !on; }
-  return { render, setSize, setGrade, setLite, composer, dispose() { composer.dispose?.(); rt.dispose(); } };
+  // 速度模糊：amount 0～0.1，rider 是骑手在画面上的位置（0～1，左下为原点）
+  function setBlur(amount, rx, ry) { grade.uniforms.uBlur.value = amount; grade.uniforms.uRider.value.set(rx, ry); }
+  return { render, setSize, setGrade, setLite, setBlur, composer, dispose() { composer.dispose?.(); rt.dispose(); } };
 }
