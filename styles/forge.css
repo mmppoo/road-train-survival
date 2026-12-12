@@ -2478,3 +2478,6 @@ body.font-large .pick-row .pick-desc { font-size: 13px; }
 .lb-rule.st-true { border-left-color: var(--green); } .lb-rule.st-true .lb-rule-st { color: var(--green-hi); }
 .lb-rule.st-half { border-left-color: var(--amber); } .lb-rule.st-half .lb-rule-st { color: var(--amber-hi); }
 .lb-rule.st-false { border-left-color: var(--red); } .lb-rule.st-false .lb-rule-text { color: var(--tx-3); text-decoration: line-through; } .lb-rule.st-false .lb-rule-st { color: var(--red-hi); }
+/* 3D 画面还没加载好或跑不动时：上方显示座驾写真，不显示旧的像素公路 */
+.viewport-wrap.live-road.no3d .viewport-art-img { opacity: 1; }
+.viewport-wrap.live-road.no3d .viewport-scrim { opacity: .55; }

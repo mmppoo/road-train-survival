@@ -73,8 +73,13 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         return res;
       },
     }))
-    .then((sc) => { scene3d = sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun); } })
-    .catch((err) => { console.warn('3D 公路画面加载失败，改用 2D 画面：', err); scene3d = null; });
+    .then((sc) => { scene3d = sc; scene3dFailed = !sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun); } })
+    .catch((err) => { console.warn('3D 公路画面加载失败，改用座驾写真：', err); scene3d = null; scene3dFailed = true; });
+  let scene3dFailed = false;
+  let scene3dErrors = 0;
+  // 3D 还没加载好、或者这台手机跑不动 3D 时：上方显示座驾写真照片（不再画旧的像素公路）
+  const vpWrapEl = canvas.closest('.viewport-wrap');
+  const setNo3d = (on) => { if (vpWrapEl && vpWrapEl.classList.contains('no3d') !== on) vpWrapEl.classList.toggle('no3d', on); };
 
   // 驾驶时按住画面左右拖动转向（手指横向位置 = 车在路上的横向位置）
   let steering = false;
@@ -1008,8 +1013,9 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     // 决定是否渲染全屏 60fps 动态公路场景
     const renderLiveRoad = !isPrep && visualMode === 'live';
     // 战斗时顶部画面会收成一条状态栏，3D 不再渲染
-    const use3d = !!scene3d && renderLiveRoad && !currentRun.activeCombat && !document.hidden && !suspended;
+    const use3d = !!scene3d && renderLiveRoad && !document.hidden && !suspended;
     if (scene3d) scene3d.setActive(use3d);
+    setNo3d(renderLiveRoad && !scene3d);
 
     if (use3d) {
       const desired3d = driveState.driving
@@ -1021,12 +1027,16 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         scene3d.frame(dt, { run: currentRun, drive: driveState, stats, vehicleDirty });
         vehicleDirty = false;
       } catch (err) {
-        // 3D 出错就关掉它，下一帧起退回 2D 画面，不让顶部画面卡死
-        console.warn('3D 公路画面出错，已退回 2D 画面：', err);
-        try { scene3d.setActive(false); scene3d.canvas.remove(); } catch (e) { /* 忽略 */ }
-        scene3d = null;
+        // 3D 出错：先关掉后期特效和投影再试；连续出错三次才放弃，改显示座驾写真
+        scene3dErrors += 1;
+        console.warn(`3D 公路画面出错（第 ${scene3dErrors} 次）：`, err);
+        if (scene3dErrors < 3) { try { scene3d.safeMode?.(); } catch (e) { /* 忽略 */ } }
+        else {
+          try { scene3d.setActive(false); scene3d.canvas.remove(); } catch (e) { /* 忽略 */ }
+          scene3d = null; scene3dFailed = true;
+        }
       }
-    } else if (renderLiveRoad) {
+    } else if (renderLiveRoad && !renderLiveRoad) {   // 旧的像素公路画法已停用（3D 不可用时显示座驾写真）
       // 平滑逼近目标速度
       const desired = driveState.driving
         ? driveState.targetSpeedKmh * (driveState.boosting ? 1.58 : 1.0)

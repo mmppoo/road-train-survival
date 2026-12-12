@@ -2586,6 +2586,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     getPaceFactor: () => paceFactor,
     isOffroad: () => offroad > 0.5,
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
+    // 出错后的保底：关后期、关投影、最低清晰度
+    safeMode() { qual.level = 3; applyQuality(); renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } }); },
     debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
     setEncounter(enc) { stage.set(enc); },
     burstEncounter(which, kind) { stage.burst?.(which, kind); },
