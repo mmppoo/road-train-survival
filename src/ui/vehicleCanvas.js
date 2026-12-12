@@ -1195,7 +1195,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     setEncounter: (enc) => { if (scene3d) scene3d.setEncounter(enc); },
     projectEncounter: (which) => (scene3d ? scene3d.projectEncounter(which) : null),
     burstEncounter: (which, kind) => { if (scene3d) scene3d.burstEncounter?.(which, kind); },
-    preloadEncounter: () => (scene3d ? scene3d.preloadEncounter() : null),
+    preloadEncounter: (kinds) => (scene3d ? scene3d.preloadEncounter(kinds) : null),
     floatAt: (text, color, nx, ny) => addFloatText(text, color, nx * W, ny * H),
   };
 }

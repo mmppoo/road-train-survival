@@ -19,10 +19,17 @@ export function createEncounterStage(THREE, scene, camera) {
         import('./heroGlb.js?v=131'),       // 精细人物（Tripo 模型 + 借用程序化动作），没加载好时自动退回程序化人物
         import('./roadsideProps.js?v=131'),
         import('./eventProps.js?v=131'),
-      ]).then(async ([c, h, p, e]) => { await Promise.all([h.preloadHero?.(THREE), c.preloadCreatures?.()]); mods = { c, h, p, e }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
+      ]).then(async ([c, h, p, e]) => { await h.preloadHero?.(THREE); mods = { c, h, p, e }; }).catch((e) => { console.warn('遭遇模型加载失败：', e); });
     }
     return loading;
   };
+  // 预加载：kinds 是这一段路会碰到的怪物 / 摊主种类（不传 = 全部，只给检查页用）
+  const preload = (kinds) => load().then(() => mods?.c.preloadCreatures?.(kinds));
+  // 路边摊：镜头（x≈5.7）到摊位（x≈7.6）之间那片路肩不能有东西挡着
+  const SHOP_CLEAR = { x0: 5.2, x1: 11, z0: SHOP_POS.z - 4.5, z1: -4.5 };
+  const clearBox = () => (enc && enc.kind === 'shop' ? SHOP_CLEAR : null);
+  // 精细模型还没下载好时先用程序化模型；下载好之后下一次换上
+  const stale = (o, kind) => o && o.kind === kind && !o.api.hd && mods.c.hasCreature?.(kind);
 
   // —— 命中特效：雪屑、冰碴、火星从命中点崩出来（一个粒子池，加色混合） ——
   const FX_N = 260;
@@ -173,8 +180,9 @@ export function createEncounterStage(THREE, scene, camera) {
   }
   function ensureCreature(kind) {
     if (!mods) return null;
-    if (creature && creature.kind === kind) return creature;
+    if (creature && creature.kind === kind && !stale(creature, kind)) return creature;
     clearObj(creature);
+    if (!mods.c.hasCreature?.(kind)) mods.c.preloadCreatures?.([kind]);
     const api = mods.c.buildCreature(THREE, kind);
     shadowify(api.group);
     // 量一下体型（此时还在原点、没转向）：出招前扑时按半身长留出空隙，免得大块头扑进人物身体里
@@ -196,8 +204,9 @@ export function createEncounterStage(THREE, scene, camera) {
   }
   function ensureMerchant(kind) {
     if (!mods || !kind) { clearObj(merchant); merchant = null; return null; }
-    if (merchant && merchant.kind === kind) return merchant;
+    if (merchant && merchant.kind === kind && !stale(merchant, kind)) return merchant;
     clearObj(merchant);
+    if (!mods.c.hasCreature?.(kind)) mods.c.preloadCreatures?.([kind]);
     const api = mods.c.buildCreature(THREE, kind);
     shadowify(api.group);
     scene.add(api.group);
@@ -408,5 +417,5 @@ export function createEncounterStage(THREE, scene, camera) {
     return { x: tmp.x * 0.5 + 0.5, y: -tmp.y * 0.5 + 0.5 };
   }
 
-  return { set, update, applyCamera, project, isActive: () => !!enc, preload: load, carZTarget: () => wantCarZ, burst };
+  return { set, update, applyCamera, project, isActive: () => !!enc, preload, carZTarget: () => wantCarZ, clearBox, burst };
 }

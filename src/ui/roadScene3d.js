@@ -643,6 +643,7 @@ export async function createRoadScene3D(container, hooks = {}) {
   const v3 = new THREE.Vector3();
   const sc = new THREE.Vector3();
 
+  let stripClearBox = null;   // { x0, x1, z0, z1 }：这块地方的路边杂物暂时不画
   function updateStrip(strip, carS) {
     const { mesh, items } = strip;
     if (!strip.enabled) { mesh.visible = false; for (const e of strip.extra) e.visible = false; return; }
@@ -658,7 +659,10 @@ export async function createRoadScene3D(container, hooks = {}) {
       eul.set(0, it.rot, 0);
       q.setFromEuler(eul);
       v3.set(it.x, it.y, z);
-      sc.set(it.sx, it.sy, it.sz);
+      // 路边摊停靠时，镜头和摊位之间的路肩杂物（雪堆、废车、路灯）先收起来，免得挡住摊主
+      const cb = strip.noClear ? null : stripClearBox;
+      if (cb && it.x > cb.x0 && it.x < cb.x1 && z > cb.z0 && z < cb.z1) sc.set(0, 0, 0);
+      else sc.set(it.sx, it.sy, it.sz);
       m4.compose(v3, q, sc);
       mesh.setMatrixAt(it.idx, m4);
     }
@@ -732,6 +736,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     it.x = it.side * (ROAD_HALF + 1.2);
   };
   const rails = makeStrip({ geo: railGeo, mat: new THREE.MeshStandardMaterial({ color: '#3d6b8f', roughness: 0.4, metalness: 0.7 }), count: 76, spacing: 3.0, place: placeRail, wear: { grime: 0.4, rust: 0.5, scale: 3 } });
+  rails.noClear = true;   // 桥边护栏不能收：收了就是个缺口
   const pylonGeo = new THREE.BoxGeometry(1.2, 46, 1.6);
   pylonGeo.translate(0, 23 - 9, 0);
   const placePylon = (it) => {
@@ -1869,6 +1874,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     trees.enabled = treeTops.enabled = flags.trees === 1;
     buildings.enabled = flags.buildings === 1;
     wrecks.enabled = wreckTops.enabled = wreckSnow.enabled = true;
+    stripClearBox = stage.clearBox?.() || null;
     for (const st of strips) updateStrip(st, carS);
     poleHeads.mesh.material.emissive.copy(themeCur.lampColor);
     buildings.mesh.material.emissiveIntensity = 0.6 + Math.sin(time * 0.3) * 0.05;
@@ -2183,6 +2189,6 @@ export async function createRoadScene3D(container, hooks = {}) {
     setEncounter(enc) { stage.set(enc); },
     burstEncounter(which, kind) { stage.burst?.(which, kind); },
     projectEncounter(which) { return stage.project(which); },
-    preloadEncounter() { return stage.preload(); },
+    preloadEncounter(kinds) { return stage.preload(kinds); },
   };
 }

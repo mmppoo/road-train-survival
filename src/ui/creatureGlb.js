@@ -33,20 +33,36 @@ const HD = {
 // 只启用磁盘上已经有模型的种类（下面 preload 时按实际加载结果决定）
 
 const templates = {};
-let loading = null;
-
-export function preloadCreatures() {
-  if (!loading) {
-    loading = Promise.all([
+let libs = null;
+const kindLoads = {};
+/**
+ * 按种类加载精细模型。手机上不能一次把十几个模型（每个 1.5～3MB、带 2K 贴图）全塞进显存，
+ * 所以只加载这一段路真会碰到的怪物和摊主；不传 kinds 时（检查页）才全部加载。
+ */
+export function preloadCreatures(kinds = Object.keys(HD)) {
+  if (!libs) {
+    libs = Promise.all([
       import('../../vendor/three/addons/loaders/GLTFLoader.js'),
       import('../../vendor/three/addons/utils/SkeletonUtils.js?v=131'),
-    ]).then(([{ GLTFLoader }, SU]) => Promise.all(Object.entries(HD).map(([kind, d]) => d.humanoid ? preloadHumanoid(kind) : new Promise((res) => {
-      new GLTFLoader().load(new URL(d.url, import.meta.url).href,
-        (g) => { templates[kind] = { scene: g.scene, SU }; res(true); },
-        undefined, () => res(false));   // 没有这个文件：用程序化模型
-    })))).catch((e) => { console.warn('精细怪物加载失败：', e); });
+    ]);
   }
-  return loading;
+  return Promise.all(kinds.filter((k) => HD[k]).map((kind) => {
+    if (!kindLoads[kind]) {
+      const d = HD[kind];
+      kindLoads[kind] = libs.then(([{ GLTFLoader }, SU]) => (d.humanoid ? preloadHumanoid(kind) : new Promise((res) => {
+        new GLTFLoader().load(new URL(d.url, import.meta.url).href,
+          (g) => { templates[kind] = { scene: g.scene, SU }; res(true); },
+          undefined, () => res(false));   // 没有这个文件：用程序化模型
+      }))).catch((e) => { console.warn('精细怪物加载失败：', kind, e); return false; });
+    }
+    return kindLoads[kind];
+  }));
+}
+/** 这个种类的精细模型已经能用了吗（还没加载好时先用程序化模型顶上） */
+export function hasCreature(kind) {
+  const d = HD[kind];
+  if (!d) return false;
+  return d.humanoid ? hasHumanoid(kind) : !!templates[kind];
 }
 
 const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };

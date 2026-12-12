@@ -11,6 +11,7 @@ import {
 } from '../engine/heroEngine.js?v=131';
 import {
   HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
+  ROAD_MONSTERS, ROADSIDE_SHOPS,
 } from '../data/heroItems.js?v=131';
 import { VEHICLE_CATALOG } from '../data/catalog.js?v=131';
 import { computeVehicleStats } from '../engine/gameEngine.js?v=131';
@@ -121,7 +122,13 @@ export function createEncounterUI(ctx) {
       j.encounters = list.slice();
     }
     j.encounter = null;
-    renderer.preloadEncounter?.();
+    // 只预载这一段路会碰到的怪物和摊主（手机显存有限，不能一次全加载）
+    const kinds = [];
+    for (const e of j.encounters) {
+      if (e.kind === 'monster') kinds.push(ROAD_MONSTERS.find((m) => m.id === e.id)?.model);
+      else if (e.kind === 'shop') kinds.push(ROADSIDE_SHOPS.find((x) => x.id === e.id)?.merchant);
+    }
+    renderer.preloadEncounter?.(kinds.filter(Boolean));
   }
   /** 行驶中每帧调用：到了遭遇点就停车，返回 true 表示现在停着 */
   function maybeTrigger(j) {
