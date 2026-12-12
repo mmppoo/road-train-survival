@@ -5,9 +5,9 @@
 // 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
-import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=132';
-import { normalizeLobby, convoyActive, lobbyReact } from './lobbyChat.js?v=132';
-import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=132';
+import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=133';
+import { normalizeLobby, convoyActive, lobbyReact, ruleVerify } from './lobbyChat.js?v=133';
+import { seasonOfDay, seasonBaseTemp, seasonDaily, seasonDef, ZONE_COLD_OFFSET, ZONE_HOT_OFFSET, TEMP_MIN, TEMP_MAX } from './seasons.js?v=133';
 import {
   SCENE_ASSETS,
   HIGHWAY_ZONES,
@@ -44,7 +44,7 @@ import {
   PREP_FLASH_DEALS,
   ROGUELITE_RELICS,
   RUN_BOUNTIES_DEF,
-} from '../data/catalog.js?v=132';
+} from '../data/catalog.js?v=133';
 import {
   PLAYER_MIRRORS,
   WRECK_NOTES,
@@ -56,8 +56,8 @@ import {
   buildMirrorEncounterEvent,
   buildWreckEvent,
   buildMonsterEncounterEvent,
-} from '../data/events.js?v=132';
-import { getNextStoryArcEvent } from '../data/storyArcs.js?v=132';
+} from '../data/events.js?v=133';
+import { getNextStoryArcEvent } from '../data/storyArcs.js?v=133';
 import {
   WORLD_CHRONICLE,
   GLOBAL_CHAT_STAGES,
@@ -65,18 +65,18 @@ import {
   FACTION_LEADERS,
   DUNGEON_DIFFICULTIES,
   DUNGEON_CATALOG,
-} from '../data/worldContent.js?v=132';
-import { DUNGEONS_55 } from '../data/dungeons55.js?v=132';
-import { getNextSagaChapter } from '../data/stories100.js?v=132';
-import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=132';
-import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=132';
+} from '../data/worldContent.js?v=133';
+import { DUNGEONS_55 } from '../data/dungeons55.js?v=133';
+import { getNextSagaChapter } from '../data/stories100.js?v=133';
+import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=133';
+import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=133';
 import {
   ALL_WORLD_NPCS,
   recordWorldEvent,
   pushReactiveBanterThread,
   sendGlobalFreeText,
   sendNpcFreeText,
-} from './worldSocialEngine.js?v=132';
+} from './worldSocialEngine.js?v=133';
 
 export const TARGET_SANCTUARY_KM = 1000;
 export const EVOLVE_SCRAP_COST = 45;
@@ -1526,16 +1526,87 @@ export function applyRedLight(run, meta, { ran = false, count = 0 } = {}, rnd = 
     run.redLights.ran += 1;
     run.lastDamageSource = 'road';
     lobbyReact(run, 'red_run');
+    const rn = ruleVerify(run, 'r_ran', 'true', '你闯过一次。后座多了一个人，吃掉了一份口粮。');
     pushLog(run, `[路口] 闯了红灯。车甲 -${dmg}，士气 -12${ate ? '，后座少了一份口粮' : ''}。`);
-    return { text: `闯红灯 · 车甲 -${dmg} 士气 -12${ate ? ' · 后座少了一份口粮' : ''}`, dmg, marked: true };
+    return { text: `闯红灯 · 车甲 -${dmg} 士气 -12${ate ? ' · 后座少了一份口粮' : ''}`, dmg, marked: true, rule: rn };
   }
   run.redLights.waited += 1;
   lobbyReact(run, 'red_wait', { count });
+  const rA = ruleVerify(run, 'r_red', 'true', '你停在线后面等完了，它们没有碰你。');
+  const rB = run.stance === 'stealth' ? ruleVerify(run, 'f_engine', 'false', '你熄了灯，它们照样一个个回头看你。') : '';
+  const rn = rB || rA;
   const r = rnd();
-  if (r < 0.22) { run.bioCrystals = (run.bioCrystals || 0) + 1; return { text: '绿灯了。斑马线上留下一枚还温热的晶核', gift: 'bioCrystals' }; }
-  if (r < 0.42) { const s = 6 + Math.floor(rnd() * 8); run.scrap = (run.scrap || 0) + s; return { text: `绿灯了。斑马线上多了一堆废铁 +${s}`, gift: 'scrap' }; }
+  if (r < 0.22) { run.bioCrystals = (run.bioCrystals || 0) + 1; return { text: '绿灯了。斑马线上留下一枚还温热的晶核', gift: 'bioCrystals', rule: rn }; }
+  if (r < 0.42) { const s = 6 + Math.floor(rnd() * 8); run.scrap = (run.scrap || 0) + s; return { text: `绿灯了。斑马线上多了一堆废铁 +${s}`, gift: 'scrap', rule: rn }; }
   run.morale = Math.min(100, (run.morale || 0) + 2);
-  return { text: '绿灯了。它们过去了' };
+  return { text: '绿灯了。它们过去了', rule: rn };
+}
+
+/**
+ * 公路怪事的结算。
+ * hitch_stop：停车载了招手的人——四成是真人（冻僵的老人，下车时塞给你晶核），六成「不是人」（被标记、掉士气、少一份口粮）。
+ * hitch_pass：开过去了——三成那是个真人，第二天频道里有人说他冻死在原地（士气 -4）。
+ * mirror_block / mirror_hit：在镜像车旁边踩了刹车，它并到前面停下，你撞上去它就不见了。
+ * mirror_pass：保持车速，它开进了雾里。
+ */
+export function applyRoadHorror(run, meta, kind, rnd = Math.random) {
+  if (!run) return { text: '' };
+  if (!run.redLights) run.redLights = { ran: 0, waited: 0 };
+  const zi = Math.max(0, HIGHWAY_ZONES.findIndex((x) => (run.km || 0) < x.kmEnd));
+  if (kind === 'hitch_stop') {
+    run.redLights.hitch = (run.redLights.hitch || 0) + 1;
+    if (rnd() < 0.4) {
+      run.morale = Math.min(100, (run.morale || 0) + 8);
+      run.bioCrystals = (run.bioCrystals || 0) + 1;
+      if (run.rep) run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + 5);
+      lobbyReact(run, 'hitch_real');
+      const rn = ruleVerify(run, 'r_hitch', 'half', '你停过一次，上来的是个真人。');
+      pushLog(run, '[路边] 停车载了招手的人。是个真人，冻僵的老人，到服务区下车时塞给你一颗晶核。');
+      return { text: '是个真人 · 晶核 +1 士气 +8', real: true, rule: rn };
+    }
+    const dmg = 8 + zi * 4;
+    run.armor = Math.max(1, (run.armor || 0) - dmg);
+    run.morale = Math.max(0, (run.morale || 0) - 10);
+    run.food = Math.max(0, (run.food || 0) - 1);
+    run.otherworldMark = Math.max(run.otherworldMark || 0, 2);
+    lobbyReact(run, 'hitch_it');
+    const prev = run.lobby?.rules?.r_hitch?.status;
+    const rn = ruleVerify(run, 'r_hitch', prev === 'half' ? 'half' : 'true', prev === 'half' ? '真人和「它」你都遇到过。' : '你停过一次，上来的不是人。');
+    pushLog(run, '[路边] 停车载了招手的人。上车的不是人，它在后座坐了一路，下车时没开门。');
+    return { text: `上车的不是人 · 车甲 -${dmg} 士气 -10`, it: true, bad: true, rule: rn };
+  }
+  if (kind === 'hitch_pass') {
+    if (rnd() < 0.3) { run.morale = Math.max(0, (run.morale || 0) - 4); lobbyReact(run, 'hitch_froze'); }
+    return { text: '' };
+  }
+  if (kind === 'mirror_block') return { text: '它并到你前面了', bad: true };
+  if (kind === 'mirror_hit') {
+    const dmg = 12 + zi * 5;
+    run.armor = Math.max(1, (run.armor || 0) - dmg);
+    run.morale = Math.max(0, (run.morale || 0) - 8);
+    run.lastDamageSource = 'road';
+    lobbyReact(run, 'mirror_hit');
+    const rn = ruleVerify(run, 'f_mirror', 'false', '你在它旁边踩了刹车，它并到前面停下，你撞了上去。') || ruleVerify(run, 'r_mirror', 'true', '你减速了，它就来逼停你。');
+    pushLog(run, `[路上] 那辆和你一模一样的车停在你前面。撞上去的时候，它不见了。车甲 -${dmg}。`);
+    return { text: `撞上去，它不见了 · 车甲 -${dmg}`, bad: true, rule: rn };
+  }
+  if (kind === 'mirror_pass') { lobbyReact(run, 'mirror_pass'); return { text: '它开进了雾里', rule: ruleVerify(run, 'r_mirror', 'true', '你没减速，它自己开进了雾里。') }; }
+  // 绿灯后的落在后面的那一个
+  if (kind === 'straggler_hit') {
+    const dmg = 10 + zi * 5;
+    run.armor = Math.max(1, (run.armor || 0) - dmg);
+    run.morale = Math.max(0, (run.morale || 0) - 10);
+    run.otherworldMark = Math.max(run.otherworldMark || 0, 1);
+    run.lastDamageSource = 'road';
+    lobbyReact(run, 'straggler');
+    const r1 = ruleVerify(run, 'r_three', 'true', '绿灯一亮你就走了，撞上了最后一个还没过完的。');
+    const r2 = ruleVerify(run, 'f_green', 'false', '绿灯一亮就走，你撞上了最后一个。');
+    const rn = r1 || r2;
+    pushLog(run, `[路口] 绿灯刚亮就走，撞上了最后一个还没过完的。车甲 -${dmg}，士气 -10。`);
+    return { text: `撞上了最后一个 · 车甲 -${dmg} 士气 -10`, bad: true, rule: rn };
+  }
+  if (kind === 'straggler_waited') return { text: '最后一个慢慢走了过去', rule: ruleVerify(run, 'r_three', 'true', '绿灯亮了你多等了几秒，最后一个从你车前走过去了。') };
+  return { text: '' };
 }
 
 /** 一段路开完：零失误有奖励。返回给到站结算卡看的一句话。 */

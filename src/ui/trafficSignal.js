@@ -42,7 +42,7 @@ export function createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HAL
 
   let sig = null;           // 当前路口
   let legTimer = -1;        // 这段路还有几秒出路口（-1 = 这段没有）
-  let forceRed = null;
+  let forceRed = null, forceStr;
 
   // ---------- 异界之物 ----------
   function limb(len, r0, r1, m) {
@@ -194,10 +194,11 @@ export function createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HAL
 
   return {
     active: () => !!sig,
+    legPlanned: () => legTimer > 0,
     state: () => sig && { phase: sig.phase, s: sig.s, z: sig.g.position.z, crossers: sig.crossers.length, queue: sig.queue.length, stopped: sig.stopped, ran: sig.ran, dead: sig.dead },
     resetForLeg() { removeSignal(); legTimer = Math.random() < 0.5 ? rand(6, 16) : -1; },
     clear() { removeSignal(); legTimer = -1; },
-    forceNext(sec = 1, red = true) { legTimer = sec; forceRed = red; },     // 检查页用
+    forceNext(sec = 1, red = true, straggler) { legTimer = sec; forceRed = red; forceStr = straggler; },     // 检查页用
     /**
      * 每帧调用。返回 { hold: 车速要被压到 0, blackout: 车灯熄灭的程度, shake }。
      * ctx: { dt, t, carS, carX, speedMs, thr, driving, carHalfL, legRemainKm, busy }
@@ -208,7 +209,7 @@ export function createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HAL
       if (!driving) { if (sig) removeSignal(); return out; }
       if (!sig && legTimer > 0 && !ctx.busy && (ctx.legRemainKm || 0) > 1.2) {
         legTimer -= dt;
-        if (legTimer <= 0) { legTimer = -1; sig = buildSignal(carS + 175, forceRed ?? Math.random() < 0.85); forceRed = null; setLamp('green'); }
+        if (legTimer <= 0) { legTimer = -1; sig = buildSignal(carS + 175, forceRed ?? Math.random() < 0.85); forceRed = null; if (forceStr !== undefined) { sig.forceStraggler = forceStr; forceStr = undefined; } setLamp('green'); }
       }
       if (!sig) return out;
       sig.t += dt;
@@ -287,6 +288,26 @@ export function createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HAL
         sig.phase = 'green'; sig.t = 0; sig.done = true; setLamp('green');
         if (hooks.onSignal) hooks.onSignal({ type: sig.stopped ? 'waited' : 'passed', count: sig.count });
         sig.stopped = false;
+        // 三成多的时候，绿灯亮了还有最后一个慢吞吞地从雾里出来
+        if (Math.random() < (sig.forceStraggler ?? 0.35)) {
+          const f = (Math.random() < 0.6 ? buildTall : buildCrawler)();
+          f.speed = 1.2; f.x = carX - 2.4; f.z = -3.3; f.idx = -1; f.straggler = true;   // 一直站在斑马线上，你没注意到它
+          f.root.position.set(f.x, 0, f.z); f.root.rotation.y = Math.PI / 2;
+          f.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+          sig.g.add(f.root); sig.crossers.push(f); sig.straggler = f;
+        }
+      }
+      // 绿灯后：踩着刹车就继续停着（数三秒）；车头压过斑马线时最后一个正好在车前 = 撞上
+      if (sig.phase === 'green' && !sig.dead && dist > -0.5 && dist < 14 && thr < 0 && sig.t < 8) { out.hold = true; out.limit = 0; }
+      if (sig.straggler && !sig.straggler.hitDone) {
+        const f = sig.straggler;
+        if (dist < -1.2 && dist > -6 && Math.abs(f.x - carX) < 1.5) {
+          f.hitDone = true; sig.scarer = f; sig.scareT = 1.1;
+          if (hooks.onSignal) hooks.onSignal({ type: 'straggler_hit' });
+        } else if (f.x > carX + 1.6 && dist > -1.2) {
+          f.hitDone = true;
+          if (hooks.onSignal) hooks.onSignal({ type: 'straggler_waited' });
+        }
       }
       // 闯红灯的那一下：车灯闪灭，然后路口整个黑掉
       if (sig.scareT > 0) {

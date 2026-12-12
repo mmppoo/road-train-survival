@@ -5,7 +5,7 @@
 //   结构件（角钢、窗框、炮塔座圈、吊灯）用几何体搭。
 // 光：笼式吊灯（暖光，第一盏带投影，随车身轻晃）+ 炉火 / 熔炉火光（闪烁）+ 窗外冷月光（带投影）。
 
-import { buildLayout, hasInteriorFor, SURFACES } from './interiorLayouts.js?v=132';
+import { buildLayout, hasInteriorFor, SURFACES } from './interiorLayouts.js?v=133';
 
 let THREE = null;
 let loaderPromise = null;
@@ -39,7 +39,7 @@ function propUrl(id, file) {
   return new URL(`../../assets/models/props/${id}/${file}`, import.meta.url).href;
 }
 function texUrl(name) {
-  return new URL(`../../assets/textures/interior/${name}.jpg?v=132`, import.meta.url).href;
+  return new URL(`../../assets/textures/interior/${name}.jpg?v=133`, import.meta.url).href;
 }
 
 const propCache = new Map();

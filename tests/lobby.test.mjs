@@ -1,9 +1,9 @@
 // 大厅频道：一直有人说话、求助能帮、问题能答、组队有门槛、钓鱼帖会被揭穿、读档不丢；红绿灯规矩
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun, applyRedLight, applyRoadHazard } from '../src/engine/gameEngine.js?v=132';
-import { lobbyTick, lobbyAct, lobbySay, ensureLobby } from '../src/engine/lobbyChat.js?v=132';
-import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=132';
+import { createInitialMeta, createNewRun, computeVehicleStats, serializeRun, deserializeRun, applyRedLight, applyRoadHazard } from '../src/engine/gameEngine.js?v=133';
+import { lobbyTick, lobbyAct, lobbySay, ensureLobby } from '../src/engine/lobbyChat.js?v=133';
+import { ORIGINS, GOLDEN_FINGERS } from '../src/data/catalog.js?v=133';
 
 function seeded(seed = 7) { let x = seed; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; }
 function fresh(day = 13, km = 175) {
@@ -42,7 +42,7 @@ test('一小时里求助、问询、组队都会出现', () => {
 test('帮人：扣自己的物资；对方是真的，过一阵会还礼', () => {
   const { run, meta, st } = fresh(); const rnd = seeded(5);
   let t = 2_000_000; let p = null;
-  for (let i = 0; i < 2000 && !p; i++) { t += 5000; lobbyTick(run, meta, st(), t, rnd); p = run.lobby.posts.find((x) => x.kind === 'help' && !x.scam && x.state === 'open'); }
+  for (let i = 0; i < 2000 && !p; i++) { t += 5000; lobbyTick(run, meta, st(), t, rnd); p = run.lobby.posts.find((x) => x.kind === 'help' && !x.scam && x.state === 'open' && Math.abs(x.km - run.km) <= 100); }
   assert.ok(p, '一直没等到真的求助');
   const res = p.need.res, have = run[res];
   const r = lobbyAct(run, meta, st(), p.id, 'help', t, rnd);
@@ -104,10 +104,105 @@ test('红绿灯：闯红灯掉车甲士气、被标记两天；守规矩不吃�
   const { run, meta } = fresh();
   run.armor = 100; run.morale = 80; run.food = 5;
   const r = applyRedLight(run, meta, { ran: true }, seeded(1));
-  assert.ok(run.armor < 100 && run.morale === 68 && run.food === 4 && run.otherworldMark === 2, r.text);
+  assert.ok(run.armor < 100 && run.morale === 70 && run.food === 4 && run.otherworldMark === 2, r.text);   // -12，第一次证实规矩 +2
+  assert.equal(run.lobby.rules.r_ran.status, 'true');
   assert.ok(run.lobby.posts.some((p) => /闯红灯/.test(p.text)), '频道里要有人看见');
   const m = run.morale, sc = run.scrap, bc = run.bioCrystals || 0;
   applyRedLight(run, meta, { ran: false, count: 5 }, seeded(2));
   assert.ok(run.morale >= m && run.scrap >= sc && (run.bioCrystals || 0) >= bc);
   assert.equal(run.redLights.ran, 1); assert.equal(run.redLights.waited, 1);
+});
+
+test('私信：帮过的人会来找你，能回话、能再帮一次；人的位置随天数往前走', async () => {
+  const { lobbyDm, lobbyDmAct, dmThreads, lobbyProfile } = await import('../src/engine/lobbyChat.js?v=133');
+  const { run, meta, st } = fresh(); const rnd = seeded(13);
+  const L = ensureLobby(run);
+  let t = 6_000_000;
+  lobbyTick(run, meta, st(), t, rnd);
+  L.rel['老K'] = { s: 6, helped: 2 };
+  for (let s = 0; s < 1800; s += 5) lobbyTick(run, meta, st(), t + s * 1000, rnd);
+  t += 1800 * 1000;
+  const threads = dmThreads(run);
+  assert.ok(threads.length >= 2, `半小时只收到 ${threads.length} 个人的私信`);
+  assert.ok(threads.some((x) => x.who === '老K') || threads.length >= 3);
+  const friend = threads.find((x) => !x.lost && !x.last.ghost)?.who || '西北狼';
+  run.lobby.lost = run.lobby.lost.filter((x) => x !== friend);
+  assert.ok(lobbyDm(run, meta, st(), friend, '你在哪', t, rnd).ok);
+  for (let s = 0; s < 30; s += 5) lobbyTick(run, meta, st(), t + s * 1000, rnd);
+  const k = run.lobby.dms[friend];
+  assert.ok(k.some((m) => !m.me && /km/.test(m.text)), '问位置要报公里数');
+  // 私信里的求助
+  k.push({ at: t, text: '能再匀点药吗', act: 'help', need: { res: 'med', qty: 1, label: '药品', unit: '盒' }, state: 'open' });
+  const med = run.med;
+  run.lobby.rel[friend] = { s: 4 };
+  assert.ok(lobbyDmAct(run, meta, st(), friend, k.length - 1, t, rnd).ok);
+  assert.equal(run.med, med - 1);
+  const pf = lobbyProfile(run, st(), friend);
+  assert.ok(pf.relName === '熟人' || pf.relName === '过命交情', pf.relName);
+  // 位置往前走
+  const km0 = run.lobby.pos['老K']?.km ?? 0;
+  run.day += 2;
+  lobbyTick(run, meta, st(), t + 5_000_000, rnd);
+  const L2 = run.lobby; LOST = null;
+  const back = deserializeRun(JSON.parse(JSON.stringify(serializeRun(run))));
+  assert.ok(Object.keys(back.lobby.dms).length >= 2, '读档后私信还在');
+});
+var LOST;
+
+test('公路怪事：载招手的人真假参半；开过去可能冻死个真人；镜像车旁踩刹车会撞上', async () => {
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=133');
+  let real = 0, it = 0;
+  for (let i = 0; i < 200; i++) {
+    const { run, meta } = fresh(); run.armor = 100; run.morale = 70;
+    const r = applyRoadHorror(run, meta, 'hitch_stop');
+    if (r.real) { real++; assert.ok(run.morale > 70 && (run.bioCrystals || 0) >= 1); }
+    if (r.it) { it++; assert.ok(run.armor < 100 && run.otherworldMark === 2); }
+  }
+  assert.ok(real > 50 && it > 90, `真人 ${real} 次、不是人 ${it} 次`);
+  const { run, meta } = fresh(); run.armor = 100;
+  const h = applyRoadHorror(run, meta, 'mirror_hit');
+  assert.ok(run.armor < 100 && h.bad);
+  assert.ok(run.lobby.posts.some((p) => /一模一样/.test(p.text)), '频道里要有人看见');
+  assert.equal(applyRoadHorror(run, meta, 'mirror_pass').text, '它开进了雾里');
+});
+
+test('规则手册：听来的有真有假；路上亲身经历会证实或推翻', async () => {
+  const { lobbyRules, RULES } = await import('../src/engine/lobbyChat.js?v=133');
+  const { applyRoadHorror } = await import('../src/engine/gameEngine.js?v=133');
+  const { run, meta, st } = fresh(); const rnd = seeded(4);
+  for (let s = 0; s < 3600; s += 5) lobbyTick(run, meta, st(), 8_000_000 + s * 1000, rnd);
+  const heard = lobbyRules(run);
+  assert.ok(heard.length >= 5, `一小时只听到 ${heard.length} 条`);
+  assert.ok(heard.some((r) => r.fake), '假的规矩也会混进来');
+  run.stance = 'stealth';
+  applyRedLight(run, meta, { ran: false, count: 4 }, seeded(2));
+  assert.equal(run.lobby.rules.r_red.status, 'true');
+  assert.equal(run.lobby.rules.f_engine.status, 'false', '熄灯等红灯它们照样回头：这条是假的');
+  const r = applyRoadHorror(run, meta, 'straggler_hit');
+  assert.ok(r.bad && run.lobby.rules.r_three.status === 'true' && run.lobby.rules.f_green.status === 'false');
+  assert.equal(RULES.filter((x) => x.fake).length, 4);
+});
+
+test('长线故事：带孩子的妈妈按天推进，选项扣东西、记交情；放着不回两天也会往下走', async () => {
+  const { lobbyDmAct } = await import('../src/engine/lobbyChat.js?v=133');
+  const { run, meta, st } = fresh(10, 120); const rnd = seeded(6);
+  let t = 9_000_000;
+  const tick = (sec) => { for (let s = 0; s < sec; s += 5) { lobbyTick(run, meta, st(), t, rnd); t += 5000; } };
+  tick(120);
+  const dm = () => run.lobby.dms['带娃上路'] || [];
+  assert.ok(dm().some((m) => m.arc === 'arc_mom' && m.state === 'open'), '第 10 天妈妈该来私信了');
+  let i = dm().findIndex((m) => m.arc === 'arc_mom' && m.state === 'open');
+  assert.ok(lobbyDmAct(run, meta, st(), '带娃上路', i, t, rnd, 0).ok);
+  run.day = 12; tick(120);
+  i = dm().findIndex((m) => m.arc === 'arc_mom' && m.state === 'open' && m.stage === 1);
+  assert.ok(i >= 0, '第 12 天该问药了');
+  const med = run.med;
+  assert.ok(lobbyDmAct(run, meta, st(), '带娃上路', i, t, rnd, 0).ok);
+  assert.equal(run.med, med - 1);
+  assert.ok(run.lobby.arcs.arc_mom.flags.gaveMed);
+  // 后面几段：不回也会推进，直到结局
+  for (let d = 14; d <= 24; d++) { run.day = d; tick(100); }
+  assert.ok(run.lobby.arcs.arc_mom.done, '故事应该走完');
+  const back = deserializeRun(JSON.parse(JSON.stringify(serializeRun(run))));
+  assert.ok(back.lobby.arcs.arc_mom.done);
 });

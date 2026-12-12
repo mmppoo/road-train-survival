@@ -17,12 +17,13 @@
   window.__step(秒) 推进模拟；window.__cap() 返回当前画面的 dataURL
 -->
 <div class="cell" id="cell"><canvas id="vehicleCanvas"></canvas></div>
+<script>window.__noAutoQuality = true;</script>
 <script type="module">
-import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=132';
-import * as G from '../../src/engine/gameEngine.js?v=132';
-import * as H from '../../src/engine/heroEngine.js?v=132';
-import { eventSceneFor } from '../../src/ui/eventScenes.js?v=132';
-import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=132';
+import { createRoadScene3D } from '../../src/ui/roadScene3d.js?v=133';
+import * as G from '../../src/engine/gameEngine.js?v=133';
+import * as H from '../../src/engine/heroEngine.js?v=133';
+import { eventSceneFor } from '../../src/ui/eventScenes.js?v=133';
+import { HIGHWAY_EVENTS } from '../../src/data/events.js?v=133';
 const p = new URLSearchParams(location.search);
 const cell = document.getElementById('cell');
 if (p.get('size')) { const [w, h] = p.get('size').split('x').map(Number); cell.style.width = w + 'px'; cell.style.height = h + 'px'; }

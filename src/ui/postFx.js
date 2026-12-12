@@ -132,5 +132,7 @@ export async function createPostFx(THREE, renderer, scene, camera, { small = fal
     renderer.toneMappingExposure = cur.exposure;
     composer.render(dt);
   }
-  return { render, setSize, setGrade, composer, dispose() { composer.dispose?.(); rt.dispose(); } };
+  // 手机吃不消时：关掉辉光（调色和暗角保留）
+  function setLite(on) { bloom.enabled = !on; }
+  return { render, setSize, setGrade, setLite, composer, dispose() { composer.dispose?.(); rt.dispose(); } };
 }

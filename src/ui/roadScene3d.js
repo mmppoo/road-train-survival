@@ -1,5 +1,5 @@
-import { weatherMaterial } from './weathering.js?v=132';
-import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=132';
+import { weatherMaterial } from './weathering.js?v=133';
+import { seasonOfDay, seasonBaseTemp } from '../engine/seasons.js?v=133';
 // 《这车我改定了》实时 3D 公路驾驶画面（three.js）
 // 追尾视角：弯道与起伏、车灯投影、路灯光池、暴风雪、路边物资（开过去即拾取）。
 // 由 vehicleCanvas.js 动态加载；加载失败或设备不支持 WebGL 时，自动退回原 2D 画面。
@@ -230,11 +230,11 @@ export async function createRoadScene3D(container, hooks = {}) {
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 1400);
   scene.add(camera);   // 镜头挂进场景，它的子物体才会被画出来
   // 后期：辉光 + 电影感调色 + 暗角（取代原来贴在镜头前的暗角片）；加载失败就直接画
-  const postFx = await import('./postFx.js?v=132').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
+  const postFx = await import('./postFx.js?v=133').then((m) => m.createPostFx(THREE, renderer, scene, camera, { small: isSmallScreen })).catch((e) => { console.warn('画面后期加载失败：', e); return null; });
   camera.position.set(1.5, 3, 7);
   // 路边遭遇舞台（怪物、人物、宝箱、路边摊）：停车后接管镜头
-  const { createEncounterStage } = await import('./encounterStage.js?v=132');
-  const voxelMod = await import('./voxelCars.js?v=132').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
+  const { createEncounterStage } = await import('./encounterStage.js?v=133');
+  const voxelMod = await import('./voxelCars.js?v=133').catch((e) => { console.warn('像素车模型加载失败：', e); return null; });
   const stage = createEncounterStage(THREE, scene, camera);
 
   const bendUniforms = { uBendX: { value: 0 }, uBendX3: { value: 0 }, uBendY: { value: 0 } };
@@ -260,11 +260,17 @@ export async function createRoadScene3D(container, hooks = {}) {
     return out;
   }
   // 红绿灯路口和过马路的异界之物
-  const signal = await import('./trafficSignal.js?v=132')
+  const signal = await import('./trafficSignal.js?v=133')
     .then((m) => m.createTrafficSignal(THREE, { scene, bendify, bentPoint, ROAD_HALF, hooks }))
     .catch((e) => { console.warn('红绿灯模块加载失败：', e); return null; });
+  // 招手的人、镜像车（镜像车要连骨骼一起复制，不然会画回原车的位置）
+  const SKU = await import('../../vendor/three/addons/utils/SkeletonUtils.js').catch(() => null);
+  const horror = await import('./roadHorror.js?v=133')
+    .then((m) => m.createRoadHorror(THREE, { scene, bendify, ROAD_HALF, hooks, cloneVehicle: () => (vehicle?.group ? (SKU ? SKU.clone(vehicle.group) : vehicle.group.clone(true)) : null), getSedan: () => ({ body: wreckBodyGeo, top: wreckTopGeo, snow: wreckSnowGeo }) }))
+    .catch((e) => { console.warn('公路怪事模块加载失败：', e); return null; });
   let sigOut = { hold: false, blackout: 0, shake: 0 };
   let sigCam = 0;
+  let evPrev = false;
 
   // ---------- 贴图（全部在本地用画布生成，不依赖外部图片） ----------
   function canvasTexture(w, h, draw, opts = {}) {
@@ -1975,6 +1981,23 @@ export async function createRoadScene3D(container, hooks = {}) {
     camera.setViewOffset(w, h * 1.24, 0, h * 0.24, w, h);
     camera.updateProjectionMatrix();
   }
+  // 画质自动档：连续几秒掉到二十几帧，就一级级往下降（清晰度 → 关辉光 → 关后期），不往回升，免得来回抖
+  const basePR = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2);
+  const qual = { level: 0, avg: 1 / 60, t: 0 };
+  function applyQuality() {
+    const pr = [basePR, Math.min(basePR, 1.35), Math.min(basePR, 1.1), Math.min(basePR, 0.9)][qual.level];
+    renderer.setPixelRatio(pr);
+    width = 0; resize();
+    if (postFx) postFx.setLite(qual.level >= 2);
+    if (typeof window !== 'undefined') window.__road3dQuality = qual.level;
+  }
+  function watchQuality(dt) {
+    if (dt <= 0 || dt > 0.2) return;            // 切后台回来的大间隔不算
+    if (typeof window !== 'undefined' && window.__noAutoQuality) return;   // 检查页截图时固定最高画质
+    qual.avg = qual.avg * 0.96 + dt * 0.04;
+    qual.t += dt;
+    if (qual.t > 4 && qual.avg > 0.038 && qual.level < 3) { qual.level += 1; qual.t = 0; qual.avg = 1 / 40; applyQuality(); }
+  }
   const ro = new ResizeObserver(() => resize());
   ro.observe(container);
 
@@ -2058,7 +2081,18 @@ export async function createRoadScene3D(container, hooks = {}) {
     // 油门：键盘 ↑↓ 或屏幕按钮；都不按就是巡航
     const thr = keyState.down ? -1 : keyState.up ? 1 : throttle;
     // 路口：红灯踩刹车会一路刹停，停稳后在线后等着
-    sigOut = signal ? signal.update({ dt, t: time, carS, carX, speedMs, thr, driving: !!drive.driving, carHalfL: vehicle.L / 2, legRemainKm: drive.legRemainKm, busy: stage.isActive() }) : sigOut;
+    const sigCtx = { dt, t: time, carS, carX, speedMs, thr, driving: !!drive.driving, carHalfL: vehicle.L / 2, legRemainKm: drive.legRemainKm };
+    const o1 = signal ? signal.update({ ...sigCtx, busy: stage.isActive() || !!horror?.active() }) : { hold: false, blackout: 0, shake: 0 };
+    const o2 = horror ? horror.update({ ...sigCtx, busy: stage.isActive() || !!signal?.active() }) : { hold: false, blackout: 0, shake: 0 };
+    // 路口或怪事刚出现：前方的路障清掉，别和它们挤在一起
+    const evNow = !!(signal?.active() || horror?.active());
+    if (evNow && !evPrev) clearHazards();
+    evPrev = evNow;
+    sigOut = {
+      hold: o1.hold || o2.hold,
+      limit: Math.min(o1.hold ? (o1.limit ?? 0) : Infinity, o2.hold ? (o2.limit ?? 0) : Infinity),
+      blackout: Math.max(o1.blackout || 0, o2.blackout || 0), shake: Math.max(o1.shake || 0, o2.shake || 0),
+    };
     const throttleMult = thr < 0 ? 0.42 : thr > 0 ? 1.22 : 1;
     slowTimer = Math.max(0, slowTimer - dt);
     slideTimer = Math.max(0, slideTimer - dt);
@@ -2354,7 +2388,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     }
 
     // 障碍：行驶中刷在前方车道上，撞上扣车甲减速，冰面打滑，擦身躲过算一次闪避
-    if (driving && (drive.legRemainKm || 0) > 0.6 && drive.hazards !== false && !signal?.active()) {
+    if (driving && (drive.legRemainKm || 0) > 0.6 && drive.hazards !== false && !signal?.active() && !horror?.active()) {
       hazardCooldown -= dt * Math.max(0.5, speedMs / 30);
       if (hazardCooldown <= 0) {
         spawnHazard(carS, zoneIdx);
@@ -2514,7 +2548,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     skyline.position.x = camera.position.x; skyline.position.z = camera.position.z;
     skylineFar.position.x = camera.position.x; skylineFar.position.z = camera.position.z;
 
-    if (postFx) postFx.render(dt, time); else renderer.render(scene, camera);
+    if (postFx && qual.level < 3) postFx.render(dt, time); else renderer.render(scene, camera);
+    watchQuality(dt);
     const cost = performance.now() - tStart;
     perf.frames += 1;
     perf.avgMs = perf.avgMs * 0.95 + cost * 0.05;
@@ -2547,11 +2582,11 @@ export async function createRoadScene3D(container, hooks = {}) {
     setThrottle(v) { throttle = Math.max(-1, Math.min(1, v || 0)); },
     // 读到存档就预加载精模，避免开场先闪一下简模
     preload(runOrId) { const id = typeof runOrId === 'string' ? runOrId : vehicleModelId(runOrId); const p = id ? fetchVehicleModel(id) : null; if (p) p.catch(() => {}); },
-    resetForLeg() { signal?.resetForLeg(); pickupCooldown = rand(1.2, 2.2); hazardCooldown = rand(2.2, 3); slowTimer = 0; slideTimer = 0; throttle = 0; steerTarget = 1.7; }, // 发车后先回到右侧车道
+    resetForLeg() { signal?.resetForLeg(); if (!signal?.legPlanned?.()) horror?.resetForLeg(); else horror?.clear(); pickupCooldown = rand(1.2, 2.2); hazardCooldown = rand(2.2, 3); slowTimer = 0; slideTimer = 0; throttle = 0; steerTarget = 1.7; }, // 发车后先回到右侧车道
     getPaceFactor: () => paceFactor,
     isOffroad: () => offroad > 0.5,
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
-    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
+    debug: () => ({ scene, camera, renderer, vehicle, hazards, stage, postFx, signal, horror, renderNow: () => (postFx ? postFx.render(0, time) : renderer.render(scene, camera)) }),
     setEncounter(enc) { stage.set(enc); },
     burstEncounter(which, kind) { stage.burst?.(which, kind); },
     projectEncounter(which) { return stage.project(which); },

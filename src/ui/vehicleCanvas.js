@@ -2,8 +2,8 @@
 // 支持：5大战区多层视差滚动公路、实时车速与里程标牌、15款载具轮廓+全部改装件可视化+拖挂车厢编队、
 // 前方地标逼近与刹车入站、行驶中可点击拾取路边油桶/废铁箱、以及实时车战炮火/冲撞/绝技动画！
 
-import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=132';
-import { TRAILER_CATALOG } from '../data/catalog.js?v=132';
+import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=133';
+import { TRAILER_CATALOG } from '../data/catalog.js?v=133';
 
 const W = 640;
 const H = 300;
@@ -50,7 +50,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   let scene3d = null;
   let suspended = false; // 车内视角打开时暂停 3D 公路渲染，避免同时跑两套 3D 画面
   let vehicleDirty = true;
-  import('./roadScene3d.js?v=132')
+  import('./roadScene3d.js?v=133')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
       trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
       onPickup: (item, scr) => {
@@ -69,6 +69,8 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         if (ev.type === 'red') addFloatText('红灯 · 停在线后', '#ff5a4a', W * 0.5, H * 0.3);
         else if (ev.type === 'ran') addFloatText(res?.text || '闯了红灯', '#ff3b30', W * 0.5, H * 0.36);
         else if (ev.type === 'waited') addFloatText(res?.text || '绿灯了', '#4ade80', W * 0.5, H * 0.36);
+        else if (res?.text) addFloatText(res.text, res.bad ? '#ff5a4a' : '#cbd5e1', W * 0.5, H * 0.34);
+        return res;
       },
     }))
     .then((sc) => { scene3d = sc; if (scene3d) { scene3d.setActive(false); if (currentRun) scene3d.preload(currentRun); } })

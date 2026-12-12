@@ -1,13 +1,13 @@
 // 人物、下车打怪、路边遭遇、物资与抽卡的规则。
 // 数据在 src/data/heroItems.js；这里只依赖 gameEngine 的车况和难度配置（单向依赖，不回引）。
-import { seasonOfDay } from './seasons.js?v=132';
+import { seasonOfDay } from './seasons.js?v=133';
 import {
   HERO_BASE, HERO_PER_LEVEL, heroXpNeed, HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING,
   CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, SUPPLY_POOLS, ROAD_MONSTERS, MIMIC_CHANCE,
   ROADSIDE_SHOPS, ENCOUNTER_RATES, HERO_PERKS,
-} from '../data/heroItems.js?v=132';
-import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=132';
-import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=132';
+} from '../data/heroItems.js?v=133';
+import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=133';
+import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=133';
 
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
 const RARITY_ORDER = ['blue', 'purple', 'gold', 'red'];

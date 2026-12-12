@@ -8,13 +8,13 @@ import {
   autoResolveFootFight, ramRoadMonster, avoidRoadMonster, openRoadChest, makeShopVisit, buyShopOffer, currencyName,
   heroStats, scaledMonster, ensureHeroMeta, equipHeroGear, layBedding, beddingSlots, useConsumable, regenHeroHp,
   rollSupplyPool, itemDef, comfortBonus, RARITY_NAME,
-} from '../engine/heroEngine.js?v=132';
+} from '../engine/heroEngine.js?v=133';
 import {
   HERO_WEAPONS, HERO_COATS, CONSUMABLES, BEDDING, SUPPLY_POOLS, heroXpNeed, CAR_STAR_MAX, carShardsNeed, PIXEL_CAR_UNLOCK_SHARDS, HERO_PERKS,
   ROAD_MONSTERS, ROADSIDE_SHOPS,
-} from '../data/heroItems.js?v=132';
-import { VEHICLE_CATALOG } from '../data/catalog.js?v=132';
-import { computeVehicleStats } from '../engine/gameEngine.js?v=132';
+} from '../data/heroItems.js?v=133';
+import { VEHICLE_CATALOG } from '../data/catalog.js?v=133';
+import { computeVehicleStats } from '../engine/gameEngine.js?v=133';
 
 const RARITY_COLOR = { blue: '#79c4f2', purple: '#b59cf0', gold: '#e5a23e', red: '#e0524f' };
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
@@ -528,7 +528,7 @@ export function createEncounterUI(ctx) {
       const slots = r ? beddingSlots(r) : 3;
       const owned = BEDDING.filter((b) => m.bedding[b.id] > 0);
       body = `
-        <div class="section-label"><span>车里铺得下 ${slots} 件（按车大小）</span><span>现在保暖 +${comfort.warm}℃（上限 14℃）</span></div>
+        <div class="section-label"><span>车里铺得下 ${slots} 件</span><span>保暖 +${comfort.warm}℃ / 上限 14℃</span></div>
         ${owned.length ? `<div class="gear-grid">${owned.map((b) => `
           <button class="gear-card ${m.beddingLaid.includes(b.id) ? 'on' : ''}" data-bed="${b.id}" style="--rar:${RARITY_COLOR[b.rarity]}">
             <strong>${b.name}${m.bedding[b.id] > 1 ? ` ×${m.bedding[b.id]}` : ''}</strong><span>${m.beddingLaid.includes(b.id) ? '已铺在车里' : '点一下铺进车里'}</span><small>${b.desc}</small>
@@ -536,7 +536,7 @@ export function createEncounterUI(ctx) {
     } else if (heroSub === 'bag') {
       const items = CONSUMABLES.filter((c) => m.stash[c.id] > 0);
       body = `
-        <div class="section-label"><span>背包（跨世保留，黑匣子带回来的）</span><span>${r && r.phase === 'highway' ? '点「吃 / 用」立刻生效' : '上了公路才能吃'}</span></div>
+        <div class="section-label"><span>背包（跨世保留）</span><span>${r && r.phase === 'highway' ? '点「吃 / 用」立刻生效' : '上了公路才能吃'}</span></div>
         ${items.length ? `<div class="bag-list">${items.map((c) => `
           <div class="bag-item" style="--rar:${RARITY_COLOR[c.rarity]}">
             <div><strong>${c.name} ×${m.stash[c.id]}</strong><span>${c.desc}</span></div>
@@ -544,7 +544,8 @@ export function createEncounterUI(ctx) {
           </div>`).join('')}</div>` : '<p class="enc-text">背包是空的。打怪、开箱子、路边摊、生活补给箱都能弄到吃的和药。</p>'}`;
     } else {
       body = `
-        <div class="section-label"><span>每台车的升星碎片（每星战力、车甲上限 +6%）</span><span>像素特色车 ${PIXEL_CAR_UNLOCK_SHARDS} 片解锁</span></div>
+        <div class="section-label"><span>车型升星碎片</span><span>每星战力与车甲上限 +6%</span></div>
+        <div class="radio-feed" style="margin-bottom:4px">像素特色车集齐 ${PIXEL_CAR_UNLOCK_SHARDS} 片碎片后解锁。</div>
         <div class="bag-list">${VEHICLE_CATALOG.map((c) => {
           const px = PIXEL_IDS.includes(c.id);
           const star = m.carStars[c.id] || 0;

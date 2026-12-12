@@ -23,10 +23,15 @@ const PEOPLE = [
   ['罐头分你一半', '冷链车', 'calm'], ['柒柒', '大众朗逸', 'young'], ['北纬三十度', '哈弗H6', 'calm'], ['冬眠失败', '房车', 'chatty'],
   ['稻草人', '三轮', 'terse'], ['九零后老司机', '解放半挂', 'chatty'], ['鲸落', '越野改装', 'calm'], ['后视镜里没人', '老捷达', 'anxious'],
 ];
+const NEW_A = ['北上', '无眠', '冰河', '旧城', '夜行', '迟到', '戒烟', '凌晨', '雪原', '慢车', '回家', '孤岛', '铁皮', '长夜', '小镇', '南方', '退休', '白桦', '风里', '油箱', '加班', '雾中', '晚归', '东郊', '路口', '桥下', '山海', '沙县', '十字', '末班'];
+const NEW_B = ['的老李', '阿宁', '老猫', '司机', '小队长', '大刘', '的鱼', '少年', '二哥', '看门人', '赶路人', '阿婷', '老马', '包子', '小周', '老板娘', '的狗', '大叔', '阿伟', '小雨', '同学', '师傅', '姐姐', '阿杰', '老吴', '七号', '小胖', '花卷', '阿远', '团长'];
+const NEW_CAR = ['五菱宏光', '电驴', '皮卡', '老捷达', '哈弗H6', '依维柯', '二手卡罗拉', '三轮'];
+const NEW_STYLE = ['terse', 'chatty', 'young', 'calm', 'anxious', 'old'];
+let EXTRA = [];
 const pick = (arr, rnd) => arr[Math.floor(rnd() * arr.length) % arr.length];
 const ri = (a, b, rnd) => a + Math.floor(rnd() * (b - a + 1));
 
-function personOf(name) { const p = PEOPLE.find((x) => x[0] === name) || PEOPLE[0]; return { name: p[0], car: p[1], style: p[2] }; }
+function personOf(name) { const p = PEOPLE.find((x) => x[0] === name) || EXTRA.find((x) => x[0] === name) || PEOPLE[0]; return { name: p[0], car: p[1], style: p[2] }; }
 function tierOf(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 1 + (h % 3); }   // 每个人车的阶位固定
 
 // 说话习惯：同一句话，不同人说出来不一样
@@ -146,7 +151,46 @@ const SIGHT_LINES = [
   '有人数过吗，过马路的一般是几个？我数了七个，可我车里的记录仪只拍到六个。',
   '它们走过去的时候，雪地上没有脚印。',
   '红灯的时候收音机会自己响，全是杂音，里面好像有人在念名字。',
+  '路边打着双闪的车旁边要是有人招手，别停。十次里有六次，上来的不是人。',
+  '可剩下那四次是真人。我上周没停，第二天他冻在原地了。',
+  '后视镜里看见一辆和你一模一样的车，别减速，别看它。它会自己开进雾里。',
+  '有人在镜像车旁边踩了刹车，它并到前面停下，然后那台车就再也没上线。',
 ];
+// ---------------- 规则手册：听来的规矩，有真有假，要自己在路上验证 ----------------
+export const RULES = [
+  { id: 'r_red', text: '看见红灯，停在停止线后面。', say: ['路上的红绿灯都是好的，看见红灯就停在线后面，别问为什么。', '红灯一定要停。停在线后面，它们不会碰你。'] },
+  { id: 'r_ran', text: '闯过红灯的车，后座会多一个人。', say: ['闯过红灯的车，后座会多一个人。我是认真的。'] },
+  { id: 'r_three', text: '绿灯亮了先数三秒再走。', say: ['绿灯亮了先数三秒再走，有时候最后一个还没过完。', '绿灯亮了别急着走，踩住刹车数三秒。'] },
+  { id: 'r_look', text: '别盯着过马路的东西的脸。', say: ['过马路的那些东西不碰人。别盯着它们的脸看就行。'] },
+  { id: 'r_hitch', text: '路边有人招手，别停。', say: ['路边打着双闪的车旁边要是有人招手，别停。十次里有六次，上来的不是人。'] },
+  { id: 'r_mirror', text: '看见一模一样的车，别减速。', say: ['后视镜里看见一辆和你一模一样的车，别减速，别看它。它会自己开进雾里。'] },
+  // 下面几条是假的（有的是好心人传错了，有的……不知道是谁发的）
+  { id: 'f_green', text: '绿灯一亮马上走，越快越安全。', fake: true, say: ['绿灯一亮就走，别犹豫，在路口多停一秒都危险。'] },
+  { id: 'f_engine', text: '红灯时熄灯潜行，它们就看不见你。', fake: true, say: ['等红灯的时候把车灯全关了，它们就看不见你，也不会回头。'] },
+  { id: 'f_mirror', text: '镜像车跟着你，就停下来让它先走。', fake: true, say: ['后面跟着一辆一样的车？踩刹车让它先过去，它就不跟了。'] },
+  { id: 'f_count', text: '过马路的是单数就没事，双数要倒车。', fake: true, say: ['数清楚过马路的有几个。单数没事，双数就倒车，别往前开。'] },
+];
+export const RULE_STATUS = { heard: '未验证', true: '已证实', false: '是假的', half: '一半是真的' };
+function hearRule(run, id, from, now) {
+  const L = ensureLobby(run);
+  if (!L.rules[id]) L.rules[id] = { status: 'heard', from, at: now };
+}
+/** 路上亲身经历证实或推翻一条规矩；第一次弄清楚时返回提示文字 */
+export function ruleVerify(run, id, status, note, now = Date.now()) {
+  if (!run) return '';
+  const L = ensureLobby(run);
+  const r = L.rules[id] || (L.rules[id] = { status: 'heard', from: '亲身经历', at: now });
+  if (r.status === status || (r.status === 'half' && status === 'true')) return '';
+  r.status = status; r.note = note; r.at = now;
+  run.morale = Math.min(100, (run.morale || 0) + 2);
+  const def = RULES.find((x) => x.id === id);
+  return def ? `规则手册：「${def.text}」${RULE_STATUS[status]}` : '';
+}
+export function lobbyRules(run) {
+  const L = run?.lobby; if (!L) return [];
+  return RULES.filter((d) => L.rules?.[d.id]).map((d) => ({ ...d, ...L.rules[d.id] }));
+}
+
 const LOST_LINES = ['它在敲车窗。节奏和我心跳一样。', '外面有灯，好像有人在招手', '收音机里有人在叫我的名字', '我把车灯关了，它们好像看不见我', '电量还剩百分之……'];
 
 function weightOf(kind, c) {
@@ -165,6 +209,15 @@ export function ensureLobby(run) {
   if (!L.lastAt) L.lastAt = 0;
   if (!L.me) L.me = `锚点#${String(1000 + Math.floor(Math.random() * 9000))}`;
   if (L.convoy && typeof L.convoy !== 'object') L.convoy = null;
+  if (!L.pos || typeof L.pos !== 'object') L.pos = {};
+  if (!L.rel || typeof L.rel !== 'object') L.rel = {};
+  if (!L.dms || typeof L.dms !== 'object') L.dms = {};
+  if (!L.dmUnread || typeof L.dmUnread !== 'object') L.dmUnread = {};
+  if (!Array.isArray(L.lost)) L.lost = [];
+  if (!Array.isArray(L.extra)) L.extra = [];
+  if (!L.rules || typeof L.rules !== 'object') L.rules = {};
+  if (!L.arcs || typeof L.arcs !== 'object') L.arcs = {};
+  if (!L.lastDm) L.lastDm = 0;
   return L;
 }
 export function normalizeLobby(raw) {
@@ -178,14 +231,47 @@ export function normalizeLobby(raw) {
     me: typeof raw.me === 'string' ? raw.me : '',
     convoy: raw.convoy && typeof raw.convoy === 'object' ? { ...raw.convoy } : null,
     unread: Number(raw.unread) || 0,
+    pos: raw.pos && typeof raw.pos === 'object' ? { ...raw.pos } : {},
+    rel: raw.rel && typeof raw.rel === 'object' ? { ...raw.rel } : {},
+    dms: raw.dms && typeof raw.dms === 'object' ? Object.fromEntries(Object.entries(raw.dms).map(([k, v]) => [k, Array.isArray(v) ? v.slice(-40) : []])) : {},
+    dmUnread: raw.dmUnread && typeof raw.dmUnread === 'object' ? { ...raw.dmUnread } : {},
+    lost: Array.isArray(raw.lost) ? raw.lost.filter((x) => typeof x === 'string').slice(-200) : [],
+    extra: Array.isArray(raw.extra) ? raw.extra.filter((x) => Array.isArray(x) && x.length === 3).slice(-200) : [],
+    rules: raw.rules && typeof raw.rules === 'object' ? { ...raw.rules } : {},
+    arcs: raw.arcs && typeof raw.arcs === 'object' ? JSON.parse(JSON.stringify(raw.arcs)) : {},
+    lastDm: Number(raw.lastDm) || 0,
   };
 }
+
+// ---------------- 每个人都在路上：位置随天数往前走，求助中的人卡在原地 ----------------
+let LOST = new Set();
+function posOf(run, who, c, rnd) {
+  const L = ensureLobby(run);
+  let p = L.pos[who];
+  if (!p) { p = L.pos[who] = { km: kmNear(c, rnd), day: c.day }; return p.km; }
+  if (c.day > p.day) {
+    const stuck = LOST.has(who) || L.posts.some((x) => x.who === who && x.kind === 'help' && x.state === 'open');
+    if (!stuck && !c.prep) p.km = Math.round(p.km + (c.day - p.day) * ri(12, 38, rnd));
+    p.day = c.day;
+  }
+  return p.km;
+}
+// 交情：帮过、答过、同过车队、做过买卖都会记着
+export function relOf(run, who) { return run?.lobby?.rel?.[who] || { s: 0 }; }
+function bump(run, who, field, ds) {
+  const L = ensureLobby(run);
+  const r = L.rel[who] || (L.rel[who] = { s: 0 });
+  r.s = Math.min(20, (r.s || 0) + ds);
+  if (field) r[field] = (r[field] || 0) + 1;
+}
+export function relLabel(s = 0) { return s >= 10 ? '过命交情' : s >= 5 ? '熟人' : s >= 2 ? '认识' : s >= 1 ? '说过话' : '陌生'; }
 
 function push(run, post, now) {
   const L = ensureLobby(run);
   const core = (t) => String(t).replace(/^(说真的|讲个事|我跟你们说)，/, '').replace(/[。.…？?！!\s]+$/g, '').replace(/ (蹲|救命|呜呜|求求了|dd)$/, '');
   if (!post.me && post.kind !== 'sys' && L.posts.slice(0, 25).some((x) => core(x.text) === core(post.text))) return L.posts[0] || post;
   const p = { id: `lb${L.seq++}`, at: now, day: run.day || 1, km: post.km ?? Math.round(run.km || 0), ...post };
+  if (!p.me && p.kind !== 'sys' && L.pos[p.who]) p.km = L.pos[p.who].km;
   L.posts.unshift(p);
   if (L.posts.length > LOBBY_MAX) L.posts.length = LOBBY_MAX;
   if (!p.me) L.unread = (L.unread || 0) + 1;
@@ -197,7 +283,8 @@ function later(run, delayMs, post, now) {
 }
 function others(exclude, rnd, n = 1) {
   const out = [];
-  for (let g = 0; g < 40 && out.length < n; g++) { const p = pick(PEOPLE, rnd)[0]; if (p !== exclude && !out.includes(p)) out.push(p); }
+  const pool = EXTRA.length ? PEOPLE.concat(EXTRA) : PEOPLE;
+  for (let g = 0; g < 60 && out.length < n; g++) { const p = pick(pool, rnd)[0]; if (p !== exclude && !out.includes(p) && !LOST.has(p)) out.push(p); }
   return out;
 }
 const lineFrom = (who, text, rnd) => voice(text, personOf(who).style, rnd);
@@ -209,8 +296,8 @@ function makePost(run, c, rnd, now) {
   const total = kinds.reduce((a, k) => a + weightOf(k, c), 0);
   let r = rnd() * total, kind = 'chat';
   for (const k of kinds) { r -= weightOf(k, c); if (r <= 0) { kind = k; break; } }
-  const who = pick(PEOPLE, rnd)[0];
-  const km = kind === 'help' || kind === 'team' ? kmNear(c, rnd, -90, 70) : kmNear(c, rnd);
+  const who = others('', rnd, 1)[0];
+  const km = posOf(run, who, c, rnd);
 
   if (kind === 'help') {
     const need = pick(HELP_NEEDS, rnd);
@@ -255,6 +342,18 @@ function makePost(run, c, rnd, now) {
     return push(run, { who, kind: 'trade', text: lineFrom(who, t.text, rnd), km, trade: { give: t.give, want: t.want }, state: 'open' }, now);
   }
   if (kind === 'sight') {
+    if (rnd() < 0.6) {
+      const def = pick(RULES, rnd);
+      const p = push(run, { who, kind: 'sight', text: lineFrom(who, pick(def.say, rnd), rnd), km, ruleId: def.id }, now);
+      hearRule(run, def.id, who, now);
+      // 有人附和，有人唱反调——附和的不一定对，唱反调的也不一定错
+      if (rnd() < 0.6) {
+        const a = others(who, rnd, 1)[0];
+        const agree = def.fake ? rnd() < 0.45 : rnd() < 0.75;
+        later(run, ri(10, 35, rnd) * 1000, { who: a, kind: 'reply', replyTo: p.id, text: lineFrom(a, `@${who} ${agree ? pick(['对，我试过。', '记下了。', '是真的，我朋友就是这么活下来的。'], rnd) : pick(['别乱说，这条是假的，会害死人的。', '我照做过，差点没命。', '你这条是从哪听来的？'], rnd)}`, rnd), km: kmNear(c, rnd) }, now);
+      }
+      return p;
+    }
     const p = push(run, { who, kind: 'sight', text: lineFrom(who, fill(pick(SIGHT_LINES, rnd), c, km), rnd), km }, now);
     if (rnd() < 0.55) {
       const a = others(who, rnd, 1)[0];
@@ -296,8 +395,20 @@ function answerFor(ask, c, rnd, fromPlayer) {
 export function lobbyTick(run, meta, stats, now = Date.now(), rnd = Math.random) {
   if (!run) return 0;
   const L = ensureLobby(run);
+  LOST = new Set(L.lost); EXTRA = L.extra;
   const c = ctxOf(run, stats);
   let n = 0;
+  // 0. 频道里的人少了，就有新人进来
+  const alive = PEOPLE.length + L.extra.length - L.lost.length;
+  if (alive < 44 && !c.prep && rnd() < 0.08) {
+    let name = '';
+    for (let g = 0; g < 20 && (!name || PEOPLE.some((x) => x[0] === name) || L.extra.some((x) => x[0] === name)); g++) name = pick(NEW_A, rnd) + pick(NEW_B, rnd);
+    if (name && !PEOPLE.some((x) => x[0] === name) && !L.extra.some((x) => x[0] === name)) {
+      L.extra.push([name, pick(NEW_CAR, rnd), pick(NEW_STYLE, rnd)]);
+      push(run, { who: name, kind: 'chat', text: lineFrom(name, pick([`新人，刚从 ${Math.max(0, c.km - ri(30, 120, rnd))}km 那边过来，前面的车队散了。`, '刚找到这个频道，原来还有这么多人活着。', '新来的，有没有人带一下，规矩都不懂。', '第一次说话。我一个人开了三天了。'], rnd), rnd), km: posOf(run, name, c, rnd) }, now);
+      n++;
+    }
+  }
   // 1. 到点的回复
   L.queue.sort((a, b) => a.due - b.due);
   while (L.queue.length && L.queue[0].due <= now) {
@@ -306,8 +417,13 @@ export function lobbyTick(run, meta, stats, now = Date.now(), rnd = Math.random)
     if (q.post.kind === 'help_follow') { n += helpFollow(run, c, q.post, rnd, now); continue; }
     if (q.post.kind === 'thanks') { n += thanks(run, meta, c, q.post, rnd, now); continue; }
     if (q.post.kind === 'convoy_talk') { n += convoyTalk(run, c, q.post, rnd, now); continue; }
+    if (q.post.kind === 'dm') { dmPush(run, q.post.who, q.post.msg, now); n++; continue; }
     push(run, q.post, now); n++;
   }
+  // 1.4 熟人的长线故事
+  n += arcTick(run, c, rnd, now);
+  // 1.5 私信：熟人隔一阵会来找你；偶尔有陌生人
+  if (!c.prep && now - (L.lastDm || 0) > ri(70, 160, rnd) * 1000) { L.lastDm = now; if (L.posts.length > 8) n += dmTick(run, c, rnd, now); }
   // 2. 车队：到地方就散
   if (L.convoy && (run.km || 0) >= L.convoy.untilKm) n += convoyArrive(run, c, rnd, now);
   // 3. 新话题：大约每 10~25 秒一条；离线回来最多补 3 条
@@ -325,6 +441,7 @@ function helpFollow(run, c, f, rnd, now) {
   const L = ensureLobby(run);
   const p = L.posts.find((x) => x.id === f.replyTo);
   if (!p || p.state !== 'open') return 0;
+  if (ARC_PEOPLE.has(p.who)) { p.state = 'closed'; return 0; }
   const step = (p.follow || 0) + 1;
   p.follow = step;
   if (p.scam) {
@@ -338,8 +455,8 @@ function helpFollow(run, c, f, rnd, now) {
     later(run, ri(60, 120, rnd) * 1000, { who: p.who, kind: 'help_follow', replyTo: p.id, km: p.km }, now);
     return 1;
   }
-  // 第二次跟帖：一半被别人救了，一半断了信号
-  if (rnd() < 0.5) {
+  // 第二次跟帖：多数被别人救了，一成断了信号
+  if (rnd() < 0.9) {
     const helpers = L.posts.filter((x) => x.replyTo === p.id && x.who !== p.who && !x.me).map((x) => x.who);
     const a = helpers.length ? pick(helpers, rnd) : others(p.who, rnd, 1)[0];
     p.state = 'closed';
@@ -348,6 +465,7 @@ function helpFollow(run, c, f, rnd, now) {
     return 1;
   }
   p.state = 'lost';
+  if (!L.lost.includes(p.who)) L.lost.push(p.who);
   push(run, { who: p.who, kind: 'reply', replyTo: p.id, text: lineFrom(p.who, pick(LOST_LINES, rnd), rnd), km: p.km }, now);
   push(run, { who: '短波中继', kind: 'sys', text: `【信号丢失】${p.who} 最后的位置：${p.km}km。`, km: p.km }, now + 1);
   return 2;
@@ -388,10 +506,12 @@ export function lobbyAct(run, meta, stats, postId, action, now = Date.now(), rnd
     push(run, { who: L.me, me: true, kind: 'me', replyTo: p.id, text: `@${p.who} 给你转了 ${qty}${unit}${label}，留在 ${p.km}km 的路牌下面了。`, km: c.km }, now);
     if (p.scam) {
       p.state = 'closed';
+      ensureLobby(run).rel[p.who] = { ...(relOf(run, p.who)), scammed: 1, s: -5 };
       later(run, ri(30, 70, rnd) * 1000, { who: others(p.who, rnd, 1)[0], kind: 'reply', replyTo: p.id, text: `@${L.me} 兄弟你被钓了，那个号拿了东西就下线，好几个人都上当了。`, km: c.km }, now);
       return { ok: true, msg: `已经把 ${qty}${unit}${label}留给了 ${p.who}` };
     }
     p.state = 'closed';
+    bump(run, p.who, 'helped', 3);
     later(run, ri(5, 12, rnd) * 1000, { who: p.who, kind: 'reply', replyTo: p.id, text: lineFrom(p.who, `@${L.me} 收到了！！谢谢，真的谢谢，等我缓过来一定还你。`, rnd), km: p.km }, now);
     const gift = rnd() < 0.35 ? { bioCrystals: 1, scrap: ri(8, 14, rnd) } : rnd() < 0.5 ? { med: 1, scrap: ri(10, 18, rnd) } : { scrap: ri(16, 30, rnd), fuel: ri(4, 8, rnd) };
     later(run, ri(60, 150, rnd) * 1000, { kind: 'thanks', replyTo: p.id, gift }, now);
@@ -401,6 +521,7 @@ export function lobbyAct(run, meta, stats, postId, action, now = Date.now(), rnd
   if (action === 'answer' && p.kind === 'ask') {
     L.done.push(postId);
     p.state = 'closed';
+    bump(run, p.who, 'answered', 1);
     const ans = answerFor(p.ask, c, rnd, true);
     push(run, { who: L.me, me: true, kind: 'me', replyTo: p.id, text: `@${p.who} ${ans}`, km: c.km }, now);
     later(run, ri(6, 20, rnd) * 1000, { who: p.who, kind: 'reply', replyTo: p.id, toMe: true, text: lineFrom(p.who, pick([`@${L.me} 谢了，有用。`, `@${L.me} 收到，我慢点开。`, `@${L.me} 好，那我等天亮再走。`], rnd), rnd), km: p.km }, now);
@@ -420,7 +541,9 @@ export function lobbyAct(run, meta, stats, postId, action, now = Date.now(), rnd
       return { ok: true, msg: far ? '对方嫌你离得太远' : `对方要 T${p.team.reqTier} 以上的车` };
     }
     p.state = 'closed';
+    bump(run, p.who, 'convoy', 3);
     const mates = others(p.who, rnd, ri(1, 2, rnd));
+    for (const m of mates) bump(run, m, 'convoy', 2);
     L.convoy = { leader: p.who, mates, untilKm: Math.max(c.km + 40, p.team.dest), fromKm: c.km, postId: p.id };
     later(run, ri(5, 12, rnd) * 1000, { who: p.who, kind: 'reply', replyTo: p.id, toMe: true, text: lineFrom(p.who, `@${L.me} 行，跟在 ${mates[0]} 后面，每过 20 公里在频道报一次位置。到 ${L.convoy.untilKm}km 散。`, rnd), km: p.km }, now);
     later(run, ri(40, 90, rnd) * 1000, { kind: 'convoy_talk' }, now);
@@ -432,6 +555,7 @@ export function lobbyAct(run, meta, stats, postId, action, now = Date.now(), rnd
     if ((run[wRes] || 0) < wQty) return { ok: false, msg: `你的${RES_LABEL[wRes]}不够（要 ${wQty}）` };
     run[wRes] -= wQty;
     run[gRes] = (run[gRes] || 0) + gQty;
+    bump(run, p.who, 'trade', 1);
     L.done.push(postId);
     p.state = 'closed';
     push(run, { who: L.me, me: true, kind: 'me', replyTo: p.id, text: `@${p.who} 换了。`, km: c.km }, now);
@@ -531,6 +655,24 @@ export function lobbyReact(run, kind, data = {}, now = Date.now(), rnd = Math.ra
   } else if (kind === 'boss') {
     say(a, `${data.name || '守关的'}被人打穿了？${km}km 那段能过了。`);
     say(b, `@${a} 谁打的，排行榜上没看见名字`, ri(8, 18, rnd) * 1000);
+  } else if (kind === 'hitch_real') {
+    say(a, `${km}km 有人停车载了路边招手的那个？我看见了，是个老人家，人没事。`);
+    say(b, `@${a} 运气好。我上次停，上来的不是人。`, ri(10, 25, rnd) * 1000);
+  } else if (kind === 'hitch_it') {
+    say(a, `${km}km 那辆打双闪的车旁边，刚才是不是有人停了？`);
+    say(b, `@${a} 停了。后来那台车开走的时候，后座多了个影子。`, ri(10, 25, rnd) * 1000);
+    say(d, `@${L.me} 规矩是别停。这两天晚上别睡车里。`, ri(30, 50, rnd) * 1000);
+  } else if (kind === 'hitch_froze') {
+    say(a, `${km}km 路边打双闪那辆车旁边，今天早上有人冻在那了，手还举着。是个真人。`, ri(60, 120, rnd) * 1000);
+    say(b, `@${a} ……昨天好几台车开过去，没人停。`, ri(130, 170, rnd) * 1000);
+  } else if (kind === 'mirror_hit') {
+    say(a, `${km}km 刚才是不是有两台一模一样的车？后来只剩一台了。`);
+    say(b, `@${L.me} 别在它旁边踩刹车。`, ri(15, 30, rnd) * 1000);
+  } else if (kind === 'mirror_pass') {
+    say(a, `${km}km 起雾那段，我后视镜里看见两台一样的车，一台开进雾里没出来。`);
+  } else if (kind === 'straggler') {
+    say(a, `${km}km 有台车绿灯一亮就冲出去了，撞上了最后一个。`);
+    say(b, `@${a} 说了多少遍，数三秒。`, ri(10, 25, rnd) * 1000);
   } else if (kind === 'season') {
     say(a, data.text || '换季了。');
   }
@@ -547,6 +689,357 @@ export function lobbyAgo(at, now = Date.now()) {
   return `${Math.round(s / 86400)}天前`;
 }
 export function lobbyCarTag(who) {
-  const p = PEOPLE.find((x) => x[0] === who);
+  const p = PEOPLE.find((x) => x[0] === who) || EXTRA.find((x) => x[0] === who);
   return p ? `${p[1]} · T${tierOf(who)}` : '';
+}
+
+
+// ================= 私信 =================
+function dmPush(run, who, msg, now) {
+  const L = ensureLobby(run);
+  const keys = Object.keys(L.dms);
+  if (!L.dms[who] && keys.length >= 30) {
+    const old = keys.sort((a, b) => ((L.lost.includes(b) ? 0 : 1) - (L.lost.includes(a) ? 0 : 1)) || ((L.dms[a].at || L.dms[a][L.dms[a].length - 1]?.at || 0) - (L.dms[b][L.dms[b].length - 1]?.at || 0)))[0];
+    delete L.dms[old]; delete L.dmUnread[old];
+  }
+  const list = L.dms[who] || (L.dms[who] = []);
+  list.push({ at: now, ...msg });
+  if (list.length > 40) list.splice(0, list.length - 40);
+  if (!msg.me) L.dmUnread[who] = (L.dmUnread[who] || 0) + 1;
+}
+export function dmUnreadTotal(run) { return Object.values(run?.lobby?.dmUnread || {}).reduce((a, b) => a + b, 0); }
+export function dmThreads(run) {
+  const L = run?.lobby; if (!L) return [];
+  return Object.entries(L.dms || {}).filter(([, v]) => v.length).map(([who, v]) => ({ who, last: v[v.length - 1], unread: L.dmUnread?.[who] || 0, lost: (L.lost || []).includes(who), rel: relOf(run, who) }))
+    .sort((a, b) => b.last.at - a.last.at);
+}
+export function dmRead(run, who) { if (run?.lobby?.dmUnread) delete run.lobby.dmUnread[who]; }
+
+const DM_STATUS = [
+  (c, km, me) => `到 ${km}km 了。你那边怎么样，还顺利吗`,
+  (c, km, me) => `今天开了一整天，眼睛疼。你别熬太晚。`,
+  (c, km, me) => cold(c) ? `我车里刚才只剩零下 3 度，暖风修好了。你车暖风行吗` : hot(c) ? `热得受不了，我在桥洞底下躲到太阳落山。你也找个地方躲躲` : `路上积水很深，慢点开。`,
+  (c, km, me) => `@${me} 你还在吗？大厅里认识的人越来越少了，看到你还在线就放心了。`,
+  (c, km, me) => `我女儿问我方舟上是不是有暖气。我说有。`,
+];
+const DM_INTEL = [
+  (c, km) => `${km + ri(20, 60, Math.random)}km 那个路口有红绿灯，我刚过，红灯特别长。别急，等它们走完。`,
+  (c, km) => `前面服务区的柜台底下有人藏了东西，我拿了一半，剩下的给你留着。`,
+  (c, km) => `跟你说个事，前面那段路肩有人招手。别停，千万别停。`,
+  (c, km) => `守关的那个家伙怕火，有燃烧弹就带上。`,
+  (c, km) => `路边有家冒蓝光的摊子，雪人开的，东西是真的，价钱也公道。`,
+  (c, km) => `夜里后视镜里要是看到一辆和你一模一样的车，别看它，也别减速。`,
+];
+const DM_HELP = [
+  { res: 'med', qty: 1, label: '药品', unit: '盒', text: '不好意思又来麻烦你……孩子发烧了，你还有药吗，一盒就行' },
+  { res: 'fuel', qty: 8, label: '柴油', unit: 'L', text: '我又快没油了，能不能再匀我 8L，到站一定还你' },
+  { res: 'food', qty: 1, label: '口粮', unit: '份', text: '这两天没找到吃的，你方便的话给我一份口粮' },
+];
+const DM_GHOST = ['你还在吗？我在你后面。', '我看见你的车灯了。', '你为什么不停下来等我', '外面好冷，让我上车吧', '我一直在找你。'];
+
+function dmTick(run, c, rnd, now) {
+  const L = ensureLobby(run);
+  const friends = Object.entries(L.rel).filter(([w, r]) => (r.s || 0) >= 2 && !LOST.has(w)).map(([w]) => w);
+  const ghosts = Object.entries(L.rel).filter(([w, r]) => (r.s || 0) >= 2 && LOST.has(w) && !r.ghosted).map(([w]) => w);
+  // 失联的熟人：过一阵会发来一条不该发来的消息
+  if (ghosts.length && rnd() < 0.25) {
+    const w = pick(ghosts, rnd);
+    L.rel[w].ghosted = 1;
+    dmPush(run, w, { text: pick(DM_GHOST, rnd), ghost: true }, now);
+    return 1;
+  }
+  let who, kindPool;
+  if (friends.length && rnd() < 0.75) { who = pick(friends, rnd); kindPool = ['status', 'status', 'intel', 'intel', 'gift', 'help', 'invite', 'vanish']; }
+  else { who = others('', rnd, 1)[0]; kindPool = ['stranger']; }
+  const r = relOf(run, who);
+  const km = posOf(run, who, c, rnd);
+  let kind = pick(kindPool, rnd);
+  if (kind === 'gift' && (r.s < 4 || r.giftDay === c.day)) kind = 'status';
+  if (kind === 'invite' && (L.convoy || r.s < 4 || Math.abs(km - c.km) > 90)) kind = 'intel';
+  if (kind === 'vanish' && (rnd() > 0.35 || ARC_PEOPLE.has(who))) kind = 'status';
+  const say = (t, extra = {}) => dmPush(run, who, { text: lineFrom(who, t, rnd), ...extra }, now);
+  if (kind === 'status') say(pick(DM_STATUS, rnd)(c, km, L.me));
+  else if (kind === 'intel') say(pick(DM_INTEL, rnd)(c, km));
+  else if (kind === 'gift') {
+    r.giftDay = c.day;
+    const g = rnd() < 0.5 ? { scrap: ri(10, 20, rnd) } : rnd() < 0.5 ? { fuel: ri(6, 12, rnd) } : { med: 1 };
+    if (g.scrap) run.scrap = (run.scrap || 0) + g.scrap;
+    if (g.fuel) run.fuel = (run.fuel || 0) + g.fuel;
+    if (g.med) run.med = (run.med || 0) + g.med;
+    const gt = g.scrap ? `废铁 ${g.scrap}` : g.fuel ? `柴油 ${g.fuel}L` : '药 1 盒';
+    say(`路上捡的，用不完，${gt}放你下一个服务区了。别跟我客气。`, { gain: gt });
+  } else if (kind === 'help') {
+    const h = pick(DM_HELP, rnd);
+    say(h.text, { act: 'help', need: { res: h.res, qty: h.qty, label: h.label, unit: h.unit }, state: 'open' });
+  } else if (kind === 'invite') {
+    say(`我们几个明天一起过 ${km + ri(60, 140, rnd)}km 那段，带你一个，不用看阶位。来吗`, { act: 'join', state: 'open', dest: km + ri(80, 160, rnd) });
+  } else if (kind === 'vanish') {
+    // 熟人出事：先是几句不对劲的话，然后失联
+    say(pick(['刚才路边有个人在招手，我停了一下。', '后视镜里有一辆和我一样的车，一直跟着。', '我好像开错路了，这条路我昨天走过。'], rnd));
+    later(run, ri(20, 50, rnd) * 1000, { kind: 'dm', who, msg: { text: lineFrom(who, pick(['它上车了。', '它在后座。它在学我说话。', '如果我明天没上线，帮我跟我女儿说'], rnd), rnd) } }, now);
+    L.lost.push(who); LOST.add(who);
+    later(run, ri(60, 100, rnd) * 1000, { who: '短波中继', kind: 'sys', text: `【信号丢失】${who} 最后的位置：${km}km。` }, now);
+  } else {
+    // 陌生人搭话
+    const behind = km < c.km;
+    say(pick([
+      behind ? `你是 ${c.km}km 那台车吗？我在你后面 ${c.km - km} 公里，好久没见到活人了` : `我在你前面 ${km - c.km} 公里。前面的路有什么想问的，可以问我`,
+      '看你在大厅里说话挺靠谱的，加个好友，路上互相照应',
+      behind ? `前面 ${ri(km + 5, Math.max(km + 6, c.km), rnd)}km 你过了吧，怎么样` : `你后面 ${Math.max(0, c.km - ri(10, 40, rnd))}km 那段还好走吗，我有朋友在那`,
+      '你好，我是新来的，这频道里的人说的都是真的吗'], rnd));
+    bump(run, who, null, 1);
+  }
+  return 1;
+}
+
+// 你回私信：对方按交情、处境接话
+export function lobbyDm(run, meta, stats, who, raw, now = Date.now(), rnd = Math.random) {
+  const msg = String(raw || '').trim();
+  if (!msg) return { ok: false, msg: '先写点什么' };
+  if (msg.length > 120) return { ok: false, msg: '一条最多 120 字' };
+  const L = ensureLobby(run); LOST = new Set(L.lost);
+  const c = ctxOf(run, stats);
+  dmPush(run, who, { me: true, text: msg }, now);
+  dmRead(run, who);
+  const r = relOf(run, who);
+  if (LOST.has(who)) {
+    // 失联的人：多半不回；回了也不对劲
+    if (!r.ghostReplied && rnd() < 0.5) {
+      r.ghostReplied = 1; L.rel[who] = r;
+      later(run, ri(15, 40, rnd) * 1000, { kind: 'dm', who, msg: { text: pick(['开门。', '我就在你车外面。', '你听，我在敲你的车窗。'], rnd), ghost: true } }, now);
+    }
+    return { ok: true, msg: '消息已发出，对方没有在线' };
+  }
+  const km = posOf(run, who, c, rnd);
+  let t;
+  if (/谢|多谢|感谢/.test(msg)) t = pick(['客气啥，路上互相照应。', '应该的，换我也一样。', '别谢了，活着到方舟再请我吃饭。'], rnd);
+  else if (/在哪|到哪|多少km|几公里/.test(msg)) t = `我在 ${km}km。${km > c.km ? `比你靠前 ${km - c.km} 公里。` : km < c.km ? `落后你 ${c.km - km} 公里，你先走。` : '跟你差不多。'}`;
+  else if (/红灯|过马路|那些东西|招手|镜像|一样的车/.test(msg)) t = pick(['别说了，我现在想起来还发抖。', '我数过，过马路的每次都比上次多一个。', '规矩照守，别好奇。'], rnd);
+  else if (/组队|一起|车队|带我/.test(msg)) t = r.s >= 4 ? `行，我等你。到 ${km}km 跟我说一声。` : '我现在一个人更方便，过几天再说。';
+  else if (/冷|热|油|吃的|药|没了|缺/.test(msg)) t = r.s >= 3 ? '我这还有点，你先撑着，明天路过给你放服务区。' : '我也紧张，你去大厅喊一声试试。';
+  else if (/你好|在吗|有人吗|hi|hello/i.test(msg)) t = pick(['在。', '在的，刚停车。', '在，怎么了'], rnd);
+  else t = pick(['嗯。', '我也是这么想的。', '你说得对。路上小心。', '哈哈，你这人有意思。', '今天就聊到这吧，我得省电了。'], rnd);
+  later(run, ri(5, 16, rnd) * 1000, { kind: 'dm', who, msg: { text: lineFrom(who, t, rnd) } }, now);
+  if (r.s < 3) bump(run, who, null, 0.5);
+  return { ok: true, msg: '已发送' };
+}
+
+// 私信里的请求：再帮一次 / 跟车队
+export function lobbyDmAct(run, meta, stats, who, idx, now = Date.now(), rnd = Math.random, opt = 0) {
+  const L = ensureLobby(run);
+  const c = ctxOf(run, stats);
+  const m = L.dms[who]?.[idx];
+  if (!m || m.state !== 'open') return { ok: false, msg: '这件事已经过去了' };
+  if (m.act === 'arc') return arcChoose(run, who, m, opt, c, now);
+  if (m.act === 'help') {
+    const { res, qty, label, unit } = m.need;
+    if ((run[res] || 0) < qty) return { ok: false, msg: `你的${label}不够（要 ${qty}${unit}）` };
+    run[res] -= qty; m.state = 'done';
+    bump(run, who, 'helped', 2);
+    dmPush(run, who, { me: true, text: `给你留了 ${qty}${unit}${label}。` }, now);
+    later(run, ri(8, 20, rnd) * 1000, { kind: 'dm', who, msg: { text: lineFrom(who, pick(['收到了。我欠你两次了。', '谢谢你，真的。等到了方舟我一定找到你。', '你是这条路上最好的人。'], rnd), rnd) } }, now);
+    return { ok: true, msg: `送给 ${who} ${qty}${unit}${label}，交情更深了` };
+  }
+  if (m.act === 'join') {
+    if (L.convoy) return { ok: false, msg: `你已经在 ${L.convoy.leader} 的车队里了` };
+    m.state = 'done';
+    const mates = others(who, rnd, ri(1, 2, rnd));
+    L.convoy = { leader: who, mates, untilKm: Math.max(c.km + 40, m.dest || c.km + 100), fromKm: c.km };
+    dmPush(run, who, { me: true, text: '来。' }, now);
+    later(run, ri(5, 12, rnd) * 1000, { kind: 'dm', who, msg: { text: lineFrom(who, `好，跟在 ${mates[0]} 后面，到 ${L.convoy.untilKm}km 散。`, rnd) } }, now);
+    later(run, ri(40, 90, rnd) * 1000, { kind: 'convoy_talk' }, now);
+    bump(run, who, 'convoy', 2);
+    return { ok: true, msg: `加入了 ${who} 的车队，到 ${L.convoy.untilKm}km` };
+  }
+  return { ok: false, msg: '做不了这个' };
+}
+
+// 个人资料：车、位置、交情、你们之间的事
+export function lobbyProfile(run, stats, who) {
+  const L = ensureLobby(run);
+  const c = ctxOf(run, stats);
+  const p = PEOPLE.find((x) => x[0] === who) || (L.extra || []).find((x) => x[0] === who);
+  const r = relOf(run, who);
+  const km = L.pos[who]?.km ?? null;
+  const posts = L.posts.filter((x) => x.who === who).length;
+  const notes = [r.helped && `你帮过 TA ${r.helped} 次`, r.answered && `回答过 TA 的问题`, r.convoy && `同过车队`, r.trade && `做过买卖`, r.scammed && `骗过你`].filter(Boolean);
+  return {
+    who, car: p ? p[1] : '', tier: p ? tierOf(who) : 0, km, gap: km == null ? null : km - c.km,
+    rel: r.s || 0, relName: r.scammed ? '骗子' : relLabel(r.s), lost: L.lost.includes(who), notes, posts,
+  };
+}
+
+// 旧频道委托：用真人口吻放进大厅（奖励和剧情密码照旧，由主程序结算）
+const QUEST_VOICE = {
+  gci_prep_tip: ['冷库调度老孙', '城郊冷库老板跑了，剩半车冻牛肉和两桶防冻柴油。3500 现金一口价，自己开车来拉。'],
+  gci_prep_bunker: ['退役工程兵老赵', '谁能帮我买两箱降压药，药钱 4000。我把城南 0714 防空洞的门禁密码给你，我在那儿守过三年。'],
+  gci_hw_sos: ['带着女儿的林姐', '冰坡上没油了，车里就我和女儿。谁能送 10L 柴油过来，我爸留下的两块金条和一枚军用芯片都给你。'],
+  gci_hw_swap: ['铁道商盟巡逻车', '商盟修桥缺废铁。18 块换 28L 抗冻柴油，外加一把空投钥匙。车停在桥头，自己过来交。'],
+  gci_hw_crystal: ['鸦爷', '收黄金。2 块换 3 颗纯净晶核加两枚铝热弹，打七号化工厂用得上。老规矩，钱货两清。'],
+  gci_hw_tower: ['气象局出来的人', '我手上有 9901 气象塔的门禁密钥，还有一把黑盒钥匙。只要两颗军工芯片。方舟议会的事，你看了就知道。'],
+};
+export function lobbySyncQuests(run, defs, now = Date.now()) {
+  const L = ensureLobby(run);
+  const claimed = run.chatClaimedIds || [];
+  let n = 0;
+  for (const q of defs || []) {
+    if (claimed.includes(q.id) || q.phase !== run.phase || (q.minKm && (run.km || 0) < q.minKm)) continue;
+    if (L.posts.some((x) => x.questId === q.id) || L.done.includes('q_' + q.id)) continue;
+    const [who, text] = QUEST_VOICE[q.id] || [q.sender, q.text];
+    push(run, { who, kind: 'quest', text, questId: q.id, btnLabel: q.btnLabel, state: 'open', km: Math.round(run.km || 0) }, now);
+    n++;
+  }
+  return n;
+}
+export function lobbyQuestDone(run, postId, resultText, now = Date.now()) {
+  const L = ensureLobby(run);
+  const p = L.posts.find((x) => x.id === postId);
+  if (!p) return;
+  p.state = 'closed';
+  L.done.push('q_' + p.questId);
+  push(run, { who: L.me, me: true, kind: 'me', replyTo: p.id, text: `@${p.who} 成交。`, km: Math.round(run.km || 0) }, now);
+  const gain = (String(resultText).match(/[^！。]*[+＋×][^！]*/g) || []).join('，').replace(/^[，、\s]+/, '').slice(0, 60);
+  later(run, 6000, { who: p.who, kind: 'reply', replyTo: p.id, toMe: true, text: `@${L.me} ${['东西给你了，点点数。', '收到了，说话算话。', '交给你了。路上小心。'][Math.floor(Math.random() * 3)]}`, gain }, now);
+  bump(run, p.who, 'trade', 2);
+}
+
+// ================= 熟人的长线故事：按天推进，选项有后果 =================
+// 每段：when(state) 可选；text 可以是函数；opts 里 cost 要扣、gain 给东西、flag 记下选择、reply 是对方的回话
+const ARCS = {
+  arc_mom: {
+    who: '带娃上路', startDay: 10,
+    stages: [
+      { gap: 2, text: '你好，冒昧私信你。我一个人带着女儿在路上，她六岁。大厅里有人说你靠得住，以后路上能互相报个平安吗？',
+        opts: [{ label: '可以，每天报一次', rel: 2, flag: 'friend', reply: '谢谢你。她叫小雨，她说你的车灯很好看。' }, { label: '我顾不上别人', reply: '好的，打扰了。' }] },
+      { gap: 2, text: '小雨烧了一夜，三十九度八。车上的退烧药昨天就吃完了。你那里还有药吗？',
+        opts: [{ label: '给 1 盒药', cost: { med: 1 }, rel: 3, flag: 'gaveMed', reply: '收到了……她刚刚睡着了。谢谢你，真的谢谢你。' }, { label: '我也没有了', reply: '没关系。我再去服务区找找。' }] },
+      { gap: 3, text: (f) => (f.gaveMed ? '烧退了。小雨给你画了一张画，我拍下来了：一辆车，车灯画得特别大，旁边写着你的名字。' : '烧还没退。我在服务区找到半瓶不知道过没过期的药，喂她吃了。'),
+        gain: (f) => (f.gaveMed ? { morale: 6 } : null) },
+      { gap: 2, text: '问你一件事。如果我出了事，你能帮我把小雨带到方舟吗？她的座位登记在我名下，我不在了就作废了。',
+        opts: [{ label: '我答应你', rel: 3, flag: 'promise', reply: '……谢谢。我把她的登记号发给你了。你别弄丢。' }, { label: '我做不到', reply: '我明白。是我不该问。' }] },
+      { gap: 2, lostChance: (f) => (f.gaveMed ? 0.3 : 0.6),
+        text: (f) => (f.lost ? '（用妈妈的手机打的字）妈妈下车去找油，一直没回来。外面有人在敲窗户，我没开。' : '我们到前线了！小雨说一定要见你。等你到了方舟，我们请你吃热汤面。'),
+        gain: (f) => (f.lost ? null : { bioCrystals: 2, morale: 10 }),
+        opts: (f) => (f.lost ? (f.promise
+          ? [{ label: '别开门，我过去接你', cost: { fuel: 12 }, flag: 'rescued', gain: { morale: 12, repSurvivor: 10 }, reply: '（小雨）你的车灯。我看到了。和画上的一样。' }, { label: '……', reply: '（这个账号再也没有上线）', lose: true }]
+          : [{ label: '别开门，等天亮', reply: '（她没有再回复）', lose: true }]) : null) },
+    ],
+  },
+  arc_vet: {
+    who: '退伍老兵周', startDay: 12,
+    stages: [
+      { gap: 2, text: '小同志，看你在频道里说话挺稳。我当了二十年兵，路上遇到硬茬子，可以问我。',
+        opts: [{ label: '请教打法', rel: 2, gain: { morale: 3 }, reply: '记住三条：看清它抬手，提前躲；它出大招前会停一下；打不过就回车上，车比你经打。' }, { label: '谢谢，暂时不用', reply: '行。有事喊我。' }] },
+      { gap: 2, text: '守关的那个家伙我侦察过了，怕火，左边防守弱。你到了提前说一声，我给你压阵。',
+        opts: [{ label: '到时候一起打', rel: 2, flag: 'ally', reply: '好。一言为定。' }, { label: '我自己能行', reply: '有志气。别逞强。' }] },
+      { gap: 3, text: '我老伙计没了。昨晚过路口，他没等绿灯数完就走了。我在原地等了他三个小时。',
+        opts: [{ label: '节哀，路上还有我', rel: 2, reply: '嗯。小同志，你要好好的。' }, { label: '（不回）', reply: '' }] },
+      { gap: 2, text: '我决定一个人先去打那个守关的。我这把年纪，方舟的座位让给年轻人吧。这些东西你留着。',
+        gain: (f) => ({ item: ['it_emp', 2], scrap: f.ally ? 30 : 18 }) },
+      { gap: 1, lostChance: (f) => (f.ally ? 0.35 : 0.55),
+        text: (f) => (f.lost ? '（最后一条）它比我侦察的时候大。告诉年轻人，别学我。' : '打下来了。老骨头还行。你那份功劳给你留着呢。'),
+        gain: (f) => (f.lost ? null : { techChips: 1, morale: 8 }) },
+    ],
+  },
+  arc_doc: {
+    who: '白大褂', startDay: 15,
+    stages: [
+      { gap: 2, text: '我是医生，开救护车的。大厅里有人说你见过过马路的那些东西。能跟我说说你看到了什么吗？',
+        opts: [{ label: '它们没有脸', rel: 2, reply: '……和我看到的一样。' }, { label: '我不想提', reply: '理解。' }] },
+      { gap: 2, text: '我做了一件不该做的事。我解剖了一个倒在路边的。里面是空的，只有雪。还有一张驾驶证。' },
+      { gap: 2, text: '驾驶证上的人我查到了。灾变第一天，他在城东一个路口闯了红灯。',
+        opts: [{ label: '所以它们原来都是人？', rel: 1, flag: 'lore', reply: '我不知道。但我开始怀疑，过马路的那些，都是闯过红灯的人。' }, { label: '别查了', reply: '已经停不下来了。' }] },
+      { gap: 3, text: '我需要一颗晶核做对照实验。你能给我一颗吗？我把研究笔记发给你。',
+        opts: [{ label: '给 1 颗晶核', cost: { bioCrystals: 1 }, rel: 3, flag: 'notes', gain: { med: 3 }, rule: ['f_count', 'false', '白大褂的笔记：过马路的是单数还是双数，和危险没有任何关系。'], reply: '笔记发你了。还有三盒药，路上用。' }, { label: '我也不够用', reply: '好吧。' }] },
+      { gap: 3, lostChance: () => 0.5,
+        text: (f) => (f.lost ? '我今天在路口等红灯。数到第七个的时候，它停下来，看着我。它胸口别着我的工牌。' : '我想明白了一些事。别闯红灯，永远别。还有，别在它们面前说出自己的名字。'),
+        gain: (f) => (f.lost ? null : { morale: 6 }) },
+    ],
+  },
+};
+export const ARC_PEOPLE = new Set(Object.values(ARCS).map((a) => a.who));
+const fnv = (v, f) => (typeof v === 'function' ? v(f) : v);
+
+function applyGain(run, g) {
+  if (!g) return '';
+  const notes = [];
+  if (g.morale) { run.morale = Math.min(100, (run.morale || 0) + g.morale); notes.push(`士气 +${g.morale}`); }
+  if (g.med) { run.med = (run.med || 0) + g.med; notes.push(`药 ${g.med} 盒`); }
+  if (g.scrap) { run.scrap = (run.scrap || 0) + g.scrap; notes.push(`废铁 ${g.scrap}`); }
+  if (g.fuel) { run.fuel = (run.fuel || 0) + g.fuel; notes.push(`柴油 ${g.fuel}L`); }
+  if (g.bioCrystals) { run.bioCrystals = (run.bioCrystals || 0) + g.bioCrystals; notes.push(`晶核 ${g.bioCrystals}`); }
+  if (g.techChips) { run.techChips = (run.techChips || 0) + g.techChips; notes.push(`军工芯片 ${g.techChips}`); }
+  if (g.repSurvivor && run.rep) { run.rep.survivor = Math.min(100, (run.rep.survivor || 0) + g.repSurvivor); notes.push(`幸存者声望 +${g.repSurvivor}`); }
+  if (g.item) { run.items = run.items || {}; run.items[g.item[0]] = (run.items[g.item[0]] || 0) + g.item[1]; notes.push(`${g.item[0] === 'it_emp' ? 'EMP 脉冲雷' : '道具'} ×${g.item[1]}`); }
+  return notes.join('、');
+}
+
+function arcTick(run, c, rnd, now) {
+  const L = ensureLobby(run);
+  if (c.prep || now - (L.lastArc || 0) < 45000) return 0;
+  for (const [id, def] of Object.entries(ARCS)) {
+    const st = L.arcs[id] || (c.day >= def.startDay ? (L.arcs[id] = { stage: 0, due: c.day, flags: {}, sent: false }) : null);
+    if (!st || st.done || st.sent || c.day < st.due) continue;
+    const sd = def.stages[st.stage];
+    if (!sd) { st.done = true; continue; }
+    if (sd.lostChance && st.flags.lost === undefined) st.flags.lost = rnd() < fnv(sd.lostChance, st.flags);
+    const opts = fnv(sd.opts, st.flags);
+    const gainTxt = applyGain(run, fnv(sd.gain, st.flags));
+    dmPush(run, def.who, { text: fnv(sd.text, st.flags), gain: gainTxt || undefined, arc: id, stage: st.stage, opts: opts ? opts.map((o) => o.label) : undefined, state: opts ? 'open' : undefined, act: opts ? 'arc' : undefined }, now);
+    L.lastArc = now;
+    if (opts) { st.sent = true; st.openDay = c.day; }
+    else finishStage(run, id, st, sd, c, now);
+    return 1;
+  }
+  // 选项放着不回：两天后按「没回」处理
+  for (const [id, def] of Object.entries(ARCS)) {
+    const st = L.arcs[id];
+    if (!st || st.done || !st.sent || c.day < (st.openDay || 0) + 2) continue;
+    const msgs = L.dms[def.who] || [];
+    const m = msgs.find((x) => x.arc === id && x.stage === st.stage && x.state === 'open');
+    if (m) { m.state = 'done'; m.chose = -1; }
+    const sd = def.stages[st.stage];
+    const opts = fnv(sd.opts, st.flags) || [];
+    const last = opts[opts.length - 1];
+    if (last?.lose) loseArcPerson(run, def.who, now);
+    finishStage(run, id, st, sd, c, now);
+  }
+  return 0;
+}
+function finishStage(run, id, st, sd, c, now) {
+  st.sent = false;
+  st.stage += 1;
+  st.due = c.day + (sd.gap || 1);
+  if (st.flags.lost) { loseArcPerson(run, ARCS[id].who, now); st.done = true; }
+  if (st.stage >= ARCS[id].stages.length) st.done = true;
+}
+function loseArcPerson(run, who, now) {
+  const L = ensureLobby(run);
+  if (!L.lost.includes(who)) { L.lost.push(who); LOST.add(who); }
+  push(run, { who: '短波中继', kind: 'sys', text: `【信号丢失】${who} 最后的位置：${L.pos[who]?.km ?? '未知'}km。` }, now + 1);
+}
+/** 在私信里选了长线故事的一个选项 */
+function arcChoose(run, who, m, optIdx, c, now) {
+  const L = ensureLobby(run);
+  const id = m.arc, def = ARCS[id], st = L.arcs[id];
+  if (!def || !st || st.stage !== m.stage) return { ok: false, msg: '这件事已经过去了' };
+  const sd = def.stages[st.stage];
+  const opts = fnv(sd.opts, st.flags) || [];
+  const o = opts[optIdx];
+  if (!o) return { ok: false, msg: '做不了这个' };
+  for (const [k, v] of Object.entries(o.cost || {})) {
+    if ((run[k] || 0) < v) return { ok: false, msg: `你的${{ med: '药品', fuel: '柴油', bioCrystals: '晶核', scrap: '废铁', food: '口粮' }[k] || k}不够（要 ${v}）` };
+  }
+  for (const [k, v] of Object.entries(o.cost || {})) run[k] -= v;
+  if (o.flag) st.flags[o.flag] = true;
+  if (o.rel) bump(run, who, null, o.rel);
+  const g = applyGain(run, o.gain);
+  let ruleTxt = '';
+  if (o.rule) ruleTxt = ruleVerify(run, o.rule[0], o.rule[1], o.rule[2], now);
+  m.state = 'done'; m.chose = optIdx;
+  dmPush(run, who, { me: true, text: o.label }, now);
+  if (o.reply) later(run, 6000, { kind: 'dm', who, msg: { text: o.reply, gain: g || undefined } }, now);
+  if (o.lose) { st.flags.lost = true; later(run, 20000, { kind: 'dm', who, msg: { text: '（对方已离线）', ghost: true } }, now); }
+  finishStage(run, id, st, sd, c, now);
+  return { ok: true, msg: [g && `收到：${g}`, ruleTxt].filter(Boolean).join('；') || '已回复' };
 }
