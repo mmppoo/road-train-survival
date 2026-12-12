@@ -114,7 +114,7 @@ export async function createPostFx(THREE, renderer, scene, camera, { small = fal
         vec4 pp = uPrevVP * wp; pp /= pp.w;
         vec2 vel = vUv - (pp.xy * 0.5 + 0.5);
         float len = length(vel);
-        if (len > 0.11) vel *= 0.11 / len;
+        if (len > 0.07) vel *= 0.07 / len;
         if (d > 0.99999) vel = vec2(0.0);
         vel *= 1.0 - texture2D(tMask, vUv).r;
         if (dot(vel, vel) < 1e-7) { gl_FragColor = vec4(clean(texture2D(tDiffuse, vUv).rgb), 1.0); return; }
@@ -202,7 +202,7 @@ export async function createPostFx(THREE, renderer, scene, camera, { small = fal
     bloom.strength = cur.bloom; bloom.threshold = cur.bloomThreshold;
     renderer.toneMappingExposure = cur.exposure;
     // 世界是朝 +z 方向（镜头这边）流过来的：上一瞬间同一个点在 z - 位移 处。快门时间固定，截图（dt = 0）也有拖影
-    const dz = motion.speed * 0.034;
+    const dz = motion.speed * 0.022;
     const on = motion.on && dz > 0.02;
     blurMat.uniforms.uOn.value = on ? 1 : 0;
     if (on) {

@@ -19,6 +19,7 @@ const ROAD_LEN = 460;           // 路面网格长度
 const ROAD_BACK = 30;           // 车后方保留的路面
 const TILE_LEN = 24;            // 路面贴图一节的长度
 const BEND_CLAMP = 30.0;
+const BEND_FAR = 220.0;          // 转弯的弯曲按曲线算到车前这么远，再往远沿切线直着走
 
 // ---------- 四季的画面：叠在战区主题上（weight 越大越接近这一季的颜色） ----------
 const SEASON_LOOK = {
@@ -192,9 +193,12 @@ vec4 mvPosition = vec4( transformed, 1.0 );
   mvPosition = instanceMatrix * mvPosition;
 #endif
 vec4 bentWorld = modelMatrix * mvPosition;
-float bendDz = max( -bentWorld.z, -${BEND_CLAMP.toFixed(1)} );
-bentWorld.x += uBendX * bendDz * bendDz + uBendX3 * bendDz * bendDz * bendDz;
-bentWorld.y += uBendY * bendDz * bendDz;
+float bendRaw = -bentWorld.z;
+float bendDz = clamp( bendRaw, -${BEND_CLAMP.toFixed(1)}, ${BEND_FAR.toFixed(1)} );
+float bendEx = max( bendRaw - ${BEND_FAR.toFixed(1)}, 0.0 );   // 再往远：沿切线直着延伸，不再按平方往外甩
+bentWorld.x += uBendX * bendDz * bendDz + uBendX3 * bendDz * bendDz * bendDz + ( 2.0 * uBendX * bendDz + 3.0 * uBendX3 * bendDz * bendDz ) * bendEx;
+float bendDy = clamp( bendRaw, -${BEND_CLAMP.toFixed(1)}, 60.0 );
+bentWorld.y += uBendY * bendDy * bendDy;
 bentWorld.y += hillY(uHillS - bentWorld.z) - uHill0;
 mvPosition = viewMatrix * bentWorld;
 gl_Position = projectionMatrix * mvPosition;
@@ -203,9 +207,12 @@ const BEND_WORLDPOS = `
 #include <worldpos_vertex>
 #if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined ( USE_SHADOWMAP ) || defined ( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0
 {
-  float wdz = max( -worldPosition.z, -${BEND_CLAMP.toFixed(1)} );
-  worldPosition.x += uBendX * wdz * wdz + uBendX3 * wdz * wdz * wdz;
-  worldPosition.y += uBendY * wdz * wdz;
+  float wRaw = -worldPosition.z;
+  float wdz = clamp( wRaw, -${BEND_CLAMP.toFixed(1)}, ${BEND_FAR.toFixed(1)} );
+  float wEx = max( wRaw - ${BEND_FAR.toFixed(1)}, 0.0 );
+  worldPosition.x += uBendX * wdz * wdz + uBendX3 * wdz * wdz * wdz + ( 2.0 * uBendX * wdz + 3.0 * uBendX3 * wdz * wdz ) * wEx;
+  float wdy = clamp( wRaw, -${BEND_CLAMP.toFixed(1)}, 60.0 );
+  worldPosition.y += uBendY * wdy * wdy;
   worldPosition.y += hillY(uHillS - worldPosition.z) - uHill0;
 }
 #endif
@@ -272,7 +279,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   function hillRel(z) { return hillY(bendUniforms.uHillS.value - z) - bendUniforms.uHill0.value; }
   function bentPoint(x, y, z, out) {
     const dz = Math.max(-z, -BEND_CLAMP);
-    out.set(x + bend.x * dz * dz + bend.x3 * dz * dz * dz, y + bend.y * dz * dz + hillRel(z), z);
+    const raw = -z, dc = Math.min(dz, BEND_FAR), ex = Math.max(raw - BEND_FAR, 0), dy = Math.min(dz, 60);
+    out.set(x + bend.x * dc * dc + bend.x3 * dc * dc * dc + (2 * bend.x * dc + 3 * bend.x3 * dc * dc) * ex, y + bend.y * dy * dy + hillRel(z), z);
     return out;
   }
   // 红绿灯路口和过马路的异界之物
@@ -1232,7 +1240,7 @@ export async function createRoadScene3D(container, hooks = {}) {
           totalEmissiveRadiance += (glassCol - room * 0.3) * win * 0.35 * uFacKey;
           // 楼专用的主光（照复刻白城）：朝太阳的面亮，背光面靠天光染成蓝紫
           vec3 fWN = normalize(inverseTransformDirection(normal, viewMatrix));
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.95, 0.88) * max(dot(fWN, normalize(vec3(0.62, 0.68, -0.4))), 0.0) * 0.45 * uFacKey * (1.0 - win);`)
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.95, 0.88) * max(dot(fWN, normalize(vec3(0.5, 0.62, 0.6))), 0.0) * 0.45 * uFacKey * (1.0 - win);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           roughnessFactor = mix(roughnessFactor, 0.12, win);`)
         .replace('#include <fog_fragment>', `#include <fog_fragment>
@@ -1302,7 +1310,7 @@ export async function createRoadScene3D(container, hooks = {}) {
   wreckTops.items = wrecks.items; wreckSnow.items = wrecks.items;
   // 路肩上被丢下的车：用精细建模的车（五菱、三轮、电动车、自行车），歪着、翻着，做旧，冬天车顶积雪。
   // 原来那套方块废车只留着管位置（循环复用），不再画。
-  const WRECK_KINDS = ['wuling', 'tricycle', 'bicycle', 'wuling', 'ebike', 'tricycle', 'wuling'];
+  const WRECK_KINDS = ['wuling', 'tricycle', 'wuling', 'wuling', 'tricycle', 'wuling', 'tricycle'];   // 电动车、自行车的精模带着骑手，不拿来当废车
   const WRECK_LEN = { wuling: 4.4, tricycle: 2.9, ebike: 1.9, bicycle: 1.8 };
   const wreckSnowU = { value: 1 };
   const wreckModels = [];
@@ -1329,16 +1337,29 @@ export async function createRoadScene3D(container, hooks = {}) {
     m.customProgramCacheKey = () => (pk ? pk() : '') + '|wreckGlb';
     return m;
   }
+  const wreckTemplates = {};   // 车型 -> 处理好材质和大小的精模（克隆用）
+  function wreckTemplate(id) {
+    if (!wreckTemplates[id]) {
+      const p = fetchVehicleModel(id);
+      wreckTemplates[id] = p ? p.then(({ gltf }) => {
+        const g = SKU ? SKU.clone(gltf.scene) : gltf.scene.clone(true);
+        g.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(wreckMaterial) : wreckMaterial(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.customDepthMaterial = bentDepthMat; } });
+        const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
+        g.scale.setScalar(WRECK_LEN[id] / Math.max(size.x, size.z, 0.01));
+        const b2 = new THREE.Box3().setFromObject(g), c2 = b2.getCenter(new THREE.Vector3());
+        g.position.set(-c2.x, -b2.min.y, -c2.z);
+        wreckTemplates[id + ':ready'] = g;
+        return g;
+      }) : Promise.reject(new Error('无精模'));
+      wreckTemplates[id].catch(() => {});
+    }
+    return wreckTemplates[id];
+  }
+  const cloneWreck = (id) => { const t = wreckTemplates[id + ':ready']; return t ? (SKU ? SKU.clone(t) : t.clone(true)) : null; };
   WRECK_KINDS.forEach((id, i) => {
-    const p = fetchVehicleModel(id);
-    if (!p) return;
-    p.then(({ gltf }) => {
-      const g = SKU ? SKU.clone(gltf.scene) : gltf.scene.clone(true);
-      g.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(wreckMaterial) : wreckMaterial(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.customDepthMaterial = bentDepthMat; } });
-      const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
-      g.scale.setScalar(WRECK_LEN[id] / Math.max(size.x, size.z, 0.01));
-      const b2 = new THREE.Box3().setFromObject(g), c2 = b2.getCenter(new THREE.Vector3());
-      g.position.set(-c2.x, -b2.min.y, -c2.z);
+    wreckTemplate(id).then(() => {
+      const g = cloneWreck(id);
+      const b2 = new THREE.Box3().setFromObject(g);
       const tilt = new THREE.Group(); tilt.add(g);
       const holder = new THREE.Group(); holder.add(tilt); holder.visible = false;
       scene.add(holder);
@@ -1479,9 +1500,11 @@ export async function createRoadScene3D(container, hooks = {}) {
   const hazardMat = (color, extra = {}) => bendify(new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.25, ...extra }));
   const hazardMeshes = {
     wreck: () => {
-      // 路中间横着的废车：和路肩废车同一套轿车造型，歪斜着，引擎盖翘起
+      // 路中间横着的废车：用建好的五菱精模（还没加载好时先用简模），歪斜着
       const g = new THREE.Group();
       const tilt = new THREE.Group(); tilt.rotation.set(0, rand(-0.5, 0.5) + (Math.random() < 0.5 ? Math.PI : 0), rand(-0.06, 0.06)); g.add(tilt);
+      const glb = cloneWreck('wuling');
+      if (glb) { tilt.add(glb); return g; }
       tilt.add(new THREE.Mesh(wreckBodyGeo.clone(), hazardMat(['#3b3f46', '#5a3a30', '#2f4a5a', '#5e5a50'][Math.floor(Math.random() * 4)], { metalness: 0.55, roughness: 0.5 })));
       tilt.add(new THREE.Mesh(wreckTopGeo.clone(), hazardMat('#101418', { metalness: 0.5, roughness: 0.25 })));
       tilt.add(new THREE.Mesh(wreckSnowGeo.clone(), hazardMat('#e8f0f8', { roughness: 0.95, metalness: 0 })));
@@ -1522,9 +1545,22 @@ export async function createRoadScene3D(container, hooks = {}) {
       return g;
     },
     ice: () => {
+      // 冰面（春夏秋是积水）：边缘不规则的一摊，贴着路面，颜色比路面深、带一点天光反射，不是一块浮着的玻璃板
       const g = new THREE.Group();
-      const sheet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 5.8), hazardMat('#bfe6ff', { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.8, emissive: '#0d2a3a' }));
-      sheet.position.y = 0.02;
+      const sh = new THREE.Shape(), n = 28, ph = Math.random() * 10;
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const r = 1 + 0.16 * Math.sin(a * 3 + ph) + 0.09 * Math.sin(a * 7 + ph * 2) + 0.05 * Math.sin(a * 13 + ph);
+        const x = Math.cos(a) * 1.3 * r, z = Math.sin(a) * 2.9 * r;
+        if (i === 0) sh.moveTo(x, z); else sh.lineTo(x, z);
+      }
+      const geo = new THREE.ShapeGeometry(sh, 2);
+      geo.rotateX(Math.PI / 2);
+      const wet = seasonId !== 'winter';
+      const sheet = new THREE.Mesh(geo, hazardMat(wet ? '#3c4a5c' : '#9fc4e2', { roughness: 0.04, metalness: 0.0, transparent: true, opacity: wet ? 0.62 : 0.55, emissive: wet ? '#1b2a40' : '#24405a', depthWrite: false }));
+      sheet.material.side = THREE.DoubleSide;
+      sheet.position.y = 0.015;
+      sheet.renderOrder = 1;
       g.add(sheet);
       return g;
     },
@@ -1650,22 +1686,26 @@ export async function createRoadScene3D(container, hooks = {}) {
       torso.position.set(0, 1.28, 0.08);
       torso.rotation.x = -0.35;
       torso.castShadow = true;
+      torso.userData.procRider = true;
       body.add(torso);
       riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), stdMat('#1a1d22', { rough: 0.25, metal: 0.4 }));
       riderHead.position.set(0, 1.72, -0.1);
       riderHead.castShadow = true;
+      riderHead.userData.procRider = true;
       body.add(riderHead);
       const visor = new THREE.Mesh(new THREE.SphereGeometry(0.172, 12, 8, Math.PI * 0.75, Math.PI * 0.5, Math.PI * 0.35, Math.PI * 0.3), new THREE.MeshStandardMaterial({ color: '#0a0f14', roughness: 0.05, metalness: 0.9 }));
       riderHead.add(visor);
-      box(0.46, 0.05, 0.02, new THREE.MeshStandardMaterial({ color: '#cfd5da', emissive: '#6b7480', emissiveIntensity: 0.6 }), 0, 1.38, 0.3, body); // 外套背后反光条
+      box(0.46, 0.05, 0.02, new THREE.MeshStandardMaterial({ color: '#cfd5da', emissive: '#6b7480', emissiveIntensity: 0.6 }), 0, 1.38, 0.3, body).userData.procRider = true; // 外套背后反光条
       for (const sx of [-1, 1]) {
         const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.45, 3, 6), coat);
         arm.position.set(sx * 0.24, 1.3, -0.3);
         arm.rotation.x = -1.0;
+        arm.userData.procRider = true;
         body.add(arm);
         const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.45, 3, 6), coat);
         leg.position.set(sx * 0.2, 0.75, 0.05);
         leg.rotation.x = 0.7;
+        leg.userData.procRider = true;
         body.add(leg);
       }
       tails.push(lamp(0.18, 0.08, '#ff2a1a', 3.2, 0, 0.82, L / 2 - 0.05, body));
@@ -2500,13 +2540,13 @@ export async function createRoadScene3D(container, hooks = {}) {
     const yaw = -carVX * 0.045 + Math.atan(-2 * bend.x * 10) * 0.25;
     vg.rotation.y = yaw;
     if (vehicle.two) {
-      vg.rotation.z = smooth(vg.rotation.z, -carVX * 0.16 - k * speedMs * speedMs * 0.6, 8, dt);
+      vg.rotation.z = smooth(vg.rotation.z, Math.max(-0.1, Math.min(0.1, -carVX * 0.06 - k * speedMs * speedMs * 0.25)), 3, dt);   // 只在转弯时微微压弯，不来回晃
     } else {
       vg.rotation.z = smooth(vg.rotation.z, carVX * 0.012 + k * speedMs * speedMs * 0.08, 6, dt);
     }
     // 车身跟着坡度前后倾（上坡车头抬起）
     const slopeNow = (hillRel(-1.5) - hillRel(1.5)) / 3;
-    vg.rotation.x = smooth(vg.rotation.x, (brakeFlash > 0 ? 0.03 : 0) - boostAmt * 0.02 + Math.atan(slopeNow), 6, dt);
+    vg.rotation.x = smooth(vg.rotation.x, (brakeFlash > 0 ? 0.02 : 0) - boostAmt * 0.015 + Math.atan(slopeNow), 2, dt);
     for (const w of vehicle.wheels) w.spin.rotation.x += (w.sign || -1) * (speedMs / w.r) * dt;
     if (vehicle.voxelUpdate) vehicle.voxelUpdate(dt, time, speedMs);
     if (vehicle.steerPivots) {
@@ -2574,9 +2614,9 @@ export async function createRoadScene3D(container, hooks = {}) {
     hemi.intensity = tv.hemiIntensity;
     moon.color.copy(tv.moon);
     moon.intensity = tv.moonIntensity;
-    // 白天太阳在右前方偏低（影子朝镜头左边拖过来，草和人的边缘透光）；夜里月亮在左前方高处
+    // 白天太阳在镜头身后偏右（车和人朝镜头的一面被照亮，影子往前方左边拖）；夜里月亮在左前方高处
     {
-      const sx = -0.35 + 0.97 * dayAmt, sy = 0.86 - 0.18 * dayAmt, sz = -0.36 - 0.04 * dayAmt;
+      const sx = -0.35 + 0.85 * dayAmt, sy = 0.86 - 0.24 * dayAmt, sz = -0.36 + 0.96 * dayAmt;
       const sl = Math.hypot(sx, sy, sz);
       moon.target.position.set(carX, 0, -16);
       moon.position.set(carX + (sx / sl) * 60, (sy / sl) * 60, -16 + (sz / sl) * 60);
@@ -2956,7 +2996,7 @@ export async function createRoadScene3D(container, hooks = {}) {
         { off: [0.1, 1.9, 8.0], look: [0.3, 2.2, -50], roll: 0.02 },        // 拉远：人小、天地大
       ];
       const PER = 7.5, HOLD = 0.62;                                           // 每个机位 7.5 秒，其中六成时间停着
-      const ph = (time / PER) % CINE.length, i0 = Math.floor(ph), fr = ph - i0;
+      const ph = (((time / PER) % CINE.length) + CINE.length) % CINE.length, i0 = Math.floor(ph) % CINE.length, fr = ph - Math.floor(ph);
       let k = Math.max(0, (fr - HOLD) / (1 - HOLD)); k = k * k * (3 - 2 * k);
       const A = CINE[i0], B = CINE[(i0 + 1) % CINE.length];
       const L = (a, b) => a + (b - a) * k;
@@ -2981,7 +3021,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     camera.position.y += hillRel(camera.position.z);
     tmpA.y += hillRel(tmpA.z) * cineW;
     camera.lookAt(tmpA);
-    camera.rotateZ((carVX * -0.006) + (vehicle.two ? vg.rotation.z * 0.15 : 0) + cineRoll);
+    camera.rotateZ(cineRoll);
     const fovTarget = 56 + Math.min(1, speedMs / 45) * 10 + boostAmt * 9 + (stage.isActive() ? 0 : 12);   // 广角：天地都进画面
     camFov = smooth(camFov, fovTarget, 2.5, dt);
     camera.fov = camFov;
@@ -3004,7 +3044,7 @@ export async function createRoadScene3D(container, hooks = {}) {
           riderTopRel = riderBox.max.y - vp0.y; riderXRel = (riderBox.min.x + riderBox.max.x) / 2 - vp0.x; riderBoxT = time;
         }
         const vp = vehicle.group.position;
-        rider = { x: vp.x + riderXRel + 0.06, y: vp.y + riderTopRel - 0.62, z: vp.z + 0.24 };   // 脖子后面、肩膀上
+        rider = null;   // 不要围巾
       }
       daylight.update({ camera, heading, time, dayAmt, tv, km: drive.displayKm ?? run?.km ?? 0, speedMs, rider, overcast: weather === 'blizzard_spike' || weather === 'thunder_rain' ? 1 : 0, visibleArk: false, noClouds: true });
       farLand.update({ camera, heading, carS, season: seasonId, dayAmt, tv, show: 0 });   // 远方大地改由天地模块画
