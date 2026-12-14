@@ -473,11 +473,14 @@ export function makeStream(host,world,low,observe=false,prewarm=true,gpuPrewarm=
       bike.body.rotation.set(Math.atan(grade/Math.hypot(1,turn)),-Math.atan(turn)-steer*.044,-steer*.18-2.24*curve,'YXZ');
       bike.body.visible=!scenic;bike.spin(s,steer+curve*4.6);
       const [left,right,blend]=world.blends(s);
-      if(field)for(const c of active.values()){
+      for(const c of active.values()){
         const siblings=c.group.userData.fieldLod;
         if(!siblings?.length)continue;
         const gap=Math.max(c.globalStart-s,s-c.globalStart-c.length,0);
-        const isFar=gap>(c.group.userData.fieldFar?190:225);
+        // Match model detail to the feature being simplified: distant forest
+        // keeps the full canopy envelope, while nearer rock scans retain relief.
+        const [detailIn,detailOut]=c.zone.id==='forest'?[105,145]:c.zone.id==='upland'?[150,185]:[190,225];
+        const isFar=gap>(c.group.userData.fieldFar?detailIn:detailOut);
         c.group.userData.fieldFar=isFar;
         for(const [near,far] of siblings){near.visible=!isFar;far.visible=isFar;}
       }

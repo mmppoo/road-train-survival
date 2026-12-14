@@ -315,6 +315,8 @@ function colorCache(world){
 }
 function* meshShape(world,sec,anchor,rows,columns,coords,key,mat,look){
   const pos=[],uv=[],routeS=[],worldS=[],worldHeight=[],routeXY=[],colors=[],hue=[],profile=[],normals=[],idx=[];
+  // Disconnected strips share row samples and a single indexed draw, without bridging the gaps.
+  const strips=Array.isArray(coords)?coords:[coords], stride=(columns+1)*strips.length;
   function h(d,x,wp,profile){
     if(key==='asphalt'||key==='lane')return wp.y+world.crown(x,d,wp.w,profile)+(key==='lane'?.014:0);
     return world.groundHeight(d,x,wp);
@@ -328,8 +330,8 @@ function* meshShape(world,sec,anchor,rows,columns,coords,key,mat,look){
     const tone=dynamic?null:look(d,key,0,wp);
     const styled=key==='asphalt'||key==='lane',paving=styled?world.pavement(d):null,edgeColor=styled?look(d,'shoulder',0,wp):null;
     const backStyle=styled?world.pavement(d-.7):null,frontStyle=styled?world.pavement(d+.7):null;
-    for(let i=0;i<=columns;i++){
-      const f=i/columns,x=coords(f,wp,u,d,paving),variation=key==='ground'?1+.094*Math.sin(d*.0081+x*.029)+.075*Math.cos(d*.026-x*.11):1;
+    for(const sample of strips)for(let i=0;i<=columns;i++){
+      const f=i/columns,x=sample(f,wp,u,d,paving),variation=key==='ground'?1+.094*Math.sin(d*.0081+x*.029)+.075*Math.cos(d*.026-x*.11):1;
       const y=h(d,x,wp,paving);
       pos.push(wp.x+x-anchor.x,y-anchor.y,-u);
       uv.push(f,u);routeS.push(s);worldS.push(d);worldHeight.push(y);routeXY.push(x,s);
@@ -343,11 +345,11 @@ function* meshShape(world,sec,anchor,rows,columns,coords,key,mat,look){
       const k=1/Math.hypot(atX,1,atZ);
       normals.push(-atX*k,k,atZ*k);
       if(j&&i){
-        const a=j*(columns+1)+i;
-        idx.push(a-columns-2,a-columns-1,a,a,a-1,a-columns-2);
+        const a=pos.length/3-1;
+        idx.push(a-stride-1,a-stride,a,a,a-1,a-stride-1);
       }
     }
-    if(j>0&&j%Math.max(2,Math.floor(124/(columns+1)))===0)yield;
+    if(j>0&&j%Math.max(2,Math.floor(124/stride))===0)yield;
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -458,9 +460,8 @@ export function chunkBuilder(world,look,low,photoField=null,tactileKit=null,orbi
       }
       phase.part='paint';
       if(zone.lanePaint!==false&&!field){
-        group.add(yield* meshShape(world,sec,anchor,roadRows,1,f=>(f-.5)*.108,'lane',look.lane,palette));
-        for(const side of [-1,1])group.add(yield* meshShape(world,sec,anchor,roadRows,1,
-          (f,p)=>side*(p.w-.21)+(f-.5)*.068,'lane',look.lane,palette));
+        const laneStrips=[f=>(f-.5)*.108,...[-1,1].map(side=>(f,p)=>side*(p.w-.21)+(f-.5)*.068)];
+        group.add(yield* meshShape(world,sec,anchor,roadRows,1,laneStrips,'lane',look.lane,palette));
       }
       yield;
       phase.part='road-verge';
