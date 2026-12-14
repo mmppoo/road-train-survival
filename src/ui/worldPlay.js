@@ -313,9 +313,10 @@ export function createWorldPlay(ctx) {
       layer.innerHTML = '';
     }
     if (showCar) {
-      const el = tag('car', onFoot ? '<button class="rt rt-car" data-rt="board">上车</button>' : '<button class="rt rt-off" data-rt="off">下车走走</button>');
+      const el = tag('car', onFoot ? '<button class="rt rt-car" data-rt="board">返回座驾</button>' : '<button class="rt rt-off" data-rt="off">下车探索</button>');
       const c = renderer.projectCar?.();
-      place(el, c ? { x: c.x * r.width, y: c.y * r.height - 40 } : null, r);
+      // 避开骑手头盔主体，偏移到座驾左外侧路面空档
+      place(el, c ? { x: Math.max(66, c.x * r.width - 78), y: c.y * r.height + 6 } : null, r);
     }
     if (onFoot && spot && !opening && !fighting()) place(tag('chest', '<button class="rt rt-main" data-rt="chest">搜箱子</button>'), px(renderer.projectEncounter?.('prop'), r), r);
     if (onFoot && prow && !fighting()) place(tag('prow', `<button class="rt rt-danger" data-rt="prow">${prow.alert ? '它盯上你了　点它开打' : `${prow.name}　点它开打`}</button>`), px(renderer.projectEncounter?.('monster'), r), r);

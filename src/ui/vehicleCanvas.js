@@ -1294,6 +1294,9 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     carLocal: () => (longhaul && longhaul.isVisible() ? longhaul.carLocal() : null),
     burstEncounter: (which, kind) => { if (longhaul) longhaul.burstEncounter(which, kind); else if (scene3d) scene3d.burstEncounter?.(which, kind); },
     preloadEncounter: (kinds) => (longhaul ? longhaul.preloadEncounter(kinds) : scene3d ? scene3d.preloadEncounter(kinds) : null),
+    getSceneList: () => (longhaul?.getSceneList ? longhaul.getSceneList() : []),
+    getCurrentScene: () => (longhaul?.getCurrentScene ? longhaul.getCurrentScene() : null),
+    setSceneOverride: (id) => { if (longhaul?.setSceneOverride) longhaul.setSceneOverride(id); },
     floatAt: (text, color, nx, ny) => addFloatText(text, color, nx * W, ny * H),
   };
 }

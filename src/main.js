@@ -429,24 +429,27 @@ function cancelDrivingJourney() {
 function updateLiveTelemetryDom() {
   if (!elViewportTelemetry || !run) return;
   const isPrep = run.phase === 'prep';
-  if (isPrep) {
+  const isWorldMain = document.body.classList.contains('world-main');
+  if (isPrep || isWorldMain) {
     elViewportTelemetry.classList.add('hidden');
-    return;
+  } else {
+    elViewportTelemetry.classList.remove('hidden');
   }
-  elViewportTelemetry.classList.remove('hidden');
   const stats = computeVehicleStats(run, meta);
   const spd = activeJourney ? Math.max(0, renderer.getSpeedKmh()) : (run.activeCombat ? 32 : 0);
   const odo = activeJourney ? (activeJourney.startKm + activeJourney.traveledKm) : (run.km || 0);
   const remain = activeJourney ? Math.max(0, activeJourney.totalKm - activeJourney.traveledKm) : 0;
   const etaText = activeJourney
-    ? (remain <= 0.1 ? `已抵达 · ${activeJourney.node.title}` : `前方 ${remain.toFixed(1)}km ▸ ${activeJourney.node.title}`)
-    : (run.activeCombat ? `交战中 · ${run.activeCombat.enemyName}` : `驻车待命 · 巡航 ${stats.cruiseSpeedKmh}km/h`);
+    ? (remain <= 0.1 ? `即将抵达 · ${activeJourney.node.title}` : `驶向 · ${activeJourney.node.title}`)
+    : (run.activeCombat ? `交战中 · ${run.activeCombat.enemyName}` : `驻车待命`);
 
-  elViewportTelemetry.innerHTML = `
-    <span class="speed-readout ${activeJourney?.boosting ? 'boosting' : ''}">${spd} <small>km/h</small></span>
-    <span class="odo-readout">里程 ${odo.toFixed(1)}km</span>
-    <span class="target-eta">${etaText}</span>
-  `;
+  if (!isWorldMain) {
+    elViewportTelemetry.innerHTML = `
+      <span class="speed-readout ${activeJourney?.boosting ? 'boosting' : ''}">${spd} <small>km/h</small></span>
+      <span class="odo-readout">里程 ${odo.toFixed(1)}km</span>
+      <span class="target-eta">${etaText}</span>
+    `;
+  }
 
   if (activeJourney) {
     const fill = document.getElementById('tripProgFill');
@@ -454,8 +457,10 @@ function updateLiveTelemetryDom() {
     const spdEl = document.getElementById('tripSpeedTxt');
     const pct = Math.min(100, (activeJourney.traveledKm / Math.max(1, activeJourney.totalKm)) * 100);
     if (fill) fill.style.width = `${pct.toFixed(1)}%`;
-    if (remEl) remEl.textContent = remain <= 0.1 ? '刹车入站中...' : `距目标 ${remain.toFixed(1)} km`;
-    if (spdEl) spdEl.textContent = `实时车速 ${spd} km/h · 已推进 ${activeJourney.traveledKm.toFixed(1)}/${activeJourney.totalKm}km`;
+    if (remEl) remEl.textContent = isWorldMain
+      ? (remain <= 0.1 ? '减速停靠' : `${spd} km/h`)
+      : (remain <= 0.1 ? '刹车入站中...' : `距目标 ${remain.toFixed(1)} km`);
+    if (spdEl) spdEl.textContent = isWorldMain ? `实时车速 ${spd} km/h` : `实时车速 ${spd} km/h · 已推进 ${activeJourney.traveledKm.toFixed(1)}/${activeJourney.totalKm}km`;
   }
 }
 
@@ -1070,8 +1075,8 @@ function openStartGachaModal() {
             钥匙 <strong>${keys}</strong> 把 · 距保底${isBB ? '红/金品' : '金品'}还差 <strong>${Math.max(1, goldPityLeft)}</strong> 抽
           </div>
           <div class="start-actions">
-            <button id="mRoll1" class="btn-secondary" style="flex:1">开启 1 次 · 1 把</button>
-            <button id="mRoll5" class="btn-ignite" style="flex:1">五连开启 · 5 把</button>
+            <button id="mRoll1" class="btn-secondary" style="flex:1" ${keys < 1 ? 'disabled' : ''}>开启 1 次 · 1 把</button>
+            <button id="mRoll5" class="btn-ignite" style="flex:1" ${keys < 5 ? 'disabled' : ''}>五连开启 · 5 把</button>
           </div>
           ${gachaDropsHtml(lastGachaDrops)}
         </div>
@@ -1858,60 +1863,45 @@ function renderStartView() {
     }
     const sv = savedActiveRun;
     const onRoad = !!sv && sv.phase !== 'prep';
-    const svKm = onRoad ? Math.max(0, Math.min(TARGET_SANCTUARY_KM, sv.km || 0)) : 0;
+    const svKm = onRoad ? Math.max(0, sv.km || 0) : 0;
     const svZone = HIGHWAY_ZONES.find((zz) => svKm <= zz.bossKm) || HIGHWAY_ZONES[HIGHWAY_ZONES.length - 1];
     let saveHtml = '';
     if (sv) {
       const carName = getVehicleDisplay(sv).shortName;
       const line = sv.phase === 'prep'
-        ? `出发前准备<i></i>还剩 ${sv.hoursLeft} 小时<i></i>现金 ¥${sv.cash.toLocaleString()}`
-        : `第 ${svZone.index} 关 ${svZone.short}<i></i>${svKm} 公里<i></i>第 ${sv.day} 天`;
+        ? `出发整备<i></i>剩余 ${sv.hoursLeft} 小时<i></i>¥${sv.cash.toLocaleString()}`
+        : `${svZone.short}<i></i>第 ${sv.day} 天`;
       saveHtml = `
           <div class="cv-save">
             <div class="cv-save-txt"><b>${carName}</b><span>${line}</span></div>
-            <button id="btnAbandonSaved" class="cv-abandon">放弃这一局</button>
+            <button id="btnAbandonSaved" class="cv-abandon">放弃本局</button>
           </div>`;
     }
-    // 里程尺：五关按各自的公里数占宽度，走过的一段点亮，当前位置立一个标
-    const rulerHtml = `
-          <div class="cv-ruler${onRoad ? ' has-run' : ''}" style="--at:${(svKm / TARGET_SANCTUARY_KM * 100).toFixed(2)}%">
-            <div class="cv-ruler-track">
-              ${HIGHWAY_ZONES.map((z) => `<i style="flex:${z.kmEnd - z.kmStart}"></i>`).join('')}
-              <s></s>
-              ${onRoad ? '<em></em>' : ''}
-            </div>
-            <div class="cv-ruler-names">
-              ${HIGHWAY_ZONES.map((z) => `<span style="flex:${z.kmEnd - z.kmStart}" class="${onRoad && z.index < svZone.index ? 'done' : onRoad && z.index === svZone.index ? 'now' : ''}">${z.short}</span>`).join('')}
-            </div>
-          </div>`;
     const growPts = (meta.reincarnationPts || 0) + (meta.blueprintPts || 0);
     const keys = (meta.supplyKeys || 0) + (meta.blackboxKeys || 0);
-    const leftKm = TARGET_SANCTUARY_KM - svKm;
-    // 第一次玩：没有存档、一局都没打过。只讲清这是一场什么样的路，给一个「出发」，局外入口先不出现（都是零）
     const firstTime = !sv && !((meta.runs || 0) > 0) && !((meta.bestKm || 0) > 0) && !((meta.totalKm || 0) > 0);
     const titleA = GAME_TITLE.slice(0, 2), titleB = GAME_TITLE.slice(2);
     elStart.innerHTML = `
       <div class="cv${sv ? '' : ' cv-fresh'}${firstTime ? ' cv-first' : ''}">
         <header class="cv-head">
+          <p class="cv-sub">末日远途<i></i>极寒纪元</p>
           <h1 class="cv-title" aria-label="${GAME_TITLE}" style="--tl:${Math.max(4, titleB.length)}"><span>${titleA}</span><span>${titleB}</span></h1>
-          <div class="cv-sign"><span>赤道方舟</span><b>${onRoad ? `还有 <i>${leftKm}</i> 公里` : `<i>${TARGET_SANCTUARY_KM}</i> 公里`}</b></div>
-          <p class="cv-sub">极寒公路<i></i>五关<i></i>一千公里</p>
         </header>
         <footer class="cv-foot">
-          ${firstTime ? `<p class="cv-intro">寒潮提前到来，城市在七天后断电。<br/>备好物资，开车穿过五个关口，<br/>赶到一千公里外的赤道方舟。</p>` : ''}
+          ${firstTime ? `<p class="cv-intro">寒潮提前七天降临，城市正在断电。<br/>选好一辆车，驶向未知的远方。</p>` : ''}
           ${saveHtml}
-          ${rulerHtml}
           <div class="cv-acts">
             ${sv ? `
-            <button id="btnResumeRun" class="cv-go"><span>继续</span><svg viewBox="0 0 46 18" aria-hidden="true"><path d="M0 0h6l7 9-7 9H0l7-9z"/><path d="M16 0h6l7 9-7 9h-6l7-9z"/><path d="M32 0h6l7 9-7 9h-6l7-9z"/></svg></button>
-            <button id="btnEnterWizard" class="cv-new"><span>新的一局</span></button>
-            ` : `<button id="btnEnterWizard" class="cv-go"><span>${firstTime ? '出发' : '新的一局'}</span><svg viewBox="0 0 46 18" aria-hidden="true"><path d="M0 0h6l7 9-7 9H0l7-9z"/><path d="M16 0h6l7 9-7 9h-6l7-9z"/><path d="M32 0h6l7 9-7 9h-6l7-9z"/></svg></button>`}
+            <button id="btnResumeRun" class="cv-go"><span>继续旅程</span><svg viewBox="0 0 46 18" aria-hidden="true"><path d="M0 0h6l7 9-7 9H0l7-9z"/><path d="M16 0h6l7 9-7 9h-6l7-9z"/><path d="M32 0h6l7 9-7 9h-6l7-9z"/></svg></button>
+            <button id="btnEnterWizard" class="cv-new"><span>新开一局</span></button>
+            ` : `<button id="btnEnterWizard" class="cv-go"><span>${firstTime ? '踏上远途' : '新开一局'}</span><svg viewBox="0 0 46 18" aria-hidden="true"><path d="M0 0h6l7 9-7 9H0l7-9z"/><path d="M16 0h6l7 9-7 9h-6l7-9z"/><path d="M32 0h6l7 9-7 9h-6l7-9z"/></svg></button>`}
           </div>
+          <a class="cv-roam" href="./src/longhaul/gpt/末日公路-Astra-远途/index.html">${icon('route', 14)} <span>自由漫游 · 15 个 3D 远途场景</span><em>进入 →</em></a>
           <nav class="cv-links"${firstTime ? ' hidden' : ''}>
             <button id="btnDockGarage"><b>${meta.unlockedCars?.length || 4}<small>/${VEHICLE_CATALOG.length}</small></b><span>车库</span></button>
-            <button id="btnOpenHeirloom"><b class="${growPts ? 'hot' : ''}">${growPts}<small>点</small></b><span>局外成长</span></button>
-            <button id="btnStartCrate"><b class="${keys ? 'hot' : ''}">${keys}<small>把</small></b><span>空投</span></button>
-            <button id="btnOpenRecords"><b>${meta.bestKm || 0}<small>公里</small></b><span>战绩</span></button>
+            <button id="btnOpenHeirloom"><b class="${growPts ? 'hot' : ''}">${growPts}<small>点</small></b><span>成长</span></button>
+            <button id="btnStartCrate"><b class="${keys ? 'hot' : ''}">${keys}<small>把</small></b><span>补给</span></button>
+            <button id="btnOpenRecords"><b>${meta.runs || 0}<small>世</small></b><span>档案</span></button>
           </nav>
         </footer>
       </div>
@@ -2261,41 +2251,104 @@ function renderStartView() {
 }
 
 // ==========================================
-// 顶部战术仪表 HUD
+// 顶部战术仪表 HUD（3D 沉浸精简版：不剧透终点公里数，把视野还给 15 个 3D 实景）
 // ==========================================
-// 全屏主界面的顶部常驻（Fable 效果稿 05、06 屏）：一行时间和气温，一把里程尺（准备期是倒计时尺），一行四样家底
+function openScenePickerModal() {
+  const scenes = renderer.getSceneList?.() || [];
+  const cur = renderer.getCurrentScene?.();
+  elModal.classList.remove('hidden');
+  elModal.innerHTML = `
+    <div class="modal-box">
+      <div class="sheet-handle"></div>
+      <div class="event-speaker">15 个 3D 远途建模实景</div>
+      <h3 class="modal-title" style="margin:0 0 4px">远途地貌实景切换</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:#94a3b8;line-height:1.5">随行程推进将自然穿越全部 15 个 3D 建模场景；也可在此随时切换预览任意实景。</p>
+      <div class="scene-picker-grid">
+        ${scenes.map((sc) => `
+          <button class="scene-pick-btn ${cur?.id === sc.id ? 'active' : ''}" data-pick-scene="${sc.id}">
+            <span class="sp-idx">${String(sc.index).padStart(2, '0')}</span>
+            <div class="sp-info">
+              <b>${sc.label}</b>
+              <small>${sc.subtitle || '3D 实景路段'}</small>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="btnSceneAuto" class="btn-secondary" style="flex:1">${cur?.overridden ? '恢复随行程自动切换' : '当前：随行程自动切换'}</button>
+        <a class="btn-secondary" style="flex:1;text-decoration:none" href="./src/longhaul/gpt/末日公路-Astra-远途/index.html">进入纯自由漫游 →</a>
+      </div>
+      <button id="btnCloseScenePicker" class="btn-secondary" style="width:100%;margin-top:8px">关闭</button>
+    </div>
+  `;
+  const hideSceneModal = () => { elModal.classList.add('hidden'); elModal.innerHTML = ''; };
+  elModal.querySelectorAll('[data-pick-scene]').forEach((b) => {
+    b.onclick = () => {
+      SFX.click();
+      renderer.setSceneOverride?.(b.dataset.pickScene);
+      hideSceneModal();
+      renderHud();
+      showToast(`已切换至 3D 实景：${b.querySelector('b')?.textContent || ''}`);
+    };
+  });
+  const btnAuto = document.getElementById('btnSceneAuto');
+  if (btnAuto) btnAuto.onclick = () => { SFX.click(); renderer.setSceneOverride?.(null); hideSceneModal(); renderHud(); showToast('已恢复随行程自动穿越 15 个 3D 实景'); };
+  document.getElementById('btnCloseScenePicker').onclick = () => { SFX.click(); hideSceneModal(); };
+}
+
 function renderHudWorld(stats) {
   const isPrep = run.phase === 'prep';
-  const low = (v, n) => (v <= n ? ' class="low"' : '');
+  const low = (v, n) => (v <= n ? ' low' : '');
   const fmtT = (t) => `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)}°`;
-  const season = stats.season || { short: '深秋' };
-  const gear = '<button class="wh-gear" id="btnWhSettings" aria-label="设置"><i></i></button>';
-  let rowA, ruler;
+  const todayW = getWeatherDef(run.weatherId);
+  const gear = `<button class="wh-gear-btn" id="btnWhSettings" aria-label="系统设置">${icon('settings', 16)}</button>`;
+  const isOpenVehicle = ['bicycle', 'ebike', 'tricycle'].includes(run.carId);
+  let rowA;
   if (isPrep) {
-    rowA = `<span>距断电</span><span class="wh-day"><span class="num">${run.hoursLeft}</span>小时</span><span class="wh-tick"></span><span>准备第 ${run.day} 天</span><span class="wh-temp">手头 <span class="num wh-ice">¥${run.cash.toLocaleString()}</span></span>${gear}`;
-    const pct = Math.max(0, Math.min(100, (run.hoursLeft / 168) * 100));
-    ruler = `<div class="wh-ruler prep" style="--at:${(100 - pct).toFixed(1)}%"><div class="trk">${Array.from({ length: 7 }, () => '<i style="flex:1"></i>').join('')}<s></s><u></u></div>
-      <div class="cap"><span><b>出发前七天</b>　已用 <span class="num wh-ice">${168 - run.hoursLeft}</span> 小时</span><span>第 8 天断电</span></div></div>`;
+    rowA = `
+      <div class="wh-loc-pill prep"><span class="wh-day">第<span class="num">${run.day}</span>天</span><span class="wh-dot"></span><span>剩 <b class="num">${run.hoursLeft}h</b> 断电</span></div>
+      <div class="wh-right">
+        <span class="wh-cash-pill">¥<b class="num">${run.cash.toLocaleString()}</b></span>
+        ${gear}
+      </div>`;
   } else {
-    const km = Math.max(0, run.km || 0);
-    const z = HIGHWAY_ZONES.find((zz) => km <= zz.bossKm) || HIGHWAY_ZONES[HIGHWAY_ZONES.length - 1];
-    rowA = `<span class="wh-day">第<span class="num">${run.day}</span>天</span><span>${season.short}</span><span class="wh-temp">车外 <span class="num">${fmtT(stats.outsideTemp)}</span><span class="wh-tick"></span>车内 <span class="num ${stats.insideTemp < 0 || stats.heatRisk ? 'wh-red' : 'wh-ice'}">${fmtT(stats.insideTemp)}</span></span>${gear}`;
-    ruler = `<div class="wh-ruler" style="--at:${Math.min(100, (km / TARGET_SANCTUARY_KM) * 100).toFixed(1)}%"><div class="trk">${HIGHWAY_ZONES.map((zz) => `<i style="flex:${zz.kmEnd - zz.kmStart}"></i>`).join('')}<s></s><u></u></div>
-      <div class="cap"><span><b>第 ${z.index} 关 ${z.short}</b>　<span class="num wh-ice">${km}</span> 公里</span><span>赤道方舟 <span class="num">${TARGET_SANCTUARY_KM}</span></span></div></div>`;
+    const curScene = renderer.getCurrentScene?.();
+    const sceneLabel = curScene?.label || stats.zone.short;
+    const feelLabel = isOpenVehicle ? '体感' : '舱内';
+    const tempDanger = stats.insideTemp < 0 || stats.heatRisk;
+    rowA = `
+      <button class="wh-loc-pill" id="btnOpenScenePicker" title="切换 15 个 3D 实景">
+        <span class="wh-day">第<span class="num">${run.day}</span>天</span>
+        <span class="wh-dot"></span>
+        <span class="wh-scene-name">${sceneLabel}</span>
+        <span class="wh-caret">▾</span>
+      </button>
+      <div class="wh-right">
+        <span class="wh-temp-pill" title="${todayW.name}">
+          <span class="num">${fmtT(stats.outsideTemp)}</span>
+          <span class="wh-tick"></span>
+          <span class="${tempDanger ? 'wh-red' : 'wh-ice'}">${feelLabel} <b class="num">${fmtT(stats.insideTemp)}</b></span>
+        </span>
+        ${gear}
+      </div>`;
   }
+  const fuelPct = Math.max(0, Math.min(100, Math.round((run.fuel / Math.max(1, stats.maxFuel)) * 100)));
+  const armorPct = Math.max(0, Math.min(100, Math.round((run.armor / Math.max(1, stats.maxArmor)) * 100)));
+  const foodPct = Math.max(0, Math.min(100, Math.round((run.food / 12) * 100)));
   elHud.innerHTML = `
     <div class="wh">
       <div class="wh-a">${rowA}</div>
-      ${ruler}
       <div class="wh-res">
-        <div${low(run.fuel, 12)}><b>${run.fuel}<small>升</small></b>柴油</div>
-        <div${low(run.armor, Math.round(stats.maxArmor * 0.3))}><b>${run.armor}<small>/${stats.maxArmor}</small></b>车甲</div>
-        <div${low(run.food, 2)}><b>${run.food}<small>天</small></b>口粮</div>
-        <div><b>${run.scrap}</b>废铁</div>
+        <div class="wh-chip${low(run.fuel, 12)}"><span class="wc-lbl">油</span><b class="num">${run.fuel}<small>L</small></b><i style="--p:${fuelPct}%"></i></div>
+        <div class="wh-chip${low(run.armor, Math.round(stats.maxArmor * 0.3))}"><span class="wc-lbl">甲</span><b class="num">${run.armor}<small>/${stats.maxArmor}</small></b><i style="--p:${armorPct}%"></i></div>
+        <div class="wh-chip${low(run.food, 2)}"><span class="wc-lbl">粮</span><b class="num">${run.food}<small>天</small></b><i style="--p:${foodPct}%"></i></div>
+        <div class="wh-chip"><span class="wc-lbl">铁</span><b class="num">${run.scrap}</b><i style="--p:100%"></i></div>
       </div>
     </div>`;
   const g = document.getElementById('btnWhSettings');
   if (g) g.onclick = () => { SFX.click(); openSettingsModal(); };
+  const sp = document.getElementById('btnOpenScenePicker');
+  if (sp) sp.onclick = () => { SFX.click(); openScenePickerModal(); };
 }
 
 function renderHud() {
@@ -2697,19 +2750,21 @@ function renderDrivingPanel() {
   const pct = Math.min(100, (j.traveledKm / Math.max(1, j.totalKm)) * 100);
 
   const live3d = renderer.is3dActive();
+  const isWorldMain = document.body.classList.contains('world-main');
+  const curSpd = Math.max(18, renderer.getSpeedKmh());
   elTerminal.innerHTML = `
     <div class="driving-cockpit">
       <div class="trip-radar-card">
         <div class="trip-head">
           <div class="trip-title">${icon('route', 14)}<em>驶向</em>${j.node.title}</div>
-          <span class="trip-dist-pill" id="tripRemainTxt">距目标 ${remain.toFixed(1)} km</span>
+          <span class="trip-dist-pill" id="tripRemainTxt">${isWorldMain ? `${curSpd} km/h` : `距目标 ${remain.toFixed(1)} km`}</span>
         </div>
         <div class="trip-progress-track">
           <div class="trip-progress-fill" id="tripProgFill" style="width:${pct.toFixed(1)}%"></div>
         </div>
         <div class="trip-sub-row">
-          ${live3d ? `<span id="tripScoreTxt">${driveScoreText(j)}</span>` : `<span id="tripSpeedTxt">实时车速 ${Math.max(18, renderer.getSpeedKmh())} km/h · 已推进 ${j.traveledKm.toFixed(1)}/${j.totalKm}km</span>`}
-          <span>巡航 ${stats.cruiseSpeedKmh} km/h</span>
+          ${live3d ? `<span id="tripScoreTxt">${driveScoreText(j)}</span>` : `<span id="tripSpeedTxt">实时车速 ${curSpd} km/h</span>`}
+          <span>${isWorldMain ? '左右滑动画面变道' : `巡航 ${stats.cruiseSpeedKmh} km/h`}</span>
         </div>
       </div>
 
@@ -2721,7 +2776,7 @@ function renderDrivingPanel() {
 
       <div class="drive-action-row">
         <button class="btn-boost ${j.boosting ? 'active' : ''}" id="btnTurboBoost">${boostLabel(j.boosting)}</button>
-        <button class="btn-arrive-now" id="btnArriveInstant">${icon('bolt', 13)} 直接冲抵</button>
+        <button class="btn-arrive-now" id="btnArriveInstant">${icon('bolt', 13)} 自动抵达</button>
       </div>
 
       <div class="stance-bar">
@@ -2740,8 +2795,8 @@ function renderDrivingPanel() {
 
       <div class="drive-tip-bar">
         ${live3d
-          ? '按住上方画面左右拖动换道（电脑用 ← → 或 A D），↑ / W 全油门，↓ / S 刹车。避开弃车、路障与雪堆，冰面会打滑；驶过柴油桶、废铁箱、军粮箱即可拾取。整段零失误另有废铁奖励，偶尔还能得到自动驾驶卡。「直接冲抵」会让剩下的路自动驾驶，会撞上一部分障碍。'
-          : '行驶途中留意上方公路上的柴油桶、废铁箱、军粮箱，点击路面即可拾取。'}
+          ? '按住上方画面左右滑动变道（键盘 ← → / A D），避开路障并拾取路面补给。'
+          : '行驶途中留意上方公路上的补给箱，点击路面即可拾取。'}
       </div>
     </div>
   `;
@@ -3173,7 +3228,74 @@ function renderHighwayCockpit(stats) {
       run.routeChoices = generateRouteChoices(run, meta);
     }
     const bossSoon = run.routeChoices.some((n) => n.kind === 'boss');
-    elTerminal.innerHTML = `
+    const isWorldMain = document.body.classList.contains('world-main');
+    if (isWorldMain) {
+      elTerminal.innerHTML = `
+        <div class="wm-hub-dock">
+          <div class="wm-hub-primary">
+            <button class="quick-drive-bar" id="btnQuickDriveNow">
+              <div class="qd-main">
+                <div class="qd-title">${bossSoon ? '驶向警戒路段' : '发车前行'}</div>
+                <div class="qd-sub">${run.routeChoices[0]?.title || '驶向未知前方'} · ${todayW.name}</div>
+              </div>
+              <span class="qd-go">${icon('cruise', 16)}</span>
+            </button>
+            <button class="wm-route-pill ${bossSoon ? 'alert' : ''}" data-hw-tab="drive">
+              ${icon('map', 15)}
+              <span>选路</span>
+            </button>
+          </div>
+
+          <div class="wm-quick-strip">
+            <button class="wm-qbtn" data-hw-tab="hunt">
+              ${icon('hunt', 14)}<span>狩猎</span>${huntsLeft > 0 ? `<em>${huntsLeft}</em>` : ''}
+            </button>
+            <button class="wm-qbtn" data-hw-tab="shops">
+              ${icon('cart', 14)}<span>商路</span>${todayW.shopDisc > 0 ? '<em class="hot">折</em>' : ''}
+            </button>
+            <button class="wm-qbtn" data-hw-tab="craft">
+              ${icon('wrench', 14)}<span>整备</span>${nanoQty > 0 ? `<em>${nanoQty}</em>` : ''}
+            </button>
+            <button class="wm-qbtn" id="btnOpenDungeonHub">
+              ${icon('vault', 14)}<span>遗迹</span>
+            </button>
+          </div>
+
+          ${renderGlobalChatTickerHtml()}
+
+          <div class="wm-hub-extra">
+            ${evoSt.canEvolve || t3St.canUnlock ? `
+              <button class="act-btn primary" id="btnQuickGotoEvolve" style="min-height:40px">
+                <span class="act-title">${icon(t3St.canUnlock ? 'crown' : 'branch', 14)} ${t3St.canUnlock ? `材料已齐，可进化至 ${t3St.level + 1} 级` : '武装已齐，座驾可进化'}</span>
+              </button>
+            ` : ''}
+            ${nextB ? `
+              <div class="bounty-banner ${claimableB ? 'claimable' : ''}">
+                <div class="list-card-info">
+                  <div>${icon('trophy', 12)} 悬赏 · ${nextB.title} <span class="num">${nextB.progress}/${nextB.target}</span></div>
+                  <div>奖励：${nextB.rewardText}</div>
+                </div>
+                ${claimableB ? `<button class="small-action-btn" id="btnClaimBounty" data-bounty-id="${claimableB.id}" style="color:var(--green-hi)">领奖</button>` : `<span class="pick-tag">进行中</span>`}
+              </div>
+            ` : ''}
+            ${myRelics.length > 0 ? `
+              <div class="relic-strip">
+                ${myRelics.map((r) => `<span class="relic-chip" title="${r.desc}">${icon('bolt', 10)} ${r.name}</span>`).join('')}
+              </div>
+            ` : ''}
+            <div class="weather-strip">
+              <div class="weather-row">
+                <span style="color:${todayW.color}"><span class="weather-dot" style="background:${todayW.color}"></span>今日 · ${todayW.name}</span>
+                <span>明日 · ${nextW.name}</span>
+              </div>
+              <div style="font-size:11px;color:#a8b5c7;line-height:1.45">${todayW.desc}</div>
+            </div>
+            <div class="radio-feed">${run.lastResultText}</div>
+          </div>
+        </div>
+      `;
+    } else {
+      elTerminal.innerHTML = `
       <button class="quick-drive-bar" id="btnQuickDriveNow">
         <div class="qd-main">
           <div class="qd-title">${icon('play', 14)} 发车 · ${run.routeChoices[0]?.title || '继续南下'}</div>
@@ -3213,8 +3335,6 @@ function renderHighwayCockpit(stats) {
         </button>
       ` : ''}
 
-
-
       <div class="loc-action-grid">
         <button class="loc-action-card tall ${bossSoon ? 'highlight' : ''}" data-hw-tab="drive">
           <img class="loc-card-img" src="${bossSoon ? SCENE_ASSETS.monBoss : stats.zone.banner}" alt="选路推进" />
@@ -3225,7 +3345,7 @@ function renderHighwayCockpit(stats) {
             </div>
             <div>
               <div class="loc-card-title">${icon('map', 15)} 选路推进</div>
-              <div class="loc-card-sub">${stats.zone.short} · 距守关 ${Math.max(0, stats.zone.bossKm - run.km)}km</div>
+              <div class="loc-card-sub">${stats.zone.short}</div>
             </div>
           </div>
         </button>
@@ -3283,6 +3403,7 @@ function renderHighwayCockpit(stats) {
 
       <div class="radio-feed">${run.lastResultText}</div>
     `;
+    }
 
     const btnChatTicker = document.getElementById('btnOpenGlobalChat');
     if (btnChatTicker) btnChatTicker.onclick = () => { SFX.click(); openGlobalChatModal(); };
@@ -3311,8 +3432,8 @@ function renderHighwayCockpit(stats) {
 
   let bodyHtml = '';
   let heroImg = stats.zone.banner;
-  let heroTitle = '前方分支路线图';
-  let heroSub = `${stats.zone.name} · 下个守关 ${stats.zone.bossKm}km`;
+  let heroTitle = '前方岔路抉择';
+  let heroSub = '三条未知前路 · 凭直觉与补给状态择道前行';
 
   if (hwSubTab === 'drive') {
     const curStance = DRIVING_STANCES.find((s) => s.id === run.stance) || DRIVING_STANCES[1];
@@ -4621,8 +4742,8 @@ function renderGachaPanelClassic() {
         ${isBB ? '黑盒钥匙' : '空投钥匙'} <strong>${keys}</strong> 把 · 距保底${isBB ? '红/金品' : '金品'}还差 <strong>${Math.max(1, goldPityLeft)}</strong> 抽
       </div>
       <div class="start-actions">
-        <button id="btnRoll1" class="btn-secondary" style="flex:1">开启 1 次 · 1 把</button>
-        <button id="btnRoll5" class="btn-ignite" style="flex:1">${icon('bolt', 14)} 五连开启 · 5 把</button>
+        <button id="btnRoll1" class="btn-secondary" style="flex:1" ${keys < 1 ? 'disabled' : ''}>开启 1 次 · 1 把</button>
+        <button id="btnRoll5" class="btn-ignite" style="flex:1" ${keys < 5 ? 'disabled' : ''}>${icon('bolt', 14)} 五连开启 · 5 把</button>
       </div>
       <div>
         <button id="btnToggleRates" class="mini-btn">${icon('blackbox', 11)} 概率与保底公示</button>
@@ -4974,10 +5095,9 @@ function renderBottomTabs() {
     : hasBountyReady ? '奖' : '';
 
   const tabs = [
-    // 全屏主界面：五个字的页签（Fable 方案），局外成长（原黑匣科技）只在封面和结算里进
     { id: 'terminal', ico: run.phase === 'prep' ? 'shop' : 'radar', label: run.phase === 'prep' ? '城里' : '公路', dot: termDot },
-    { id: 'train',    ico: 'wrench',   label: '车', dot: trainDot },
-    { id: 'hero',     ico: 'human',    label: '人', dot: '' },
+    { id: 'train',    ico: 'wrench',   label: '座驾', dot: trainDot },
+    { id: 'hero',     ico: 'human',    label: '角色', dot: '' },
     { id: 'gacha',    ico: 'crate',    label: '补给', dot: (totalKeys + (meta.tickets || 0)) > 0 ? String(totalKeys + (meta.tickets || 0)) : '' },
     { id: 'social',   ico: 'trophy',   label: '频道', dot: claimablePass > 0 ? String(claimablePass) : '' },
   ];

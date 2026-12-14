@@ -4,19 +4,24 @@
 // 按游戏的车速往前推、按手指或方向键转向、按游戏的里程在首尾相连的五段路上找位置。
 const BASE = './gpt/末日公路-Astra-远途/';
 
-// 游戏的五个战区 → GPT 世界里首尾相连的五段（按 GPT 原本的路线顺序，段与段之间是它自己做好的过渡）
-const ENTER_AT = 2000;      // 对照截图跳段时从 2 公里处开始
-const CHAIN = ['snow', 'rain', 'wasteland', 'city', 'mines'];
-const WAR_START = [0, 180, 380, 600, 820, 1000];
-const EDGE = 1200;          // 战区内的位置换算时，两头各留 1.2 公里给段与段的过渡
-const LEAD_IN = 700;        // 进入新战区的第一段路，从上一段末尾前 700 米出发，开过过渡带
+// 全部 15 个 GPT 精细 3D 建模场景按末日远途地貌自然串联：
+// 前 12 境覆盖 0–1000km 主线远途，后 3 境（赛博霓雨 / 外星裂谷 / 云境王道）为深渊远征奇观，且支持随时在实景切换器中漫游！
+const ENTER_AT = 2000;
+const CHAIN = [
+  'city', 'snow', 'forest', 'rain', 'wetland', 'mines',
+  'wasteland', 'salt', 'volcanic', 'upland', 'night', 'coast',
+  'cyberpunk', 'alien', 'otherworld',
+];
+const MAIN_SCENE_COUNT = 12;
+const EDGE = 1200;
+const LEAD_IN = 700;
 
 export function warZoneIndex(km) {
-  if (km >= 820) return 4;
-  if (km >= 600) return 3;
-  if (km >= 380) return 2;
-  if (km >= 180) return 1;
-  return 0;
+  if (km >= 1000) {
+    const extra = Math.floor((km - 1000) / 180) % (CHAIN.length - MAIN_SCENE_COUNT);
+    return MAIN_SCENE_COUNT + extra;
+  }
+  return Math.max(0, Math.min(MAIN_SCENE_COUNT - 1, Math.floor((Math.max(0, km) / 1000) * MAIN_SCENE_COUNT)));
 }
 
 export async function createLonghaulView(container, overlay) {
@@ -400,11 +405,21 @@ export async function createLonghaulView(container, overlay) {
   window.addEventListener('keydown', onKey(true));
   window.addEventListener('keyup', onKey(false));
 
-  const chain = CHAIN.map((id) => world.zones.find((z) => z.id === id));
-  // 游戏里程 → GPT 路线上的位置：每个战区对应一段，战区里走到几成，就在这一段的几成处
+  const chain = CHAIN.map((id) => world.zones.find((z) => z.id === id)).filter(Boolean);
+  let sceneOverrideId = null;
+  // 游戏里程 → 15 个 3D 场景自然衔接映射
   function targetFor(km) {
-    const k = warZoneIndex(km), z = chain[k];
-    const f = Math.max(0, Math.min(1, (km - WAR_START[k]) / (WAR_START[k + 1] - WAR_START[k])));
+    if (sceneOverrideId) {
+      const oz = world.zones.find((z) => z.id === sceneOverrideId);
+      if (oz) {
+        const k = Math.max(0, chain.findIndex((z) => z.id === oz.id));
+        return { k, d: oz.t0 + ENTER_AT };
+      }
+    }
+    const k = warZoneIndex(km), z = chain[k] || chain[0];
+    const f = km >= 1000
+      ? ((km - 1000) % 180) / 180
+      : Math.max(0, Math.min(1, ((km / 1000) * MAIN_SCENE_COUNT) - k));
     return { k, d: z.t0 + EDGE + f * (z.length - 2 * EDGE) };
   }
   let chainK = -1, needSync = true;
@@ -452,6 +467,45 @@ export async function createLonghaulView(container, overlay) {
     cover(spot) {
       if (spot) { if (!coverSpot || coverSpot.id !== spot.id || coverSpot.km !== spot.km) { coverSpot = spot; zoneId = null; } }
       else if (coverSpot) { coverSpot = null; pinned = null; zoneId = null; needSync = true; }
+    },
+    getSceneList() {
+      return chain.map((z, idx) => ({
+        id: z.id,
+        label: z.spec?.label || z.label || z.id,
+        subtitle: z.spec?.subtitle || z.subtitle || '',
+        index: idx + 1,
+      }));
+    },
+    getCurrentScene() {
+      const cur = zone || world.locate(distance) || chain[0];
+      const idx = Math.max(0, chain.findIndex((z) => z.id === cur?.id));
+      return {
+        id: cur?.id || 'city',
+        label: cur?.spec?.label || cur?.label || '远途公路',
+        subtitle: cur?.spec?.subtitle || cur?.subtitle || '',
+        index: idx + 1,
+        total: chain.length,
+        overridden: !!sceneOverrideId,
+      };
+    },
+    setSceneOverride(id) {
+      sceneOverrideId = id || null;
+      if (sceneOverrideId) {
+        const target = world.zones.find((z) => z.id === sceneOverrideId);
+        if (target) {
+          pinned = null;
+          zone = target;
+          zoneId = target.id;
+          distance = target.t0 + ENTER_AT;
+          entryLook = target.id;
+          offset = 0; steer = 0;
+          host.style.transition = 'none'; host.style.opacity = '0';
+          requestAnimationFrame(() => { host.style.transition = 'opacity .45s ease'; host.style.opacity = '1'; });
+          engine.draw({ distance, time, dt: 0, speed: Math.max(speed, 1), offset, steer, scenic: false, full: true, entryLook });
+        }
+      } else {
+        needSync = true;
+      }
     },
     // 路边遭遇、事件、车战：和原画面同样的接口
     setEncounter(enc) { stage.set(enc); },

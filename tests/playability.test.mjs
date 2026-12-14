@@ -173,3 +173,20 @@ test('事件里程把车推过最终守关后，冲过 1000km 也必须先打第
   assert.equal(run.pendingEvent?.id, `boss_${ZONES.find((z) => z.index === 5).id}`);
   assert.equal(run.km, ZONES.find((z) => z.index === 5).bossKm);
 });
+
+test('五个守关全过后，路线可进入胜利结算并达成里程记录', async () => {
+  const { chooseRouteNode, TARGET_SANCTUARY_KM } = await import('../src/engine/gameEngine.js');
+  const { meta, run } = newTrikeRun();
+  doPrepAction(run, meta, 'skip_to_day8');
+  chooseEventOption(run, meta, 0);
+  run.defeatedBosses = HIGHWAY_ZONES.map((z) => z.id);
+  run.km = TARGET_SANCTUARY_KM - 1;
+  run.fuel = 300;
+  run.food = 30;
+  run.armor = 999;
+  const outcome = chooseRouteNode(run, meta, 0);
+  assert.equal(outcome.ended, true);
+  assert.equal(run.phase, 'ended');
+  assert.equal(run.ending?.victory, true);
+  assert.ok(meta.bestKm >= TARGET_SANCTUARY_KM);
+});
