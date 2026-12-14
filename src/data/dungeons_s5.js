@@ -202,8 +202,8 @@ export const DUNGEONS_S5 = [
     id: 'dng_46', sector: 's5', zoneReq: 945, recommendedPower: 496, fuelEntry: 16, faction: 'human',
     name: '旧世央行极地黄金库', short: '极地央行黄金库', banner: SCENE_ASSETS.evGold,
     envEffect: '【重力金砖闸】每搬走一箱储备金便会触发一道防爆落闸；装有【重型防撞梁】或【拖拽挂钩】可撑住铁闸满载而归',
-    storyLink: '联动跨世暗账终极暴富宝库——单趟足以让下周目开局坐拥亿万现金！',
-    dropSummary: '黄金×14 / 跨世信托+¥8万 / 绝密黑盒 / 115钻',
+    storyLink: '联动开局资金终极暴富宝库——单趟足以让下周目开局坐拥亿万现金！',
+    dropSummary: '黄金×14 / 开局资金+¥8万 / 绝密黑盒 / 115钻',
     clearReward: { goldLoot: 14, trustCash: 80000, blackboxKeys: 1, bp: 14, diamonds: 115 },
     rooms: [
       {

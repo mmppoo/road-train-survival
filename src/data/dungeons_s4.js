@@ -192,18 +192,18 @@ export const DUNGEONS_S4 = [
   },
   {
     id: 'dng_36', sector: 's4', zoneReq: 700, recommendedPower: 354, fuelEntry: 13, faction: 'mech',
-    name: '红砖水塔跨世黑匣密室', short: '跨世黑匣密室', banner: SCENE_ASSETS.crateBlackbox,
-    envEffect: '【时间锚点畸变】密室内的金属物件呈现多重叠加残影；持有【前世密室坐标】可识别真门免触发时空警报',
-    storyLink: '联动【跨世轮回黑匣密室】揭晓前世留下的跨周目宝库',
+    name: '红砖水塔黑匣密室', short: '黑匣密室', banner: SCENE_ASSETS.crateBlackbox,
+    envEffect: '【时间锚点畸变】密室内的金属物件呈现多重叠加残影；持有【上一次密室坐标】可识别真门免触发时空警报',
+    storyLink: '联动【黑匣循环黑匣密室】揭晓上一次留下的跨局宝库',
     dropSummary: '黄金×6 / 芯片 / 绝密黑盒×2 / 84钻',
     clearReward: { goldLoot: 6, techChips: 5, blackboxKeys: 2, trustCash: 35000, bp: 10, diamonds: 84 },
     rooms: [
       {
         title: '红砖水塔底井 · 刻着你字迹的铁门',
         banner: SCENE_ASSETS.crateBlackbox,
-        desc: '血雾中矗立着一座格格不入的旧红砖水塔，塔底锈门内侧竟然用焊枪刻着你前世独有的签名与一串六位动态口令！',
+        desc: '血雾中矗立着一座格格不入的旧红砖水塔，塔底锈门内侧竟然用焊枪刻着你上一次独有的签名与一串六位动态口令！',
         choices: [
-          { label: '【轮回坐标联动】输入前世留给自己的密码，免触发影卫警报直接打开跨世寄存柜！', tag: '需轮回密室坐标 · 零伤+黑盒×1+信托¥2.5万+黄金3', kind: 'loot', reqFlag: 'loop_vault_coord', reward: { blackboxKeys: 1, trustCash: 25000, goldLoot: 3 }, armorDmg: 0 },
+          { label: '【循环坐标联动】输入上一次留给自己的密码，免触发影卫警报直接打开寄存柜！', tag: '需循环密室坐标 · 零伤+黑盒×1+信托¥2.5万+黄金3', kind: 'loot', reqFlag: 'loop_vault_coord', reward: { blackboxKeys: 1, trustCash: 25000, goldLoot: 3 }, armorDmg: 0 },
           { label: '【挂钩联动】用【重型拖拽挂钩】拉开卡死的砖塔暗井盖，顺着干井绳梯潜入中层', tag: '需拖拽挂钩 · 零伤+黄金2+芯片×2', kind: 'loot', reqUpgrade: 'hitch', reward: { goldLoot: 2, techChips: 2 }, armorDmg: 0 },
           { label: '硬破铁门门栓进入水塔底层，顺手抄走墙角密封袋里的金条', tag: '破锁进入 · 车甲-10 / 黄金2+废铁24', kind: 'loot', reward: { goldLoot: 2, scrap: 24 }, armorDmg: 10 },
           { label: '先仔细记录门上刻痕再从侧窗滑进走廊，避免触发正面防卫', tag: '侧窗潜入 · 零伤+芯片×1+废铁18', kind: 'loot', reward: { techChips: 1, scrap: 18 }, armorDmg: 0 },
@@ -221,7 +221,7 @@ export const DUNGEONS_S4 = [
       {
         title: '地下密室核心 · 黑匣锚点台',
         banner: SCENE_ASSETS.monMech,
-        desc: '悬浮在青铜罗盘上的黑匣发出低频嗡鸣，通体流转银蓝数据的【时间锚点防卫影卫】举起高频光刃，考验你是否配得上前世遗产！',
+        desc: '悬浮在青铜罗盘上的黑匣发出低频嗡鸣，通体流转银蓝数据的【时间锚点防卫影卫】举起高频光刃，考验你是否配得上上一次留下的东西！',
         choices: [
           { label: '全炮共振轰碎罗盘外环护盾，击败「时间锚点防卫影卫」！', tag: '关底 Boss(374战) · 84钻+2黑盒+信托¥3.5万', kind: 'combat', enemyName: '时间锚点防卫影卫', faction: 'mech', power: 374, isBoss: true, reward: { techChips: 3, goldLoot: 3, blackboxKeys: 1 } },
         ],
@@ -305,7 +305,7 @@ export const DUNGEONS_S4 = [
     name: '暗网走私冰雪大地窖', short: '暗网冰雪地窖', banner: SCENE_ASSETS.evGold,
     envEffect: '【黑帮诡雷网】地窖货架暗藏连环绊雷；持有【鸦爷金库线索】或装有【重型防撞梁】可强破暗墙直抄真窖',
     storyLink: '联动【鸦爷走私帝国】血雾暗网终极金库与叛徒清算',
-    dropSummary: '黄金×8 / 跨世信托+¥4万 / 绝密黑盒 / 90钻',
+    dropSummary: '黄金×8 / 开局资金+¥4万 / 绝密黑盒 / 90钻',
     clearReward: { goldLoot: 8, trustCash: 40000, blackboxKeys: 1, fuel: 25, bp: 11, diamonds: 90 },
     rooms: [
       {

@@ -94,7 +94,7 @@ export const PREP_EVENTS = [
     title: '前任发来借钱语音',
     speaker: '通讯弹窗 · 林薇薇',
     banner: SCENE_ASSETS.supermarket,
-    text: '手机屏幕亮起。前世极寒第三天把你反锁在门外、卷走你所有口粮和羽绒服的前女友林薇薇发来语音：“听说你把存款都取出来了？正好我弟买婚房差 8 万，你先转我呗，大不了这周末陪你吃顿饭。”',
+    text: '手机屏幕亮起。上一次极寒第三天把你反锁在门外、卷走你所有口粮和羽绒服的前女友林薇薇发来语音：“听说你把存款都取出来了？正好我弟买婚房差 8 万，你先转我呗，大不了这周末陪你吃顿饭。”',
     choices: [
       {
         label: '反手套路她倒借 3 万（“急着周转，下周一连本带利还你 4 万”）',
@@ -151,7 +151,7 @@ export const PREP_EVENTS = [
     title: '汽修厂墙角的退役机械师',
     speaker: '城西汽修厂 · 老周',
     banner: './assets/images/crew_zhou.jpg',
-    text: '前世在极寒第 15 天替你修好断轴、最后自己冻死在雪坑里的老师傅老周，此刻正因为交不起闺女手术费，被黑心老板扣着工资赶出门。',
+    text: '上一次在极寒第 15 天替你修好断轴、最后自己冻死在雪坑里的老师傅老周，此刻正因为交不起闺女手术费，被黑心老板扣着工资赶出门。',
     choices: [
       {
         label: '直接甩出 ¥22,000 结清医药费，邀他第八天上车（招募专家【老周】）',
@@ -205,7 +205,7 @@ export const PREP_EVENTS = [
         },
       },
       {
-        label: '现金留着买柴油或存跨世暗账，先撤',
+        label: '现金留着买柴油或存开局资金，先撤',
         tag: '保守求稳',
         effect: (s) => {
           s.fuel += 14;
@@ -472,7 +472,7 @@ export function buildPrestigeCarEvent(carName) {
         },
       },
       {
-        label: '微笑踩一脚声浪：“多谢前世教我做人，第八天零下五十度见”',
+        label: '微笑踩一脚声浪：“多谢上一次教我做人，第八天零下五十度见”',
         tag: '气场碾压',
         effect: (s) => {
           s.morale = 100;
@@ -516,14 +516,14 @@ export function buildDay8ClimaxEvent(state) {
       },
       {
         label: '“把身上的金饰和退烧药交出来，否则立刻滚蛋”',
-        tag: '榨干价值 · 赚下世黄金',
+        tag: '榨干价值 · 赚下一局黄金',
         effect: (s) => {
           s.goldLoot += 2;
           s.med += 2;
           s.morale = Math.max(20, s.morale - 4);
           s.tyrantScore = (s.tyrantScore || 0) + 1;
           if (targetGrudge) targetGrudge.cleared = true;
-          return '对方为了活命哆哆嗦嗦交出金链子和退烧药，你收好应急药和黄金（结算折算成下世巨额继承金！），在前面路口把白眼狼踢下车。黄金 +2，药品 +2。';
+          return '对方为了活命哆哆嗦嗦交出金链子和退烧药，你收好应急药和黄金（结算折算成下一局巨额继承金！），在前面路口把白眼狼踢下车。黄金 +2，药品 +2。';
         },
       },
       {
@@ -775,10 +775,10 @@ export const HIGHWAY_EVENTS = [
     title: '雪坡侧翻的防弹运钞金库车',
     speaker: '翻覆防弹运钞车 · 黄金闪耀',
     banner: SCENE_ASSETS.evGold,
-    text: '一辆侧翻的银行防弹运钞车半埋在雪坡下，后门被撞裂一道口子，满车闪着冷光的银行标准金条散落在雪地里！黑匣子能把这些黄金凭证折现带回下一世的前七天！',
+    text: '一辆侧翻的银行防弹运钞车半埋在雪坡下，后门被撞裂一道口子，满车闪着冷光的银行标准金条散落在雪地里！黑匣子能把这些黄金凭证折现带回下一局的前七天！',
     choices: [
       {
-        label: '武装警戒，把整箱金条搬上车！（下世提超跑专用）',
+        label: '武装警戒，把整箱金条搬上车！（下一局提超跑专用）',
         tag: '发财暴富',
         combatNeed: 54,
         effect: (s, helpers) => {
@@ -786,7 +786,7 @@ export const HIGHWAY_EVENTS = [
           if (win.won) {
             s.goldLoot += 6;
             s.scrap += 16;
-            return `${win.log}\n整整 6 块标准金条收入暗格！下世重生直接变现十多万去提超跑！黄金 +6，废铁 +16。`;
+            return `${win.log}\n整整 6 块标准金条收入暗格！下一局重生直接变现十多万去提超跑！黄金 +6，废铁 +16。`;
           }
           s.armor = Math.max(0, s.armor - win.dmg);
           s.goldLoot += 2;
@@ -837,7 +837,7 @@ export const HIGHWAY_EVENTS = [
           }
           s.armor = Math.max(0, s.armor - win.dmg);
           s.intel.add('tower_9901');
-          return `${win.log}\n炮塔火力恐怖，但你在撤退前死死拍下了墙上的门禁密钥「9901」（下世零伤直开！），车甲 -${win.dmg}。`;
+          return `${win.log}\n炮塔火力恐怖，但你在撤退前死死拍下了墙上的门禁密钥「9901」（下一局零伤直开！），车甲 -${win.dmg}。`;
         },
       },
       {
@@ -1058,8 +1058,8 @@ export const HIGHWAY_EVENTS = [
     text: '你在隧道岔口发现一扇没被撬开的战备物资库钢门，电子密码锁靠应急电池还亮着微红的灯。门边雪地上冻着半张写了一半的纸条。',
     choices: [
       {
-        label: '输入跨世黑匣子密码「0714」（零风险直开！）',
-        tag: '跨世情报截胡',
+        label: '输入黑匣子密码「0714」（零风险直开！）',
+        tag: '情报截胡',
         onlyIfIntel: 'bunker_0714',
         effect: (s) => {
           s.bunkerOpenedWithCode = true;
@@ -1085,7 +1085,7 @@ export const HIGHWAY_EVENTS = [
             return `切开钢门同时抄下了维护密码「0714」（已永久写入黑匣子！）。${win.log}\n抢出【军用空投钥匙 +1】、黄金 +2、口粮 +5。`;
           }
           s.armor = Math.max(0, s.armor - win.dmg);
-          return `刚切开缝就拉响尖啸警报！你死死记住密码「0714」（下世零伤直开！）后倒车狂逃，车甲 -${win.dmg}。`;
+          return `刚切开缝就拉响尖啸警报！你死死记住密码「0714」（下一局零伤直开！）后倒车狂逃，车甲 -${win.dmg}。`;
         },
       },
       {

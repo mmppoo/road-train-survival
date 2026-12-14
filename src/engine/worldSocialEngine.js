@@ -24,7 +24,7 @@ export const EXTRA_WORLD_NPCS = [
     topics: [
       { id: 't_bio_secret', label: '深聊：变异晶核究竟为何能对抗 -70℃ 极寒？', reward: { bioCrystals: 1 }, repDelta: 4, text: '林博士推了推结霜的眼镜：“晶核是一种自发吸热转化代谢体，装在基因诊所或 T3 车魂里，能让血肉与钢铁同时抵御极夜！这颗样本送你研究！”（变异晶核 +1）' },
       { id: 't_731', label: '请教【731 酸雨化工母厂】等高危变异副本打法', reward: { item: { id: 'it_thermite', qty: 1 } }, repDelta: 4, text: '林博士递来一枚铝热燃烧弹：“变异兽群怕高温灼烧！进冷链枢纽、731母厂和霜骨巨兽巢前，务必在工作台多搓几枚铝热燃烧弹！”（铝热燃烧弹 ×1）' },
-      { id: 't_serum', label: '分享本世实战体征数据换取应急医疗补给', reward: { med: 2, morale: 8 }, repDelta: 4, text: '林博士飞快记录完你的抗寒数据，回赠两盒高纯度冻伤急救包！（药品 +2，士气 +8）' },
+      { id: 't_serum', label: '分享本局实战体征数据换取应急医疗补给', reward: { med: 2, morale: 8 }, repDelta: 4, text: '林博士飞快记录完你的抗寒数据，回赠两盒高纯度冻伤急救包！（药品 +2，士气 +8）' },
     ],
   },
   {
@@ -48,9 +48,9 @@ export const EXTRA_WORLD_NPCS = [
   {
     id: 'npc_prof_bai', factionId: 'military', name: '白教授', role: '零号方舟总工程师 · 时间黑匣守密人',
     portrait: SCENE_ASSETS.zoneGate,
-    personality: '深沉睿智、知晓黑匣轮回与零号方舟全部真相的幕后导师',
+    personality: '深沉睿智、知晓黑匣循环与零号方舟全部真相的幕后导师',
     stageGreetings: {
-      prep: '“又一次回到灾变前 168 小时了……记住，你在离岸信托里存下的每一分钱，都会通过零号量子锚点延续到下一世。”',
+      prep: '“又一次回到灾变前 168 小时了……记住，你在离岸信托里存下的每一分钱，都会通过零号量子锚点延续到下一局。”',
       zone1: '“死城里停着脱轨的 ARK-0 零号撤离专列，去拿到航行黑匣，那是你揭开整个世界真相的第一步。”',
       zone2: '“你脑中的黑匣子不是偶然产物——它连接着极夜深处零号方舟遗迹的时间锚点。”',
       zone3: '“酸雨中继站还保留着零号方舟的加密通信线路，抓紧去完成解码吧。”',
@@ -58,7 +58,7 @@ export const EXTRA_WORLD_NPCS = [
       zone5: '“欢迎来到极夜尽头，领航员！零号方舟与无尽深渊 55 座遗迹的终极秘密正在等待你亲手揭晓！”',
     },
     topics: [
-      { id: 't_loop_truth', label: '追问：为什么我死了能带着记忆和暗账转世重来？', reward: { techChips: 1, morale: 10 }, repDelta: 5, text: '白教授缓缓点头：“因为零号方舟的量子锚点把你的意识锁定在灾变前七天——每一次轮回积累的科技树、暗账与车魂，都是为了让你终结这场永冻！”（军工芯片 +1，士气 +10）' },
+      { id: 't_loop_truth', label: '追问：为什么我死了能带着记忆和开局资金回到七天前重来？', reward: { techChips: 1, morale: 10 }, repDelta: 5, text: '白教授缓缓点头：“因为零号方舟的量子锚点把你的意识锁定在灾变前七天——每一次重来积累的科技树、开局资金与车魂，都是为了让你终结这场永冻！”（军工芯片 +1，士气 +10）' },
       { id: 't_ark_dng', label: '打听 55 座极寒副本与【零号方舟遗迹】通关收益', reward: { scrap: 20 }, repDelta: 4, text: '白教授展开全战区副本星图：“六大战区共 55 座遗迹副本，每座分普通/困难/炼狱三阶！打通就能狂刷钻石、绝密黑盒与蓝图积分，觉得打不过 Boss 随时可以携宝安全撤离！”（废铁 +20）' },
       { id: 't_chronicle', label: '梳理 12 条大世界联通故事链与真结局条件', reward: { goldLoot: 1, supplyKeys: 1 }, repDelta: 5, text: '白教授递来一把军用钥匙：“记住，12 条长故事链彼此联通！拿到气象塔铁证冲进 1,000km 赤道方舟可解锁 S+ 真结局，之后还能一键冲入无尽极夜深渊！”（黄金 +1，空投钥匙 +1）' },
     ],
@@ -177,7 +177,7 @@ export function sendGlobalFreeText(run, meta, rawText, disp, stats) {
   if (msg.includes('@鸦爷') || /鸦爷|黑市|黄金|暗网|拍卖|托儿/.test(msg)) {
     replies.push({
       sender: '黑市鸦爷', tag: '@回复你',
-      text: `@你 嘿嘿，找我鸦爷算你问对人了！开着【${carName}】想暴富就去刷黑市拍卖、打金库副本或者把黄金留到结算翻倍带去下一世！`,
+      text: `@你 嘿嘿，找我鸦爷算你问对人了！开着【${carName}】想暴富就去刷黑市拍卖、打金库副本或者把黄金留到结算翻倍带去下一局！`,
     });
     replies.push({
       sender: '北方商盟·陆沉', tag: '@鸦爷',
@@ -225,7 +225,7 @@ export function sendGlobalFreeText(run, meta, rawText, disp, stats) {
       sender: '汽修老周', tag: '@秋名山老王',
       text: `@秋名山老王 别光顾着飙车把底盘刮烂了，低趴车不装雪地钉胎在暴雪里分分钟托底！`,
     });
-  } else if (msg.includes('@白教授') || /副本|9901|方舟|零号|真相|轮回|剧情|故事/.test(msg)) {
+  } else if (msg.includes('@白教授') || /副本|9901|方舟|零号|真相|循环|剧情|故事/.test(msg)) {
     replies.push({
       sender: '白教授', tag: '@回复你',
       text: `@你 极寒背后藏着「北极冷核」与「零号方舟」两大真相！六大战区共有 55 座深度副本和 12 条联通长剧情等你逐一揭开（你已通关 ${meta.totalDungeonClears || 0} 次副本）！`,
@@ -351,7 +351,7 @@ export function sendNpcFreeText(run, meta, npcId, rawText, disp, stats) {
   } else {
     // 角色深度人设专属自然回应（结合实时状态，完全不模板化）
     const personaLines = {
-      npc_luchen: `关于你提的「${msg.slice(0, 16)}」，站在商盟大掌柜的角度看：目前第 ${run.day} 天最值钱的永远是防冻柴油和军工硬通货。你现在手头有 ${run.goldLoot} 块黄金，合理周转下世必提豪车！`,
+      npc_luchen: `关于你提的「${msg.slice(0, 16)}」，站在商盟大掌柜的角度看：目前第 ${run.day} 天最值钱的永远是防冻柴油和军工硬通货。你现在手头有 ${run.goldLoot} 块黄金，合理周转下一局必提豪车！`,
       npc_leizhen: `收到你说的「${msg.slice(0, 16)}」。战场不信眼泪只信火力——你目前战力 ${stats.combatPower}，去打通几座军工防空洞和兵工厂副本，我把最好的穿甲弹全留给你！`,
       npc_linqing: `谢谢你愿意找我聊「${msg.slice(0, 16)}」。外面 ${stats.outsideTemp}℃ 的暴雪让很多人都绝望了，但看到你的【${disp.shortName}】还一路南下，大家又有了活下去的盼头。`,
       npc_yaye: `嘿嘿，你问的「${msg.slice(0, 16)}」可触及暗网机密了！等你在酸雨和血雾站稳脚跟，拿着黄金和黑盒来找我，我带你见识见识什么叫冰原真正的地下财富！`,

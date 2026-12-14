@@ -10,7 +10,12 @@ const CHEST_POS = { x: 0.0, z: -9.0 }; // 和打架时怪物站的位置一样�
 const SHOP_POS = { x: 7.6, z: -13 };
 const SHOP_FACE = Math.atan2(-0.96, -0.26);   // 摊位朝向：开口朝迎面来车、朝看摊镜头
 
-export function createEncounterStage(THREE, scene, camera) {
+export function createEncounterStage(THREE, scene, camera, opts = {}) {
+  // 远途画面里路肩外是原画面的山石和护栏：路边摊摆到路面上（对面车道），开口朝停在右侧的车
+  const onRoad = !!opts.shopOnRoad;
+  const SP = onRoad ? { x: -2.3, z: -13 } : SHOP_POS;
+  const SF = onRoad ? Math.atan2(-0.89, 0.45) : SHOP_FACE;
+  const SHOP_CAM = onRoad ? { x: 2.2, y: 4.6, z: -2.6 } : { x: 5.45, y: 4.3, z: -3.4 };
   let mods = null;
   let loading = null;
   const load = () => {
@@ -32,7 +37,7 @@ export function createEncounterStage(THREE, scene, camera) {
     mods?.sg.preloadStalls?.(kinds ? kinds.filter((k) => k.startsWith('shop_')) : undefined),
   ]));
   // 路边摊：镜头（x≈5.7）到摊位（x≈7.6）之间那片路肩不能有东西挡着
-  const SHOP_CLEAR = { x0: 5.2, x1: 11, z0: SHOP_POS.z - 4.5, z1: -1.5 };
+  const SHOP_CLEAR = onRoad ? { x0: -5.5, x1: 0.5, z0: SP.z - 4.5, z1: -1.5 } : { x0: 5.2, x1: 11, z0: SHOP_POS.z - 4.5, z1: -1.5 };
   const clearBox = () => (enc && enc.kind === 'shop' ? SHOP_CLEAR : null);
   // 精细模型还没下载好时先用程序化模型；下载好之后下一次换上
   const stale = (o, kind) => o && o.kind === kind && !o.api.hd && mods.c.hasCreature?.(kind);
@@ -247,6 +252,8 @@ export function createEncounterStage(THREE, scene, camera) {
     if (enc.kind !== 'shop') { clearObj(merchant); merchant = null; }
     if (enc.kind === 'monster' || enc.kind === 'fight') { if (prop && prop.kind !== 'chest') { clearObj(prop); prop = null; } }
     if (enc.kind === 'shop' && creature) { clearObj(creature); creature = null; }
+    // 开箱：上一场打架留下的怪物和人物都收走（宝箱怪是从箱子里扑出来的，走的是 fight）
+    if (enc.kind === 'chest' && creature) { clearObj(creature); creature = null; }
   }
 
   const smoothTo = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
@@ -284,18 +291,59 @@ export function createEncounterStage(THREE, scene, camera) {
       camOverride = { fov: 56 };
       return;
     }
+    if (enc.kind === 'roam') {
+      // 停车时下车走动：人物、路边的箱子、附近游荡的怪，位置都由外面（footRoam）每帧给
+      const R = enc.roam;
+      const h = ensureHero(R.gear || { coat: 'cotton', weapon: 'crowbar' });
+      heroPos = { x: R.hx, z: R.hz };
+      h.api.group.visible = R.onFoot !== false;
+      h.api.group.position.set(R.hx, 0, R.hz);
+      heroFacing = R.face;
+      h.api.group.rotation.y = R.face;
+      h.api.update(dt, t, R.state || 'idle', R.t || 0);
+      if (R.spot) {
+        const p = ensureProp('chest');
+        p.api.group.visible = true;
+        p.api.group.position.set(R.spot.x, 0, R.spot.z);
+        p.api.group.rotation.y = R.spot.rot ?? -Math.PI / 2;
+        p.api.update(dt, t, R.spot.open01 || 0);
+      } else if (prop) { clearObj(prop); prop = null; }
+      if (R.prowler) {
+        const c = ensureCreature(R.prowler.model);
+        c.api.group.position.set(R.prowler.x, 0, R.prowler.z);
+        c.api.group.rotation.y = R.prowler.face;
+        c.api.update(dt, t, R.prowler.state || 'idle', R.prowler.t || localT);
+      } else if (creature) { clearObj(creature); creature = null; }
+      // 指定了机位（新的一局里正面看人、看车）就照指定的拍
+      if (R.cam) {
+        camPos.set(R.cam.pos[0], R.cam.pos[1], R.cam.pos[2]);
+        camLook.set(R.cam.look[0], R.cam.look[1], R.cam.look[2]);
+        camOverride = { fov: R.cam.fov || 40 };
+        return;
+      }
+      // 镜头：人物身后偏右、稍高，看向人物前方的路面；人走到哪跟到哪
+      const yaw = R.camYaw || 0, bx = Math.sin(yaw), bz = Math.cos(yaw);
+      camPos.set(R.hx + bx * 7.4 + bz * 1.6, 4.1, R.hz + bz * 7.4 - bx * 1.6);
+      camLook.set(R.hx - bx * 8, 0.8, R.hz - bz * 8);   // 稍微抬头：前方路肩的箱子、远处的怪落在状态栏下面
+      camOverride = { fov: 56 };
+      return;
+    }
     if (enc.kind === 'monster' || enc.kind === 'fight') {
+      // 停车下车走动时开打：就地打，站位整体挪到人所在的地方
+      const O = enc.fight?.origin || enc.origin || null;
+      const FHx = FIGHT_HERO.x + (O?.x || 0), FHz = FIGHT_HERO.z + (O?.z || 0);
+      const FMx = FIGHT_MON.x + (O?.x || 0), FMz = FIGHT_MON.z + (O?.z || 0);
       const c = ensureCreature(enc.model);
       const f = enc.fight;
       // 怪物位置：出招时往前扑一段
-      let mz = FIGHT_MON.z;
-      let mx = FIGHT_MON.x;
+      let mz = FMz;
+      let mx = FMx;
       const mState = f ? f.monsterState : (localT < 1.6 ? 'walk' : 'idle');
       const mT = f ? f.monsterT : localT;
-      if (!f) mz = FIGHT_MON.z - Math.max(0, 1.6 - localT) * 3; // 从远处走过来
+      if (!f) mz = FMz - Math.max(0, 1.6 - localT) * 3; // 从远处走过来
       if (mState === 'strike' && f) {
         // 朝人物扑过去，最多 1.8 米，但离人物至少留「半身长 + 0.9 米」（模型自己还会再往前冲一点）
-        const ddx = FIGHT_HERO.x - mx, ddz = FIGHT_HERO.z - mz; // 扑向人物站位：人物闪开时能看出扑空
+        const ddx = FHx - mx, ddz = FHz - mz; // 扑向人物站位：人物闪开时能看出扑空
         const dist = Math.hypot(ddx, ddz) || 1;
         const room = Math.max(0, dist - (c.half + 0.9));
         const lunge = Math.sin(Math.min(1, mT / 0.3) * Math.PI) * Math.min(1.8, room);
@@ -312,9 +360,9 @@ export function createEncounterStage(THREE, scene, camera) {
       if (f) {
         const h = ensureHero({ coat: f.coat, weapon: f.weapon });
         // 人物位置：先从车门跳下，走到打架的位置；闪避时左右翻滚
-        let tx = FIGHT_HERO.x;
-        let tz = FIGHT_HERO.z;
-        if (f.heroState === 'exit') { tx = doorX; tz = -0.4; }
+        let tx = FHx;
+        let tz = FHz;
+        if (f.heroState === 'exit' && !O) { tx = doorX; tz = -0.4; }
         if (f.heroState === 'dodgeL' || f.heroState === 'dodgeR') {
           const k = Math.sin(Math.min(1, f.heroT / 0.42) * Math.PI);
           tx += (f.heroState === 'dodgeL' ? -1.5 : 1.5) * k;
@@ -331,22 +379,22 @@ export function createEncounterStage(THREE, scene, camera) {
         if (rolling && f.heroState !== 'exit') wantCarZ = -7.2;   // 车怠速开到打架的地方旁边（右侧车道），镜头里看得到车还在走
         // 镜头：人物右后上方，看向怪物
         // 镜头沿「人物→怪物」的方向退到人物身后，再往右侧偏开，从侧后方斜着看两个人
-        const dx = FIGHT_MON.x - FIGHT_HERO.x;
-        const dz = FIGHT_MON.z - FIGHT_HERO.z;
+        const dx = FMx - FHx;
+        const dz = FMz - FHz;
         const len = Math.hypot(dx, dz) || 1;
         const ux = dx / len, uz = dz / len;
         const rx = -uz, rz = ux; // 朝怪物看时的右手方向
         // 车在走时镜头换到人物左后方，右前方能看到同伴开着车并排慢行；停车时仍在右后方
         const side = rolling ? -1.7 : 1.9;
-        camPos.set(FIGHT_HERO.x - ux * 3.6 + rx * side, rolling ? 2.7 : 2.5, FIGHT_HERO.z - uz * 3.6 + rz * side);
-        camLook.set(FIGHT_HERO.x + dx * 0.55, 0.95, FIGHT_HERO.z + dz * 0.55);
+        camPos.set(FHx - ux * 3.6 + rx * side, rolling ? 2.7 : 2.5, FHz - uz * 3.6 + rz * side);
+        camLook.set(FHx + dx * 0.55, 0.95, FHz + dz * 0.55);
         camOverride = { fov: 52 };
       } else {
         if (hero) { clearObj(hero); hero = null; }
         heroPos = { x: doorX, z: -0.4 };
         // 怪物拦路：镜头从车旁压低往前看，看它从远处走过来停在车前
         camPos.set(1.6, 2.2, 0.8);
-        camLook.set(FIGHT_MON.x, 1.1, FIGHT_MON.z);
+        camLook.set(FMx, 1.1, FMz);
         camOverride = { fov: 50 };
       }
       if (prop && enc.fight && enc.fight.fromChest) {
@@ -374,32 +422,40 @@ export function createEncounterStage(THREE, scene, camera) {
       } else {
         if (hero) { clearObj(hero); hero = null; }
         heroPos = { x: doorX, z: -0.4 };
-        camOverride = null;
+        // 路边有箱子：和怪物拦路一样，镜头从车旁压低往前看着箱子
+        camPos.set(1.6, 2.0, 0.6);
+        camLook.set(CHEST_POS.x, 0.5, CHEST_POS.z);
+        camOverride = { fov: 48 };
       }
     } else if (enc.kind === 'shop') {
       const p = ensureProp(enc.prop);
-      p.api.group.position.set(SHOP_POS.x, 0, SHOP_POS.z);
+      p.api.group.position.set(SP.x, 0, SP.z);
       // 摊位开口（局部 +X）转向迎面开来的车和看摊的镜头（世界方向约 (-0.26, 0.96)）
-      p.api.group.rotation.y = SHOP_FACE;
+      p.api.group.rotation.y = SF;
       p.api.update(dt, t, 0);
       p.api.setSeason?.(ctx?.season);   // 酷暑、秋天收起摊子上的积雪
       p.fx?.update(dt, t, 1);
       const m = ensureMerchant(enc.merchant);
       if (m) {
         // 摊主站在摊子正前方偏路边一侧，不挡柜台，正面对着镜头
-        const fx = Math.cos(SHOP_FACE), fz = -Math.sin(SHOP_FACE);       // 摊子朝向
-        const mx = SHOP_POS.x + fx * 2.0 - fz * 1.3, mz = SHOP_POS.z + fz * 2.0 + fx * 1.3;
+        const fx = Math.cos(SF), fz = -Math.sin(SF);       // 摊子朝向
+        const mx = SP.x + fx * 2.0 - fz * 1.3, mz = SP.z + fz * 2.0 + fx * 1.3;
         m.api.group.position.set(mx, 0, mz);
-        m.api.group.rotation.y = Math.atan2(5.45 - mx, -3.4 - mz);   // 面朝看摊的镜头
+        m.api.group.rotation.y = Math.atan2(SHOP_CAM.x - mx, SHOP_CAM.z - mz);   // 面朝看摊的镜头
         m.api.update(dt, t, localT < 1.6 && enc.browsing ? 'greet' : 'idle', localT);
       }
       if (enc.browsing) {
         // 镜头站到隔离墩（x≈4.95）外侧、摊位这一边：视线不再穿过水泥墩，摊主不会被挡住
         // 再退远、抬高一点：整座摊子（含屋脊、兽首）和摊主都在画面里
-        camPos.set(5.45, 4.3, -3.4);
-        camLook.set(SHOP_POS.x - 0.35, 1.9, SHOP_POS.z + 0.4);
+        camPos.set(SHOP_CAM.x, SHOP_CAM.y, SHOP_CAM.z);
+        camLook.set(SP.x - 0.35, 1.9, SP.z + 0.4);
         camOverride = { fov: 50 };
-      } else camOverride = null;
+      } else {
+        // 刚看到路边摊：镜头从车旁往右前方看过去，摊子和摊主都在画面里
+        camPos.set(1.2, 2.6, 1.4);
+        camLook.set(SP.x + (onRoad ? 0.3 : -1.2), 1.6, SP.z + 0.5);
+        camOverride = { fov: 52 };
+      }
     }
   }
 
@@ -425,15 +481,19 @@ export function createEncounterStage(THREE, scene, camera) {
   }
 
   /** 把舞台上某个角色头顶投到屏幕（0～1），给血条和飘字定位 */
-  function project(which) {
-    const o = which === 'hero' ? hero : which === 'monster' ? creature : null;
-    if (!o) return null;
+  // which: hero / monster / prop（箱子、摊位）/ merchant；atY 给定时投那个高度（比如 0 = 脚底），用来拼出整个身体在屏幕上的范围
+  function project(which, atY) {
+    const o = which === 'hero' ? hero : which === 'monster' ? creature : which === 'prop' ? prop : which === 'merchant' ? merchant : null;
+    if (!o || !o.api.group.visible) return null;
     const g = o.api.group;
-    const h = o.api.height || 1.8;
-    tmp.set(g.position.x, (which === 'hero' ? 1.9 : h + 0.25), g.position.z).project(camera);
+    const h = which === 'prop' ? (o.api.height || 1.2) : Math.max(o.api.height || 0, 1.9);
+    const y = atY ?? (which === 'hero' ? 1.9 : h + 0.25);
+    tmp.set(g.position.x, y, g.position.z);
+    if (which === 'prop' && enc && enc.kind === 'shop') tmp.y = atY ?? 3.2;
+    tmp.project(camera);
     if (tmp.z > 1) return null;
     return { x: tmp.x * 0.5 + 0.5, y: -tmp.y * 0.5 + 0.5 };
   }
 
-  return { set, update, applyCamera, project, isActive: () => !!enc, preload, carZTarget: () => wantCarZ, clearBox, burst };
+  return { set, update, applyCamera, project, isActive: () => !!enc, current: () => enc, preload, carZTarget: () => wantCarZ, clearBox, burst };
 }

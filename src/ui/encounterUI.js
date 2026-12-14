@@ -31,6 +31,114 @@ export function createEncounterUI(ctx) {
   let auto = false;
   let lastResult = null;
 
+  // ---------- 以 3D 世界为主界面时：操作直接点画面里的东西 ----------
+  // 怪物拦路：点怪下车迎战；打起来以后点怪攻击、左右滑闪避、点自己的车回车。
+  // 箱子：点箱子下车打开；路边摊：点摊子停车进店。其余选择是跟着目标走的小标签，不再是底部的一排大按钮。
+  const worldMode = () => document.body.classList.contains('world-main');
+  let world = null;
+  function ensureWorld() {
+    if (world) return world;
+    const wrap = document.querySelector('.viewport-wrap');
+    if (!wrap) return null;
+    const el = document.createElement('div');
+    el.className = 'wm-world';
+    wrap.appendChild(el);
+    world = { el, wrap, key: '', target: null, car: null };
+    el.addEventListener('pointerdown', (ev) => {
+      const b = ev.target.closest('[data-wt]');
+      if (!b) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const k = b.dataset.wt;
+      if (k === 'flee') { SFX.click(); fleeFight(); return; }
+      doEnc(k);
+    });
+    // 点在目标身上（不一定正好点到标签）也算
+    let down = null;
+    wrap.addEventListener('pointerdown', (ev) => { down = { x: ev.clientX, y: ev.clientY }; });
+    wrap.addEventListener('pointerup', (ev) => {
+      if (!down || !worldMode()) return;
+      const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
+      down = null;
+      if (moved > 18) return;
+      const e = ctx.getJourney()?.encounter;
+      if (!e || e.stage !== 'ask' || e.busy || e.opening || !world.target) return;
+      const r = wrap.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, b = world.target;
+      if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) doEnc(b.primary);
+    });
+    return world;
+  }
+  // 目标在屏幕上的范围：头顶和脚底各投一次，拼成一个框，最小 64 像素宽
+  function boxOf(which) {
+    const head = renderer.projectEncounter?.(which);
+    const foot = renderer.projectEncounter?.(which, 0);
+    if (!head || !foot) return null;
+    const r = world.wrap.getBoundingClientRect();
+    const hx = head.x * r.width, hy = head.y * r.height, fy = foot.y * r.height;
+    const tall = Math.max(40, fy - hy);
+    const half = Math.max(32, tall * 0.42);
+    return { cx: hx, top: hy, x0: hx - half, x1: hx + half, y0: hy - 10, y1: fy + 10, w: r.width, h: r.height };
+  }
+  function layoutWorld() {
+    if (!worldMode()) return;
+    const w = ensureWorld();
+    if (!w) return;
+    const e = ctx.getJourney()?.encounter;
+    let key = '', html = '', which = null, primary = null;
+    if (e && e.stage === 'ask' && !e.busy && !e.opening) {
+      if (e.kind === 'monster') {
+        const two = ['bicycle', 'ebike'].includes(run().carId);
+        which = 'monster'; primary = 'fight'; key = 'm';
+        html = `<button class="wt-main" data-wt="fight">点它，下车迎战</button>
+          <div class="wt-alt"><button data-wt="ram">撞过去</button><button data-wt="avoid">绕开</button><button data-wt="autofight">托管</button></div>`;
+        if (two) key += '2';
+      } else if (e.kind === 'chest') {
+        which = 'prop'; primary = 'open'; key = 'c';
+        html = `<button class="wt-main" data-wt="open">点它，下车打开</button>
+          <div class="wt-alt"><button data-wt="probe">远处撬开</button><button data-wt="skip">不理会</button></div>`;
+      } else if (e.kind === 'shop' && !e.browsing) {
+        which = 'prop'; primary = 'browse'; key = 's';
+        html = `<button class="wt-main" data-wt="browse">点摊子，停车进店</button>
+          <div class="wt-alt"><button data-wt="skip">不停车</button></div>`;
+      }
+    } else if (e && e.stage === 'fight' && e.fight && !e.fight.result) {
+      key = 'f';
+      html = `<button class="wt-car" data-wt="flee">回车</button>`;
+    }
+    if (key !== w.key) { w.key = key; w.el.innerHTML = html; }
+    w.target = null;
+    if (!key) return;
+    if (key === 'f') {
+      // 回车：贴在自己的车上；车不在画面里就贴在人物脚边
+      const b = w.el.querySelector('.wt-car');
+      const car = renderer.projectCar?.();
+      const r = w.wrap.getBoundingClientRect();
+      let p = car ? { x: car.x * r.width, y: car.y * r.height } : null;
+      if (!p) { const hb = boxOf('hero'); if (hb) p = { x: hb.cx + 46, y: hb.y1 - 10 }; }
+      if (p) { p.x = Math.max(44, Math.min(r.width - 44, p.x)); p.y = Math.max(220, Math.min(r.height - 180, p.y)); }   // 留在屏幕里，不压状态条和底部
+      b.style.visibility = p ? 'visible' : 'hidden';
+      if (p) b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -50%)`;
+      return;
+    }
+    const box = boxOf(which);
+    const vis = !!box && box.cx > 0 && box.cx < box.w && box.y1 > 0 && box.y0 < box.h;
+    w.el.style.setProperty('--wt-vis', vis ? '1' : '0');
+    w.el.classList.toggle('lost', !vis);
+    if (!vis) return;
+    w.target = { ...box, primary };
+    // 标签挂在目标头顶上方；太靠上就挂到脚下
+    const below = box.top < 230;   // 头顶太靠上会和状态条叠在一起，改挂到脚下
+    const tx = Math.max(90, Math.min(box.w - 90, box.cx));
+    const ty = below ? box.y1 + 8 : box.top - 8;
+    w.el.style.setProperty('--wt-x', `${Math.round(tx)}px`);
+    w.el.style.setProperty('--wt-y', `${Math.round(ty)}px`);
+    w.el.classList.toggle('below', below);
+    // 目标外框（四角），让人知道点哪里
+    w.el.style.setProperty('--wb-x0', `${Math.round(box.x0)}px`);
+    w.el.style.setProperty('--wb-y0', `${Math.round(box.y0)}px`);
+    w.el.style.setProperty('--wb-w', `${Math.round(box.x1 - box.x0)}px`);
+    w.el.style.setProperty('--wb-h', `${Math.round(box.y1 - box.y0)}px`);
+  }
+
   // ---------- 画面上的打架信息（血条、蓄力警告） ----------
   function ensureHud() {
     if (hud) return hud;
@@ -57,7 +165,10 @@ export function createEncounterUI(ctx) {
       const dy = e.clientY - gesture.y;
       gesture = null;
       if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'dodgeL' : 'dodgeR');
-      else if (Math.hypot(dx, dy) < 18) act('attack');
+      else if (Math.hypot(dx, dy) < 18) {
+        if (e.target.closest && e.target.closest('.wm-world [data-wt]')) return;   // 点在「回车」标签上，不算攻击
+        act('attack');
+      }
     });
     window.addEventListener('keydown', (e) => {
       const f = fightOf();
@@ -172,8 +283,18 @@ export function createEncounterUI(ctx) {
   function resume() {
     const j = ctx.getJourney();
     if (!j) return;
+    const prev = j.encounter;
     j.encounter = null;
     auto = false;
+    if (j.roam) {
+      // 停车下车走动时打完的怪：回到路上接着走，不发车
+      if (world) { world.key = ''; world.el.innerHTML = ''; world.target = null; }
+      updateHud(null);
+      ctx.persist();
+      ctx.onRoamResume?.(prev);
+      return;
+    }
+    if (world) { world.key = ''; world.el.innerHTML = ''; world.target = null; }
     document.body.classList.remove('enc-shop');
     updateHud(null);
     renderer.setEncounter(null);
@@ -204,7 +325,7 @@ export function createEncounterUI(ctx) {
     const f = e.fight;
     renderer.setEncounter({
       kind: 'fight', model: f.model,
-      fight: { heroState: f.hero.state, heroT: f.hero.t, monsterState: f.monster.state, monsterT: f.monster.t, coat: f.hero.coat, weapon: f.hero.weapon, fromChest: f.fromChest },
+      fight: { heroState: f.hero.state, heroT: f.hero.t, monsterState: f.monster.state, monsterT: f.monster.t, coat: f.hero.coat, weapon: f.hero.weapon, fromChest: f.fromChest, origin: e.origin || null },
     });
   }
   function act(action) {
@@ -245,12 +366,14 @@ export function createEncounterUI(ctx) {
       f.events.length = 0;
       pushStage();
       updateHud(f);
+      layoutWorld();
       if (!wasResult && f.result) {
         // 等倒地 / 胜利动作播一会儿再结算
         setTimeout(() => finishFight(), f.result === 'win' ? 900 : 1300);
       }
       return;
     }
+    layoutWorld();
     const e = ctx.getJourney()?.encounter;
     if (e && e.kind === 'chest' && e.opening) {
       e.open01 = Math.min(1, (e.open01 || 0) + dt * 1.1);
@@ -300,6 +423,7 @@ export function createEncounterUI(ctx) {
     const e = ctx.getJourney()?.encounter;
     if (!e) return;
     e.stage = 'result';
+    e.busy = false;
     e.resultText = e.res.text;
     e.win = true;
     SFX.crateOpen?.('blue');
@@ -325,7 +449,41 @@ export function createEncounterUI(ctx) {
     if (!e) return false;
     const r = run(); const m = meta();
     let html = '';
-    if (e.stage === 'fight') {
+    const wm = worldMode();
+    if (wm && e.stage === 'fight') {
+      // 打架：操作都在画面里（点怪攻击、滑动闪避、点车回车），底部只留血量、大招、药、托管
+      const f = e.fight;
+      const items = healItems().slice(0, 2);
+      html = `
+        <div class="foot-panel wm-compact">
+          <div class="wm-fight-row">
+            <button class="foot-btn skill" data-foot="skill" style="--cd:${f.hero.skillCd > 0 ? Math.min(1, f.hero.skillCd / (f.hero.skillCdMax || 10)).toFixed(3) : 0}">大招<small>${f.hero.skillCd > 0 ? `${Math.ceil(f.hero.skillCd)} 秒` : '就绪'}</small></button>
+            ${items.map((c) => `<button class="foot-btn item" data-item="${c.id}"><span class="fi-name">${c.name}</span><b>×${meta().stash[c.id]}</b></button>`).join('')}
+            <button class="foot-btn small ${auto ? 'on' : ''}" data-foot="auto">托管</button>
+          </div>
+          <div class="wm-hint">点怪物攻击　左右滑动闪避　点自己的车回车</div>
+        </div>`;
+    } else if (wm && e.stage === 'ask' && e.kind === 'monster') {
+      const sm = scaledMonster(r, e.id);
+      html = `
+        <div class="enc-card wm-compact">
+          <div class="enc-head"><div class="enc-title">${sm.name}</div><span class="enc-kind danger">前方拦路</span></div>
+          <div class="wm-stats"><span>血量 <b>${sm.hp}</b></span><span>单次伤害 <b>${sm.atk}</b></span><span>出招 <b>${{ single: '单击', double: '连扑两下', sweep: '横扫', spit: '远程吐酸' }[sm.pattern]}</b></span></div>
+          <div class="wm-hint">点画面里的怪物下车迎战，或选它旁边的撞过去、绕开</div>
+        </div>`;
+    } else if (wm && e.stage === 'ask' && e.kind === 'chest' && !e.opening) {
+      html = `
+        <div class="enc-card wm-compact">
+          <div class="enc-head"><div class="enc-title">军用物资箱</div><span class="enc-kind">路边</span></div>
+          <div class="wm-hint">点箱子下车打开。这条路上出没过宝箱怪，远处撬开更稳妥，但普通物资可能损坏。</div>
+        </div>`;
+    } else if (wm && e.stage === 'ask' && e.kind === 'shop' && !e.browsing) {
+      html = `
+        <div class="enc-card wm-compact">
+          <div class="enc-head"><div class="enc-title">${e.visit.name}</div><span class="enc-kind">路边摊</span></div>
+          <div class="wm-hint">${e.visit.desc}</div>
+        </div>`;
+    } else if (e.stage === 'fight') {
       const f = e.fight;
       const items = healItems().slice(0, 3);
       html = `
@@ -354,7 +512,7 @@ export function createEncounterUI(ctx) {
           </div>
           <p class="enc-text">${e.resultText}</p>
           <div class="enc-sub">${heroLine()}</div>
-          <button class="btn-ignite enc-go" data-enc="go">${icon('route', 15)} 继续赶路</button>
+          <button class="btn-ignite enc-go" data-enc="go">${icon('route', 15)} ${j.roam ? '回到路上' : '继续赶路'}</button>
         </div>`;
     } else if (e.kind === 'monster') {
       const sm = scaledMonster(r, e.id);
@@ -463,10 +621,24 @@ export function createEncounterUI(ctx) {
       });
     });
     elTerminal.querySelectorAll('[data-enc]').forEach((b) => {
+      b.onclick = () => doEnc(b.dataset.enc);
+    });
+    elTerminal.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
-        const k = b.dataset.enc;
-        if (e.busy) return; // 已经点了一个选项（比如开箱后宝箱怪正要扑出来），别的按钮不再响应
+        const r2 = buyShopOffer(run(), meta(), e.visit, Number(b.dataset.buy));
+        ctx.toast(r2.msg);
+        if (r2.ok) { SFX.crateOpen?.('blue'); ctx.persist(); ctx.rerenderHud(); ctx.rerenderPanel(); }
+      };
+    });
+  }
+  // 遭遇里的一个选择（底部按钮和画面里的标签都走这里）
+  function doEnc(k) {
+        const j = ctx.getJourney();
+        const e = j?.encounter;
+        if (!e) return;
+        if (e.busy && e.stage !== 'result') return; // 已经点了一个选项（比如开箱后宝箱怪正要扑出来），别的按钮不再响应；结算出来后「继续赶路」照常能点
         SFX.click();
+        if (world) { world.key = ''; world.el.innerHTML = ''; world.target = null; }
         if (k === 'go' || k === 'skip') { resume(); return; }
         if (k === 'fight') { startFight(e.id); return; }
         if (k === 'autofight') { startFight(e.id); auto = true; syncAutoBtn(); return; }
@@ -491,15 +663,6 @@ export function createEncounterUI(ctx) {
           renderer.setEncounter({ kind: 'shop', prop: e.visit.prop, merchant: e.visit.merchant, browsing: true });
           ctx.rerenderPanel();
         }
-      };
-    });
-    elTerminal.querySelectorAll('[data-buy]').forEach((b) => {
-      b.onclick = () => {
-        const r2 = buyShopOffer(run(), meta(), e.visit, Number(b.dataset.buy));
-        ctx.toast(r2.msg);
-        if (r2.ok) { SFX.crateOpen?.('blue'); ctx.persist(); ctx.rerenderHud(); ctx.rerenderPanel(); }
-      };
-    });
   }
 
   // ---------- 「人物」页 ----------
@@ -536,7 +699,7 @@ export function createEncounterUI(ctx) {
     } else if (heroSub === 'bag') {
       const items = CONSUMABLES.filter((c) => m.stash[c.id] > 0);
       body = `
-        <div class="section-label"><span>背包（跨世保留）</span><span>${r && r.phase === 'highway' ? '点「吃 / 用」立刻生效' : '上了公路才能吃'}</span></div>
+        <div class="section-label"><span>背包（局外保留）</span><span>${r && r.phase === 'highway' ? '点「吃 / 用」立刻生效' : '上了公路才能吃'}</span></div>
         ${items.length ? `<div class="bag-list">${items.map((c) => `
           <div class="bag-item" style="--rar:${RARITY_COLOR[c.rarity]}">
             <div><strong>${c.name} ×${m.stash[c.id]}</strong><span>${c.desc}</span></div>
@@ -607,7 +770,7 @@ export function createEncounterUI(ctx) {
         </div>
         <div class="rate-table" style="margin-top:8px">
           ${['red', 'gold', 'purple', 'blue'].map((k) => `${RARITY_NAME[k]} ${(pool.rates[k] * 100).toFixed(1)}%`).join(' · ')}<br/>
-          每 ${pool.softPurple} 抽必出史诗及以上；每 ${pool.hardGold} 抽必出传说或神话。物资券来源：每一世结算、打怪、开箱子、雾中当铺。
+          每 ${pool.softPurple} 抽必出史诗及以上；每 ${pool.hardGold} 抽必出传说或神话。物资券来源：每一局结算、打怪、开箱子、雾中当铺。
         </div>
         ${results && results.length ? `<div class="supply-results">${results.map((x) => `
           <div class="supply-res" style="--rar:${RARITY_COLOR[x.rarity]}"><strong>${RARITY_NAME[x.rarity]} · ${x.name}</strong><span>${x.detail || ''}</span></div>`).join('')}</div>` : ''}
@@ -627,7 +790,16 @@ export function createEncounterUI(ctx) {
     });
   }
 
+  // 停车下车走动时：点了附近游荡的怪 / 开出了宝箱怪，用路上同一套下车打怪
+  function startRoamFight(monsterId, opts = {}) {
+    const j = ctx.getJourney();
+    if (!j || !j.roam) return;
+    const sm = scaledMonster(run(), monsterId);
+    j.encounter = { kind: opts.fromChest ? 'chest' : 'monster', id: monsterId, stage: 'ask', model: sm.model, name: sm.name, roam: true, origin: opts.origin || null };
+    startFight(monsterId, opts);
+  }
   return {
+    startRoamFight,
     schedule, maybeTrigger, tick, renderPanel, isActive: () => !!ctx.getJourney()?.encounter, resume,
     renderHeroTab, renderSupplyGacha, bindSupplyGacha, hideHud: () => { document.body.classList.remove('enc-shop'); updateHud(null); },
     instantResolveRemaining(j) {

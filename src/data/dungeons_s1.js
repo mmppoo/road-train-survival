@@ -151,7 +151,7 @@ export const DUNGEONS_S1 = [
   {
     id: 'dng_05', sector: 's1', zoneReq: 55, recommendedPower: 90, fuelEntry: 7, faction: 'human',
     name: '市中心金库地下层', short: '央行地下金库', banner: SCENE_ASSETS.bank,
-    envEffect: '【黄金暴库】本副本黄金与跨世信托掉率翻倍，劫钞武装火力凶猛',
+    envEffect: '【黄金暴库】本副本黄金与开局资金掉率翻倍，劫钞武装火力凶猛',
     storyLink: '联动金融街套现事件与黑市鸦爷黄金暗线',
     dropSummary: '大量足金金条 / 废铁 / 穿甲弹 / 30钻',
     clearReward: { goldLoot: 5, scrap: 30, supplyKeys: 1, bp: 3, diamonds: 30 },

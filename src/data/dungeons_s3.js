@@ -119,7 +119,7 @@ export const DUNGEONS_S3 = [
     name: '黑市地下拍卖黑库', short: '地下拍卖黑库', banner: SCENE_ASSETS.evGold,
     envEffect: '【暗道机关】黑库布满假拍品陷阱；持有【拍卖托儿情报】或【走私暗线】可直抄二楼密室横扫真金白银',
     storyLink: '持有【拍卖托儿情报】可走二楼密道！联动鸦爷地下黑市线',
-    dropSummary: '海量黄金 / 绝密黑盒 / 跨世信托+¥2.5万 / 60钻',
+    dropSummary: '海量黄金 / 绝密黑盒 / 开局资金+¥2.5万 / 60钻',
     clearReward: { goldLoot: 7, blackboxKeys: 1, trustCash: 25000, bp: 6, diamonds: 60 },
     rooms: [
       {

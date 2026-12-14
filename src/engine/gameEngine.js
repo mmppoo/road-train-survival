@@ -2,7 +2,7 @@
 // 严密逻辑与防漏洞机制：
 // 1) 和平前7天只售民用原厂车 + 只准合法民用改装；第8天进入末日后解锁武装改装、拖挂车厢与「全车末日重装爆改进化」
 // 2) 前7天恐慌物价递增（D1-3 1.0x / D4-5 1.15x / D6-7 1.30x）
-// 3) 金融街三项变现每世限 1 次 + 跨世暗账防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
+// 3) 金融街三项变现每局限 1 次 + 开局资金防SL托管机制（放弃重开不吞老本、也绝不允许套现白嫖）
 // 4) 原厂超跑深雪底盘托底特性、事件4步防重队列、单局完整序列化存档/读档
 
 import { comfortBonus, carStarMult, ensureHeroMeta } from './heroEngine.js?v=136';
@@ -67,6 +67,7 @@ import {
   DUNGEON_CATALOG,
 } from '../data/worldContent.js?v=136';
 import { DUNGEONS_55 } from '../data/dungeons55.js?v=136';
+import { evoChildren, evoDirsOf, evoBonus, evoNodeName, evoCost, evoLook, EVO_MAX_LEVEL } from '../data/evoTree.js?v=136';
 import { getNextSagaChapter } from '../data/stories100.js?v=136';
 import { WEEKLY_MUTATORS, weeklyMutator, weekIndex, recordRunForBoards, grantMilestoneTitles } from './leaderboard.js?v=136';
 import { getNextMainStory, skipMissedStory, migrateStory, allowOldArc, oldArcFresh, noteOldArc, resolveStoryEnding, storyDeathNote, deathRecord } from '../data/mainStory.js?v=136';
@@ -106,6 +107,7 @@ export function createInitialMeta() {
     ownedCars: ['bicycle', 'ebike', 'tricycle', 'wuling'],
     evolvedCars: [],
     t3Cars: [],
+    evoBest: {},
     unlockedBranches: [],
     discoveredMonsters: [],
     monsterKillCounts: {},
@@ -181,6 +183,7 @@ export function normalizeMeta(saved) {
     ownedCars: Array.isArray(saved.ownedCars) ? Array.from(new Set(['bicycle', 'ebike', 'tricycle', 'wuling', ...saved.ownedCars])) : [...base.ownedCars],
     evolvedCars: Array.isArray(saved.evolvedCars) ? Array.from(new Set(saved.evolvedCars)) : [],
     t3Cars: Array.isArray(saved.t3Cars) ? Array.from(new Set(saved.t3Cars)) : [],
+    evoBest: saved.evoBest && typeof saved.evoBest === 'object' ? { ...saved.evoBest } : {},
     unlockedBranches: Array.isArray(saved.unlockedBranches) ? Array.from(new Set(saved.unlockedBranches)) : [],
     discoveredMonsters: Array.isArray(saved.discoveredMonsters) ? Array.from(new Set(saved.discoveredMonsters)) : [],
     monsterKillCounts: { ...(saved.monsterKillCounts || {}) },
@@ -291,7 +294,9 @@ export function deserializeRun(raw) {
     bioCrystals: Number(raw.bioCrystals) || 0,
     techChips: Number(raw.techChips) || 0,
     evolvedBranch: raw.evolvedBranch || null,
-    t3Unlocked: !!raw.t3Unlocked,
+    t3Unlocked: !!raw.t3Unlocked || (Array.isArray(raw.evoPath) && raw.evoPath.length > 0),
+    // 九级进化树路线；旧存档里已经 T3 的，换算成 3 级（选第一个方向）
+    evoPath: Array.isArray(raw.evoPath) ? raw.evoPath.filter((x) => x === 0 || x === 1).slice(0, 7) : (raw.t3Unlocked ? [0] : []),
     ascension: Math.max(0, Number(raw.ascension) || 0),
     weekly: raw.weekly && typeof raw.weekly === 'object' ? { week: Number(raw.weekly.week) || 0, mutator: String(raw.weekly.mutator || '') } : null,
     grit: Math.max(0, Math.min(GRIT_MAX, Number(raw.grit) || 0)),
@@ -301,6 +306,9 @@ export function deserializeRun(raw) {
     heroTutorialDone: !!raw.heroTutorialDone,
     legEnc: raw.legEnc && typeof raw.legEnc === 'object' && Array.isArray(raw.legEnc.list)
       ? { key: String(raw.legEnc.key || ''), list: raw.legEnc.list.filter((x) => x && typeof x === 'object').slice(0, 2), done: Math.max(0, Number(raw.legEnc.done) || 0) }
+      : null,
+    roamStop: raw.roamStop && typeof raw.roamStop === 'object' && typeof raw.roamStop.key === 'string'
+      ? { key: raw.roamStop.key, chest: !!raw.roamStop.chest, chestDone: !!raw.roamStop.chestDone, prowler: typeof raw.roamStop.prowler === 'string' ? raw.roamStop.prowler : null, prowlerDone: !!raw.roamStop.prowlerDone, side: raw.roamStop.side === 1 ? 1 : -1 }
       : null,
     beddingView: Array.isArray(raw.beddingView) ? raw.beddingView.filter((x) => typeof x === 'string') : [],
     endlessMode: !!raw.endlessMode,
@@ -457,7 +465,7 @@ export function upgradeTechNode(meta, techId) {
   }
   meta.blueprintPts -= cost;
   meta.techLevels[techId] = cur + 1;
-  return { ok: true, msg: `跨世科技【${node.name}】突破至 Lv.${cur + 1}！` };
+  return { ok: true, msg: `蓝图科技【${node.name}】突破至 Lv.${cur + 1}！` };
 }
 
 export function getDailyHuntLimit(meta) {
@@ -485,18 +493,32 @@ export function getPrepNews(hoursLeft) {
   return PREP_NEWS_TICKER[PREP_NEWS_TICKER.length - 1];
 }
 
+// ---------- 九级进化树 ----------
+// 1 级原厂；2 级手写的两条分支（run.evolvedBranch）；3 级起每级二选一（run.evoPath 记左 0 右 1），最高 9 级。
+// run.t3Unlocked 保留为「已到 3 级」的派生值，给旧代码（隔热、存档）用。
+export function evoState(run) {
+  const car = getStarterCar(run.carId);
+  const path = run.evolved && Array.isArray(run.evoPath) ? run.evoPath : [];
+  const branchIdx = Math.max(0, (car.branches || []).findIndex((b) => b.id === run.evolvedBranch));
+  const dirs = run.evolved ? evoDirsOf(car, branchIdx, path) : [];
+  const level = run.evolved ? 2 + dirs.length : 1;
+  return { car, branchIdx, path, dirs, level, bonus: evoBonus(car, dirs), look: evoLook(dirs) };
+}
+
 export function getVehicleDisplay(run) {
   const car = getStarterCar(run.carId);
   const evo = !!run.evolved;
   const t3 = !!run.t3Unlocked;
   const branch = evo ? (car.branches?.find((b) => b.id === run.evolvedBranch) || car.branches?.[0] || null) : null;
-  const name = t3 && car.t3Upgrade
-    ? car.t3Upgrade.t3Title
+  const ev = t3 ? evoState(run) : null;
+  const nodeName = ev && ev.dirs.length ? evoNodeName(car, ev.branchIdx, ev.path) : '';
+  const name = t3 && nodeName
+    ? `${branch ? branch.name : car.evoShortName} · ${nodeName}`
     : evo
       ? (branch ? `${car.brand} · ${branch.name}` : car.evoName)
       : car.stockName;
   const shortName = t3
-    ? `${car.evoShortName}·T3`
+    ? nodeName || `${car.evoShortName}·T3`
     : evo
       ? (branch ? branch.name : car.evoShortName)
       : car.shortName;
@@ -504,8 +526,9 @@ export function getVehicleDisplay(run) {
     brand: car.brand,
     name,
     shortName,
-    tierLabel: t3 ? 'T3 终极觉醒' : evo ? 'T2 分支重装' : 'T1 原厂',
-    tierNum: t3 ? 3 : evo ? 2 : 1,
+    tierLabel: t3 ? `${ev.level} 级` : evo ? '2 级' : '1 级 · 原厂',
+    tierNum: t3 ? ev.level : evo ? 2 : 1,
+    evoLevel: t3 ? ev.level : evo ? 2 : 1,
     branch,
     t3Upgrade: car.t3Upgrade || null,
     // 有形态专属插图就用（T3 > 进化分支 > 通用进化图）
@@ -546,7 +569,7 @@ export function upgradeHeirloom(meta, hlId) {
   if (cur >= hl.maxLv) return { ok: false, msg: '已升至满级' };
   const cost = heirloomCost(hl, cur);
   if ((meta.reincarnationPts || 0) < cost) {
-    return { ok: false, msg: `轮回点不足（需 ${cost} 点，当前 ${meta.reincarnationPts || 0} 点）` };
+    return { ok: false, msg: `成长点不足（需 ${cost} 点，当前 ${meta.reincarnationPts || 0} 点）` };
   }
   meta.reincarnationPts -= cost;
   meta.heirlooms[hlId] = cur + 1;
@@ -789,7 +812,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
 
   const initRep = getTechLevel(meta, 'tc_rep_start') * 8;
   const startItems = { it_thermite: 0, it_emp: 0, it_ap_shell: 0, it_flare: 0, it_nanokit: 0, ...(origin.initItems || {}) };
-  // 驾驶道具卡：第一次通关前一张都不送（前期必须自己开）；通关过以后每一世各送一张
+  // 驾驶道具卡：第一次通关前一张都不送（前期必须自己开）；通关过以后每一局各送一张
   const veteran = (meta.bestAscensionCleared ?? -1) >= 0;
   startItems.it_autodrive = (startItems.it_autodrive || 0) + (veteran ? 1 : 0);
   startItems.it_autoloot = (startItems.it_autoloot || 0) + (veteran ? 1 : 0);
@@ -817,6 +840,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
     evolved: false,
     evolvedBranch: null,
     t3Unlocked: false,
+    evoPath: [],
     stance: 'cruise',
     phase: 'prep',
     hoursLeft: startHours,
@@ -894,9 +918,9 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
     hasWeatherTruth: false,
     pendingEvent: null,
     lastEventOutcome: null,
-    lastResultText: `你猛地惊醒在床头，距离零下六十度极寒灾变仅剩 ${startHours} 小时。\n${usedFromVault > 0 ? `【跨世暗账到账 +¥${usedFromVault.toLocaleString()}】` : ''}你刚以 ¥${actualCost.toLocaleString()} 提走原厂【${actualCar.stockName}】，手头余款 ¥${cashLeft.toLocaleString()}。趁超市还没涨价、汽修厂还能合法装柴暖与雪地胎，立刻行动！`,
+    lastResultText: `你猛地惊醒在床头，距离零下六十度极寒灾变仅剩 ${startHours} 小时。\n${usedFromVault > 0 ? `【开局资金到账 +¥${usedFromVault.toLocaleString()}】` : ''}你刚以 ¥${actualCost.toLocaleString()} 提走原厂【${actualCar.stockName}】，手头余款 ¥${cashLeft.toLocaleString()}。趁超市还没涨价、汽修厂还能合法装柴暖与雪地胎，立刻行动！`,
     logs: [
-      `[前七天 · 余${startHours}h] 第 ${meta.runs + 1} 世：4S店提车「${actualCar.stockName}」，激活「${getFingerName(fingerId)} Lv.${fLevel}」。`,
+      `[前七天 · 余${startHours}h] 第 ${meta.runs + 1} 局：4S店提车「${actualCar.stockName}」，激活「${getFingerName(fingerId)} Lv.${fLevel}」。`,
     ],
     supplyKeys: 0,
     blackboxKeys: 0,
@@ -920,7 +944,7 @@ export function createNewRun(meta, { originId, fingerId, carId, ascension = 0, w
   return run;
 }
 
-// 安全放弃本世（如果在前7天和平期放弃，退回你带进来的暗账老本，但清空本世套现信托，绝无刷钱漏洞！）
+// 安全放弃本局（如果在前7天和平期放弃，退回你带进来的开局资金，但清空本局套现信托，绝无刷钱漏洞！）
 export function abandonRunSafely(run, meta) {
   if (!run || run.phase === 'ended') return;
   if (run.phase === 'prep' && run.vaultWithdrawn > 0) {
@@ -1146,36 +1170,86 @@ export function getEvolutionStatus(run, meta = null) {
   };
 }
 
-export function getT3Status(run, meta = null) {
-  const car = getStarterCar(run.carId);
-  const t3 = car.t3Upgrade;
-  if (!t3) return { available: false, unlocked: false, canUnlock: false };
+// 下一级进化：3 级起每级二选一。花废铁（5 级起加芯片、6 级起加晶核），还要开到一定里程
+export function getEvoNextStatus(run, meta = null) {
+  const ev = evoState(run);
+  const car = ev.car;
+  const level = ev.level;
+  if (!run.evolved) return { level, maxed: false, needBranch: true, canAdvance: false, children: [] };
+  if (level >= EVO_MAX_LEVEL) return { level, maxed: true, canAdvance: false, children: [] };
+  const kids = evoChildren(car, ev.branchIdx, ev.path) || [];
+  const cost = evoCost(car, level + 1);
   const techDisc = 1 - getTechLevel(meta, 'tc_evo_craft') * 0.1;
   const zhouDisc = run.crew.some((c) => c.id === 'zhou') ? 0.85 : 1;
-  const scrapNeed = Math.max(25, Math.round(t3.scrapCost * zhouDisc * techDisc));
-  const chipNeed = t3.chipCost || 0;
-  const crystalNeed = t3.crystalCost || 0;
-  const canUnlock = run.phase === 'highway'
-    && !!run.evolved
-    && !run.t3Unlocked
-    && run.scrap >= scrapNeed
-    && (run.techChips || 0) >= chipNeed
-    && (run.bioCrystals || 0) >= crystalNeed;
+  const scrapNeed = Math.max(20, Math.round(cost.scrap * zhouDisc * techDisc));
+  const kmOk = (run.km || 0) >= cost.km;
+  const lack = [];
+  if (!kmOk) lack.push(`开到 ${cost.km} 公里`);
+  if (run.scrap < scrapNeed) lack.push(`废铁 ${run.scrap}/${scrapNeed}`);
+  if ((run.techChips || 0) < cost.chips) lack.push(`芯片 ${run.techChips || 0}/${cost.chips}`);
+  if ((run.bioCrystals || 0) < cost.crystals) lack.push(`晶核 ${run.bioCrystals || 0}/${cost.crystals}`);
+  return {
+    level, maxed: false, nextLevel: level + 1,
+    children: kids.map((dir, idx) => ({ dir, idx, name: evoNodeName(car, ev.branchIdx, [...ev.path, idx]) })),
+    scrapNeed, chipNeed: cost.chips, crystalNeed: cost.crystals, kmNeed: cost.km, kmOk,
+    lack,
+    canAdvance: run.phase === 'highway' && lack.length === 0,
+  };
+}
+
+// 旧接口（T3 卡片、模拟机器人在用）：「T3」现在就是「下一级」
+export function getT3Status(run, meta = null) {
+  const car = getStarterCar(run.carId);
+  if (!car.branches?.length) return { available: false, unlocked: false, canUnlock: false };
+  const st = getEvoNextStatus(run, meta);
   return {
     available: true,
-    unlocked: !!run.t3Unlocked,
-    t3,
-    scrapNeed,
-    chipNeed,
-    crystalNeed,
-    canUnlock,
+    unlocked: st.level >= 3,
+    maxed: !!st.maxed,
+    t3: car.t3Upgrade,
+    level: st.level,
+    scrapNeed: st.scrapNeed || 0,
+    chipNeed: st.chipNeed || 0,
+    crystalNeed: st.crystalNeed || 0,
+    canUnlock: !!st.canAdvance,
   };
+}
+
+export function advanceEvolution(run, meta, choice = 0) {
+  if (run.phase !== 'highway') return { ok: false, msg: '需进入末日公路后才能继续进化' };
+  if (!run.evolved) return { ok: false, msg: '请先完成 2 级分支重装' };
+  const st = getEvoNextStatus(run, meta);
+  if (st.maxed) return { ok: false, msg: '座驾已经进化到 9 级' };
+  if (!st.canAdvance) return { ok: false, msg: `还差：${st.lack.join('、')}` };
+  const idx = choice ? 1 : 0;
+  const pick = st.children[idx];
+  run.scrap -= st.scrapNeed;
+  run.techChips = (run.techChips || 0) - st.chipNeed;
+  run.bioCrystals = (run.bioCrystals || 0) - st.crystalNeed;
+  run.evoPath = [...(run.evoPath || []), idx];
+  run.t3Unlocked = true;
+  if (!meta.t3Cars.includes(run.carId)) meta.t3Cars.push(run.carId);
+  meta.evoBest = meta.evoBest || {};
+  meta.evoBest[run.carId] = Math.max(meta.evoBest[run.carId] || 0, st.nextLevel);
+  const newStats = computeVehicleStats(run, meta);
+  run.armor = Math.min(newStats.maxArmor, run.armor + 20 + 8 * st.nextLevel);
+  run.morale = Math.min(100, run.morale + 8);
+  const achNew = checkAchievements(run, meta);
+  const msg = `进化到 ${st.nextLevel} 级：【${pick.name}】！${achNew.length ? `（解锁成就：${achNew.join('、')}）` : ''}`;
+  run.lastResultText = msg;
+  pushLog(run, msg);
+  return { ok: true, msg, level: st.nextLevel, name: pick.name, dir: pick.dir };
+}
+
+// 兼容旧调用：升一级，默认走左边
+export function upgradeVehicleT3(run, meta, choice = 0) {
+  return advanceEvolution(run, meta, choice);
 }
 
 // T1 原厂民用车 → T2 专属分支重装觉醒（12车 × 2条路线 = 24种构筑！）
 export function evolveVehicle(run, meta, branchId = null) {
   if (run.phase !== 'highway') return { ok: false, msg: '和平年代禁止私自重装爆改，需进入第 8 天末日后进行' };
-  if (run.evolved) return { ok: false, msg: '座驾已完成 T2 末日分支觉醒，请继续冲刺 T3 终极魔改！' };
+  if (run.evolved) return { ok: false, msg: '座驾已经走上 2 级分支，3 级起在「进化路线」里逐级二选一' };
   const st = getEvolutionStatus(run, meta);
   if (st.milInstalled < st.milNeed) {
     return { ok: false, msg: `还需安装 ${st.milNeed - st.milInstalled} 件【末日武装改装件】` };
@@ -1199,38 +1273,10 @@ export function evolveVehicle(run, meta, branchId = null) {
   run.morale = Math.min(100, run.morale + 18);
 
   const achNew = checkAchievements(run, meta);
-  const msg = `钢铁觉醒！原厂【${car.stockName}】走上分支路线【${branch.name}】（${branch.tag}）！彻底解除原厂雪地限制，现已开放 T3 终极车魂突破！${achNew.length ? `（解锁成就：${achNew.join('、')}）` : ''}`;
+  const msg = `钢铁觉醒！原厂【${car.stockName}】走上分支路线【${branch.name}】（${branch.tag}）！彻底解除原厂雪地限制，3 级起每升一级都是二选一！${achNew.length ? `（解锁成就：${achNew.join('、')}）` : ''}`;
   run.lastResultText = msg;
   pushLog(run, msg);
   return { ok: true, msg, branch };
-}
-
-// T2 分支重装 → T3 终极车魂核心突破！
-export function upgradeVehicleT3(run, meta) {
-  if (run.phase !== 'highway') return { ok: false, msg: '需进入末日公路后方可进行 T3 终极突破' };
-  if (!run.evolved) return { ok: false, msg: '请先完成 T2 分支重装觉醒' };
-  if (run.t3Unlocked) return { ok: false, msg: '座驾已达 T3 终极形态！' };
-  const st = getT3Status(run, meta);
-  if (!st.available) return { ok: false, msg: '当前车型暂无 T3 核心' };
-  if (run.scrap < st.scrapNeed) return { ok: false, msg: `废铁不足（需 ${st.scrapNeed}，当前 ${run.scrap}）` };
-  if ((run.techChips || 0) < st.chipNeed) return { ok: false, msg: `军工芯片不足（需 ${st.chipNeed}，当前 ${run.techChips || 0}，狩猎机械怪或黑市购买）` };
-  if ((run.bioCrystals || 0) < st.crystalNeed) return { ok: false, msg: `变异晶核不足（需 ${st.crystalNeed}，当前 ${run.bioCrystals || 0}，狩猎变异兽获得）` };
-
-  run.scrap -= st.scrapNeed;
-  run.techChips -= st.chipNeed;
-  run.bioCrystals -= st.crystalNeed;
-  run.t3Unlocked = true;
-  if (!meta.t3Cars.includes(run.carId)) meta.t3Cars.push(run.carId);
-
-  const newStats = computeVehicleStats(run, meta);
-  run.armor = Math.min(newStats.maxArmor, run.armor + 120);
-  run.morale = Math.min(100, run.morale + 25);
-
-  const achNew = checkAchievements(run, meta);
-  const msg = `T3 终极觉醒！【${st.t3.name}】融合完成，座驾晋升终极形态【${st.t3.t3Title}】！全维度战力与装甲迎来史诗级飞跃！${achNew.length ? `（解锁成就：${achNew.join('、')}）` : ''}`;
-  run.lastResultText = msg;
-  pushLog(run, msg);
-  return { ok: true, msg };
 }
 
 export function computeVehicleStats(run, meta) {
@@ -1239,7 +1285,9 @@ export function computeVehicleStats(run, meta) {
   const stance = DRIVING_STANCES.find((s) => s.id === run.stance) || DRIVING_STANCES[1];
   const disp = getVehicleDisplay(run);
   const branchBonus = disp.branch?.bonus || {};
-  const t3Bonus = (run.t3Unlocked && car.t3Upgrade?.bonus) ? car.t3Upgrade.bonus : {};
+  // 3 级起的进化加成（原来一步到位的 T3 加成已经拆进这里，逐级给）
+  const evoSt = evoState(run);
+  const t3Bonus = evoSt.level >= 3 ? evoSt.bonus : {};
   const sb = run.shopBuffs || {};
 
   let maxArmor = car.maxArmor
@@ -1266,6 +1314,7 @@ export function computeVehicleStats(run, meta) {
   let coolPower = 4 + (car.tier || 0) * 5
     + (run.evolved ? 16 : 0)
     + (run.t3Unlocked ? 24 : 0)
+    + (t3Bonus.cool || 0)
     + Math.min(CAR_STAR_MAX_FOR_COOL, Number(meta?.carStars?.[run.carId]) || 0) * 2;
   let attack = car.baseAttack
     + (origin.initCombat || 0)
@@ -1307,6 +1356,7 @@ export function computeVehicleStats(run, meta) {
   };
   let allCounter = (run.evolved ? (branchBonus.allCounter || 0) : 0) + (t3Bonus.allCounter || 0);
   if (run.evolved) addCounter(branchBonus.counterFactions, 0.25);
+  for (const [f, v] of Object.entries(t3Bonus.counter || {})) if (factionCounterMap[f] !== undefined) factionCounterMap[f] += v;
 
   for (const upId of run.installedUpgrades) {
     const up = CHASSIS_UPGRADES.find((u) => u.id === upId);
@@ -1485,6 +1535,8 @@ export function computeVehicleStats(run, meta) {
     factionCounterMap,
     allCounter,
     branchBonus,
+    evo: evoSt.level >= 3 ? evoSt.bonus : null,     // 进化树给的机制（开火、冲撞、战利品、人物等），车战和结算里读
+    evoLevel: evoSt.level,
     zone: getZoneForKm(run.km),
   };
 }
@@ -1840,7 +1892,7 @@ export function resolveCombat(run, meta, rawEnemyPower, enemyName, opts = {}) {
       run.geneBonus += gAdd;
       if (run.fingerLevel >= 2) run.armor = Math.min(stats.maxArmor, run.armor + 15);
       if (run.fingerLevel >= 3) run.goldLoot += 1;
-      beats.push(`【基因吞噬】吸收战利因子，本世战力永久 +${gAdd}！`);
+      beats.push(`【基因吞噬】吸收战利因子，本局战力永久 +${gAdd}！`);
     }
     if (run.fingerId === 'contract') {
       run.scrap += 12;
@@ -2006,8 +2058,9 @@ function finalizeTacticalVictory(run, meta, c) {
     run.bioCrystals = (run.bioCrystals || 0) + g;
     gains.push(`变异晶核+${g}`);
   }
+  const evoLoot = 1 + (computeVehicleStats(run, meta).evo?.lootMult || 0);   // 进化树「拆解」：多拆出芯片和废铁
   if (rw.techChips) {
-    const g = Math.round(rw.techChips * (weatherLootMult > 1 ? weatherLootMult : 1));
+    const g = Math.round(rw.techChips * (weatherLootMult > 1 ? weatherLootMult : 1) * evoLoot);
     run.techChips = (run.techChips || 0) + g;
     gains.push(`军工芯片+${g}`);
   }
@@ -2017,7 +2070,7 @@ function finalizeTacticalVictory(run, meta, c) {
     gains.push(`黄金+${g}`);
   }
   if (rw.scrap) {
-    const g = Math.round(rw.scrap * (run.weatherId === 'emp_fog' ? 1.5 : 1));
+    const g = Math.round(rw.scrap * (run.weatherId === 'emp_fog' ? 1.5 : 1) * evoLoot);
     run.scrap += g;
     gains.push(`废铁+${g}`);
   }
@@ -2086,6 +2139,20 @@ function finalizeTacticalVictory(run, meta, c) {
   return { ok: true, ended: true, won: true, msg };
 }
 
+// 车载武器：只有装上了机枪塔 / 喷火阵列 / 电磁炮，或者进化成自带炮塔的车型（三轮重炮铁驴、三轮 T3 移动堡垒），车上才能开火。
+// 没有武器时，车战里能用的是车身本身：侧撞逼车、破冰冲撞、护盾规避、战术道具、拉烟撤退。
+export const CAR_WEAPON_IDS = ['turret', 'flamethrower', 'rail_cannon'];
+const BUILTIN_WEAPON_FORMS = { trike_gunboat: ['turret'], tricycle_t3: ['turret'] };
+export function carWeapons(run) {
+  const list = (run?.installedUpgrades || []).filter((u) => CAR_WEAPON_IDS.includes(u));
+  const form = run?.t3Unlocked ? `${run.carId}_t3` : (run?.evolved ? run.evolvedBranch : null);
+  for (const w of BUILTIN_WEAPON_FORMS[form] || []) if (!list.includes(w)) list.push(w);
+  // 进化树上走过的火力方向（重炮、速射、烈焰、磁暴、火箭巢）自带车载武器
+  if (run?.t3Unlocked) for (const w of evoState(run).bonus.weapons) if (!list.includes(w)) list.push(w);
+  return list;
+}
+export const hasCarWeapon = (run) => carWeapons(run).length > 0;
+
 export function executeCombatTurn(run, meta, actionType, itemId = null) {
   const c = run.activeCombat;
   if (!c) return { ok: false, msg: '当前不在战术战斗中' };
@@ -2105,10 +2172,13 @@ export function executeCombatTurn(run, meta, actionType, itemId = null) {
   let playerNote = '';
   let odGain = 0;
   let feedbackTag = '';
+  const ev = stats.evo || {};                       // 进化树给的车战机制
+  const fleeCost = Math.max(2, 6 - (ev.fleeFuel || 0));
+  const ramCost = Math.max(1, 4 - (ev.ramFuel || 0));
 
   if (actionType === 'flee') {
-    if (run.fuel < 6) return { ok: false, msg: '拉烟脱战至少需要 6L 柴油' };
-    run.fuel -= 6;
+    if (run.fuel < fleeCost) return { ok: false, msg: `拉烟脱战至少需要 ${fleeCost}L 柴油` };
+    run.fuel -= fleeCost;
     const isAgile = ['supercar', 'porsche'].includes(run.carId) || run.stance === 'stealth';
     const glancing = isAgile ? 0 : Math.round(c.intent.dmg * 0.35);
     run.armor = Math.max(0, run.armor - glancing);
@@ -2118,7 +2188,7 @@ export function executeCombatTurn(run, meta, actionType, itemId = null) {
     if (run.activeDungeon && run.activeDungeon.waitingCombat) {
       run.activeDungeon = null;
     }
-    const msg = `拉烟急退脱离【${c.enemyName}】！（耗油 6L${glancing > 0 ? `，被流弹擦伤 -${glancing}甲` : '，极速/隐蔽完美零伤脱战！'}）`;
+    const msg = `拉烟急退脱离【${c.enemyName}】！（耗油 ${fleeCost}L${glancing > 0 ? `，被流弹擦伤 -${glancing}甲` : '，极速/隐蔽完美零伤脱战！'}）`;
     run.lastResultText = msg;
     pushLog(run, msg);
     checkDefeat(run, meta);
@@ -2182,9 +2252,9 @@ export function executeCombatTurn(run, meta, actionType, itemId = null) {
       playerNote = `投掷【${it.name}】${isCounter ? '弱点破防！' : '！'}清盾并造成 ${dmgToEnemy} 伤害，压制 Boss 火力 -40%！`;
     }
   } else if (actionType === 'ram') {
-    if (run.fuel < 4) return { ok: false, msg: '破冰全速冲撞需要 4L 柴油' };
-    run.fuel -= 4;
-    dmgToEnemy = Math.round(baseStrike * 1.55 * vulnMult);
+    if (run.fuel < ramCost) return { ok: false, msg: `破冰全速冲撞需要 ${ramCost}L 柴油` };
+    run.fuel -= ramCost;
+    dmgToEnemy = Math.round(baseStrike * 1.55 * vulnMult * (1 + (ev.ramMult || 0)));
     c.enemyShield = Math.max(0, c.enemyShield - Math.round(dmgToEnemy * 0.8));
     const hasPlow = run.installedUpgrades.includes('plow') || run.installedUpgrades.includes('bumper') || run.crew.some((m) => m.id === 'zhou');
     const recoil = hasPlow ? 0 : 7;
@@ -2209,7 +2279,7 @@ export function executeCombatTurn(run, meta, actionType, itemId = null) {
       playerNote = `全速冲撞造成 ${dmgToEnemy} 爆发伤害！${recoil > 0 ? `(反震 -${recoil}甲)` : '(零反震!)'}`;
     }
   } else if (actionType === 'brace') {
-    dmgReduceMult = 0.35;
+    dmgReduceMult = 0.35 * (1 - (ev.braceMult || 0));
     const hasZhou = run.crew.some((m) => m.id === 'zhou');
     odGain = hasZhou ? 40 : 25;
     const healAmt = Math.min(stats.maxArmor - run.armor, 10 + (hasZhou ? 6 : 0));
@@ -2217,26 +2287,33 @@ export function executeCombatTurn(run, meta, actionType, itemId = null) {
     run.morale = Math.min(100, run.morale + 4);
     dmgToEnemy = Math.round(baseStrike * 0.38 * vulnMult);
     feedbackTag = `护盾减伤65% +${healAmt}甲`;
-    playerNote = `护盾规避（减伤65%），紧急焊修 +${healAmt}甲，副炮反击 ${dmgToEnemy} 伤！（充能+${odGain}%）`;
+    playerNote = `护盾规避（减伤65%），紧急焊修 +${healAmt}甲，${hasCarWeapon(run) ? '副炮反击' : '贴身顶回去'} ${dmgToEnemy} 伤！（充能+${odGain}%）`;
   } else {
-    // 'fire' 主炮齐射
+    // 'fire' 主炮齐射；车上没装武器时是「侧撞」：打方向用车身挤过去（伤害算法一样，但没有武器带的灼烧、感电和进化树火力加成）
+    const armed = actionType !== 'swipe' && hasCarWeapon(run);
+    if (!armed) actionType = 'swipe';
     odGain = 25;
-    const critChance = (run.crew.some((m) => m.id === 'chenmo') ? 0.34 : 0) + (hasRelic(run, 'rl_crit_core') ? 0.28 : 0);
+    const critChance = (run.crew.some((m) => m.id === 'chenmo') ? 0.34 : 0) + (hasRelic(run, 'rl_crit_core') ? 0.28 : 0) + (ev.critChance || 0);
     const isCrit = critChance > 0 && Math.random() < critChance;
     const crit = isCrit ? 1.6 : 1;
     let extraDouble = 0;
     if (hasRelic(run, 'rl_double_tap') && Math.random() < 0.35) {
       extraDouble = Math.round(baseStrike * 0.55 * vulnMult);
     }
-    dmgToEnemy = Math.round(baseStrike * crit * vulnMult) + extraDouble;
+    dmgToEnemy = Math.round(baseStrike * crit * vulnMult * (1 + (armed ? ev.fireMult || 0 : 0))) + extraDouble;
     feedbackTag = isCrit ? `暴击 -${dmgToEnemy}!` : extraDouble > 0 ? `连射 -${dmgToEnemy}!` : `命中 -${dmgToEnemy}`;
+    if (!armed) {
+      feedbackTag = `${isCrit ? '暴击' : ''}侧撞 -${dmgToEnemy}`;
+      playerNote = `打方向贴上去侧撞${isCrit ? '（撞中要害!）' : ''}，挤出 ${dmgToEnemy} 伤。车上没装武器，开不了火，也打不出灼烧、感电。`;
+    }
     const statusTags = [];
-    if (run.installedUpgrades.includes('flamethrower')) { c.statuses.burn = Math.max(c.statuses.burn, 2); statusTags.push('灼烧'); }
-    if (run.installedUpgrades.includes('rail_cannon') || run.crew.some((m) => m.id === 'shenqiu')) { c.statuses.shock = Math.max(c.statuses.shock, 2); statusTags.push('感电'); }
-    playerNote = `主炮齐射${isCrit ? '（致命暴击!）' : ''}${extraDouble > 0 ? '（副炮连射!）' : ''}，命中 ${dmgToEnemy} 伤${vulnMult > 1 ? `（易伤×${vulnMult.toFixed(2)}）` : ''}${statusTags.length ? `［附加${statusTags.join('/')}］` : ''}！`;
+    if (armed && (run.installedUpgrades.includes('flamethrower') || ev.burnOnFire)) { c.statuses.burn = Math.max(c.statuses.burn, 2); statusTags.push('灼烧'); }
+    if ((armed && (run.installedUpgrades.includes('rail_cannon') || ev.shockOnFire)) || run.crew.some((m) => m.id === 'shenqiu')) { c.statuses.shock = Math.max(c.statuses.shock, 2); statusTags.push('感电'); }
+    if (armed) playerNote = `主炮齐射${isCrit ? '（致命暴击!）' : ''}${extraDouble > 0 ? '（副炮连射!）' : ''}，命中 ${dmgToEnemy} 伤${vulnMult > 1 ? `（易伤×${vulnMult.toFixed(2)}）` : ''}${statusTags.length ? `［附加${statusTags.join('/')}］` : ''}！`;
   }
 
   if (run.fingerId === 'karma_eye') odGain += 20;
+  if (odGain > 0 && ev.odBonus) odGain += ev.odBonus;
   if (run.fingerId === 'mech_overmind') {
     const turretBonus = Math.max(10, Math.round(baseStrike * 0.25));
     dmgToEnemy += turretBonus;
@@ -2451,7 +2528,7 @@ export function buyHighwayShopOffer(run, meta, shopId, offerId) {
   const offer = shop?.offers?.find((o) => o.id === offerId);
   if (!offer) return { ok: false, msg: '未找到该商路商品' };
   if (offer.oncePerRun && run.boughtShopOffers.includes(offer.id)) {
-    return { ok: false, msg: '该限量改装/情报本世已购买过' };
+    return { ok: false, msg: '该限量改装/情报本局已购买过' };
   }
 
   const finalCost = getHighwayOfferCost(run, meta, shopId, offer);
@@ -2722,6 +2799,7 @@ export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   run.evolved = false;
   run.evolvedBranch = null;
   run.t3Unlocked = false;
+  run.evoPath = [];
   run.hoursLeft = Math.max(0, run.hoursLeft - 18);
   run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
   const newStats = computeVehicleStats(run, meta);
@@ -2743,19 +2821,19 @@ export function buyOrUpgradeVehicle(run, meta, targetCarId) {
   return { ok: true, transitioned: false, msg };
 }
 
-// 严密限次变现（每世每项限 1 次，彻底封堵无限刷钱）
+// 严密限次变现（每局每项限 1 次，彻底封堵无限刷钱）
 export function executeCashOut(run, meta, cashOutId) {
   if (run.phase !== 'prep' || run.pendingEvent) return { ok: false, msg: '只能在灾变前银行正常时变现' };
   const opt = CASH_OUT_OPTIONS.find((c) => c.id === cashOutId);
   if (!opt) return { ok: false, msg: '无效变现渠道' };
-  if (run.usedCashOuts.includes(cashOutId)) return { ok: false, msg: '该渠道额度本世已全部套空！' };
+  if (run.usedCashOuts.includes(cashOutId)) return { ok: false, msg: '该渠道额度本局已全部套空！' };
 
   const gain = opt.gain + (opt.demoBonus && run.originId === 'demolition' ? opt.demoBonus : 0);
   run.usedCashOuts.push(cashOutId);
   run.cash += gain;
   run.hoursLeft = Math.max(0, run.hoursLeft - opt.hours);
   run.day = Math.min(7, 1 + Math.floor(Math.max(0, 168 - run.hoursLeft) / 24));
-  const msg = `完成【${opt.name}】，到账现金 +¥${gain.toLocaleString()}！（该渠道本世额度已用尽）`;
+  const msg = `完成【${opt.name}】，到账现金 +¥${gain.toLocaleString()}！（该渠道本局额度已用尽）`;
   run.lastResultText = msg;
   pushLog(run, `[前七天·余${run.hoursLeft}h] ${msg}`);
 
@@ -2764,14 +2842,14 @@ export function executeCashOut(run, meta, cashOutId) {
   return { ok: true, transitioned: false, msg };
 }
 
-// 防 SL 刷钱设计：存入本世离岸信托，必须真正熬进末日并完成结算才汇入 meta.vaultCash！
+// 防 SL 刷钱设计：存入本局离岸信托，必须真正熬进末日并完成结算才汇入 meta.vaultCash！
 export function depositCashToVault(run, meta, amount) {
   if (run.phase !== 'prep') return { ok: false, msg: '只能在灾变前银行正常时操作离岸信托' };
   const amt = Math.min(run.cash, Math.max(0, Math.floor(amount)));
   if (amt <= 0) return { ok: false, msg: '手头没有可存入的现金' };
   run.cash -= amt;
   run.pendingVaultDeposit = (run.pendingVaultDeposit || 0) + amt;
-  const msg = `已将 ¥${amt.toLocaleString()} 写入本世【跨世离岸信托】（累计托管 ¥${run.pendingVaultDeposit.toLocaleString()}），进入第 8 天末日并完成本世结算后将 100% 汇入下一世暗账！`;
+  const msg = `已将 ¥${amt.toLocaleString()} 写入本局【开局资金】（累计托管 ¥${run.pendingVaultDeposit.toLocaleString()}），进入第 8 天末日并完成本局结算后将 100% 汇入下一局开局资金！`;
   run.lastResultText = msg;
   pushLog(run, msg);
   return { ok: true, msg };
@@ -2813,7 +2891,7 @@ export function transitionToDay8(run, meta) {
   run.weatherId = 'blizzard_spike';
   run.nextWeatherId = 'clear_ice';
   offerRelicDraft(run);
-  // 未花完的余钱按 30% 自动转入本世托管信托（结算时一并汇入下世）
+  // 未花完的余钱按 30% 自动转入本局托管信托（结算时一并汇入下一局）
   if (run.cash > 0) {
     run.pendingVaultDeposit = (run.pendingVaultDeposit || 0) + Math.round(run.cash * 0.3);
   }
@@ -3137,6 +3215,7 @@ export function driveForward(run, meta, routeNode = null) {
   if (run.crew.some((c) => c.id === 'afei') && Math.random() < 0.25) run.goldLoot += 1;
   if ((stats.branchBonus?.goldBonus || 0) > 0 && Math.random() < 0.38) run.goldLoot += stats.branchBonus.goldBonus;
   if (run.carId === 'armored_van' && Math.random() < 0.22) run.goldLoot += 1;
+  if ((stats.evo?.goldChance || 0) > 0 && Math.random() < stats.evo.goldChance) run.goldLoot += 1;   // 进化树「金库」
 
   if (stats.dailyFood > 0) run.food += stats.dailyFood;
   if (stats.dailyScrap > 0) run.scrap += stats.dailyScrap;
@@ -3269,7 +3348,7 @@ function buildEndlessRingBoss(ring) {
     title: `【无尽极夜 · 第 ${ring} 环带霸主】极渊主宰体`,
     speaker: `深渊环带 ${ring} · ${1000 + ring * 250}km ｜ ${fac.name}`,
     banner: facId === 'mech' ? SCENE_ASSETS.monMech : facId === 'mutant' ? SCENE_ASSETS.monMutant : facId === 'eldritch' ? SCENE_ASSETS.monEldritch : SCENE_ASSETS.monBoss,
-    text: `赤道之外的极夜深渊没有终点！第 ${ring} 环带霸主率领灭世潮汐拦截在冻土裂谷中央（弱点：${fac.weaknessText}）。击败它可获得海量跨世蓝图积分与绝密黑盒！`,
+    text: `赤道之外的极夜深渊没有终点！第 ${ring} 环带霸主率领灭世潮汐拦截在冻土裂谷中央（弱点：${fac.weaknessText}）。击败它可获得海量蓝图积分与绝密黑盒！`,
     choices: [
       {
         label: `全火突破第 ${ring} 环带霸主！（基础战力 ${basePower}）`,
@@ -3287,7 +3366,7 @@ function buildEndlessRingBoss(ring) {
             s.fuel += 35;
             s.km += 30;
             if (helpers.grantBP) helpers.grantBP(4 + ring * 2);
-            return `${win.log}\n第 ${ring} 环带霸主灰飞烟灭！获得【跨世蓝图积分 +${4 + ring * 2}】、【绝密黑盒 +1】、黄金 +${6 + ring * 2}、芯片 +4、晶核 +4、柴油 +35L！`;
+            return `${win.log}\n第 ${ring} 环带霸主灰飞烟灭！获得【蓝图积分 +${4 + ring * 2}】、【绝密黑盒 +1】、黄金 +${6 + ring * 2}、芯片 +4、晶核 +4、柴油 +35L！`;
           }
           s.armor = Math.max(0, s.armor - win.dmg);
           return `${win.log}\n深渊霸主火力毁天灭地，车甲 -${win.dmg}，被迫暂退！`;
@@ -3438,7 +3517,7 @@ export function scavengeStop(run, meta) {
   } else if (roll < 0.78) {
     const goldGain = 2 + (meta?.heirlooms?.hl_gold_sense || 0) + (run.fingerId === 'appraiser' ? 1 : 0);
     run.goldLoot += goldGain;
-    msg = `在倒塌金店废墟下刨出 ${goldGain} 块黄金金条（黑匣子结算折算成下世买豪车资金！）。`;
+    msg = `在倒塌金店废墟下刨出 ${goldGain} 块黄金金条（黑匣子结算折算成下一局买豪车资金！）。`;
   } else if (roll < 0.90) {
     run.supplyKeys += 1;
     meta.supplyKeys += 1;
@@ -3749,7 +3828,7 @@ function resolveEndingDescriptor(run, victory, meta, legacyOnly = false) {
     return { id: 'end_ark_solo', title: '孤胆破冰 · 幸存者传奇', grade: 'A', desc: `第 ${run.day} 天，你靠着顽强意志与精准囤货熬过千公里风雪，成为第一批抵达赤道一号热能方舟的活传奇。${endlessNote}` };
   }
   if (run.morale <= 0) {
-    return { id: 'end_dead_mutiny', title: '众叛亲离 · 雪夜夺车惨案', grade: 'C', desc: `断粮与酷寒击穿了心理底线，车队在 ${run.km}km 处的风雪夜彻底崩溃。失去意识前，你死死按下黑匣子转世回传键……` };
+    return { id: 'end_dead_mutiny', title: '众叛亲离 · 雪夜夺车惨案', grade: 'C', desc: `断粮与酷寒击穿了心理底线，车队在 ${run.km}km 处的风雪夜彻底崩溃。失去意识前，你死死按下黑匣子回传键……` };
   }
   const z = getZoneForKm(run.km);
   const map = {
@@ -3760,7 +3839,7 @@ function resolveEndingDescriptor(run, victory, meta, legacyOnly = false) {
     z5_gate:  { id: 'end_dead_gate',   title: '咫尺天涯 · 倒在方舟灯火前', grade: 'A' },
   };
   const pick = map[z.id] || map.z1_city;
-  return { ...pick, desc: `第 ${run.day} 天，你的座驾在 ${z.name}（${run.km}km 处）彻底报废。零下极寒涌入车厢，但行车黑匣子已把本世全部托管信托与黄金凭证传回七天前！` };
+  return { ...pick, desc: `第 ${run.day} 天，你的座驾在 ${z.name}（${run.km}km 处）彻底报废。零下极寒涌入车厢，但行车黑匣子已把本局全部托管信托与黄金凭证传回七天前！` };
 }
 
 function finishRun(run, meta, victory) {
@@ -4149,7 +4228,7 @@ export function sendGlobalChatAction(run, meta, actionType) {
       run.intel.add(missing);
       if (!meta.intel.includes(missing)) meta.intel.push(missing);
       const codeNames = { bunker_0714: '0714军工防空洞密码', auction_scam: '酸雨黑市二楼拍卖托儿暗号', tower_9901: '9901血雾实验塔门禁密钥' };
-      replyText = `爽快！已私发绝密档案【${codeNames[missing]}】，永久写入你的跨世黑匣子！`;
+      replyText = `爽快！已私发绝密档案【${codeNames[missing]}】，永久写入你的黑匣子！`;
       toastMsg = `购得绝密黑匣情报【${codeNames[missing]}】！`;
     } else {
       run.techChips = (run.techChips || 0) + 1;
@@ -4248,7 +4327,7 @@ export function chooseNpcTopic(run, meta, npcId, topicId) {
   if (!conv) return { ok: false, msg: '无法联系该 NPC' };
   const tp = conv.topics.find((t) => t.id === topicId);
   if (!tp) return { ok: false, msg: '无效对话话题' };
-  if (tp.done) return { ok: false, msg: '本世已聊过该话题' };
+  if (tp.done) return { ok: false, msg: '本局已聊过该话题' };
   if (tp.reqFail) return { ok: false, msg: tp.reqFail };
 
   if (!Array.isArray(run.npcTopicsUsed)) run.npcTopicsUsed = [];
@@ -4312,7 +4391,7 @@ function applyDungeonRewardObj(run, meta, rw, mult = 1, bag = null) {
   if (rw.food) { const v = Math.round(rw.food * mult); run.food += v; addBag('口粮', v); notes.push(`口粮+${v}`); }
   if (rw.med) { const v = Math.max(1, Math.round(rw.med * mult)); run.med = (run.med || 0) + v; addBag('药品', v); notes.push(`药品+${v}`); }
   if (rw.goldLoot) { const v = Math.max(1, Math.round(rw.goldLoot * mult)); run.goldLoot += v; addBag('黄金', v); notes.push(`黄金+${v}`); }
-  if (rw.trustCash) { const v = Math.round(rw.trustCash * mult); meta.trustFund = (meta.trustFund || 0) + v; addBag('信托¥', v); notes.push(`跨世信托+¥${v.toLocaleString()}`); }
+  if (rw.trustCash) { const v = Math.round(rw.trustCash * mult); meta.trustFund = (meta.trustFund || 0) + v; addBag('信托¥', v); notes.push(`开局资金+¥${v.toLocaleString()}`); }
   if (rw.bioCrystals) { const v = Math.max(1, Math.round(rw.bioCrystals * mult)); run.bioCrystals = (run.bioCrystals || 0) + v; addBag('晶核', v); notes.push(`晶核+${v}`); }
   if (rw.techChips) { const v = Math.max(1, Math.round(rw.techChips * mult)); run.techChips = (run.techChips || 0) + v; addBag('芯片', v); notes.push(`芯片+${v}`); }
   if (rw.morale) { run.morale = Math.min(100, run.morale + rw.morale); notes.push(`士气+${rw.morale}`); }

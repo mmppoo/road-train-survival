@@ -103,7 +103,7 @@ export const BOARDS = [
     fmt: (v) => (v ? `${v} 天` : '未通关'),
   },
   {
-    id: 'career', name: '生涯里程', unit: '公里', desc: '所有转世加起来一共开了多少公里', higherBetter: true,
+    id: 'career', name: '生涯里程', unit: '公里', desc: '所有重来加起来一共开了多少公里', higherBetter: true,
     total: (d) => 5200 + 110 * d,
     score: (q, d) => Math.round(powerLaw(12000 + 3200 * Math.min(d, 600), q, 5200 + 110 * d, 0.42)),
     mine: (rk) => rk.careerKm,

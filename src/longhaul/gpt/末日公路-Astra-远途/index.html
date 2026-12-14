@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>末日公路 · 远途</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./route.css">
+</head>
+<body>
+<main id="game" aria-label="末日公路：远途，自动向前">
+ <div id="stage-screen"></div><div id="coast-layer" hidden></div><div id="screen-falloff" aria-hidden="true"></div>
+ <header id="hdr" class="overlay">
+   <div class="brand"><i aria-hidden="true"></i><div><span>末日公路</span><small>LONG HAUL / 远途</small></div></div>
+   <button id="route-toggle" class="button pill" type="button" aria-controls="route" aria-expanded="false"><span class="route-symbol" aria-hidden="true">⋯</span> 路线 <kbd>ESC</kbd></button>
+ </header>
+ <section id="route" role="region" aria-label="远途路线与路标" hidden>
+   <div class="eyebrow"><i></i> LONG HAUL · 1,620 KM</div>
+   <h2>远途路线</h2>
+   <p id="route-tip">选一段公路，或直接去某个路标。</p>
+   <nav id="chapters" aria-label="15 段公路"></nav>
+   <div class="jumpbar">
+     <label for="jump-km">本段公里</label><input id="jump-km" type="number" inputmode="decimal" step=".001" min="0" max="108" value="0">
+     <button id="jump" type="button" class="button">前往</button>
+   </div>
+   <div id="landmark-controls">
+     <button id="prev-mark" type="button" class="button">‹ 上一路标</button><button id="next-mark" type="button" class="button">下一路标 ›</button>
+   </div>
+   <button id="airspot" class="button" type="button" hidden><span class="spot-kicker">光影选点</span><span id="airspot-name"></span><span aria-hidden="true">→</span></button>
+   <section id="atlas-views" aria-label="本段取景" hidden><div class="atlas-views-title">本段取景<span>实骑入口</span></div><div id="atlas-view-list"></div></section>
+   <div class="route-links">
+     <a href="../预览-Astra/" target="_blank" rel="noopener">原版悬崖收藏 ↗</a>
+     <a href="../末日公路-Astra-精修/" target="_blank" rel="noopener">原六章精修 ↗</a>
+     <button id="share-position" type="button">复制当前位置</button><button id="reset" type="button">清空本机进度</button>
+   </div>
+ </section>
+ <section id="chapter-card" class="overlay" aria-live="polite">
+   <div id="chapter-id" class="eyebrow"></div>
+   <h1 id="chapter-title"></h1><p id="chapter-subtitle"></p>
+   <button id="waypoint-dismiss" type="button" aria-label="隐藏本次路标提示" hidden>×</button>
+ </section>
+ <div id="drive-controls" class="overlay" aria-label="触控驾驶">
+   <div class="steer"><button type="button" data-key="ArrowLeft" aria-label="左转">‹</button><button type="button" data-key="ArrowRight" aria-label="右转">›</button></div>
+   <div class="throttle"><button type="button" data-key="ArrowDown" aria-label="减速">−</button><button type="button" data-key="ArrowUp" aria-label="加速">＋</button></div>
+ </div>
+ <footer id="telemetry" class="overlay">
+   <div class="meter"><span class="eyebrow"><i></i> AUTO CRUISE</span><output id="speed" aria-live="off"><b>76</b><span>km/h</span></output></div>
+   <div class="progress-panel">
+    <div id="track" aria-label="在全线路上的位置"></div>
+    <div id="trip"><span id="chapter-distance"></span><span id="next-chapter"></span></div>
+   </div>
+   <div class="quick-controls">
+    <button id="scenic" class="button" type="button" aria-pressed="false">风景 <kbd>V</kbd></button>
+    <button id="pause" class="button" type="button" aria-pressed="false">暂停 <kbd>SPACE</kbd></button>
+   </div>
+ </footer>
+ <div id="pause-indicator" hidden>已暂停</div>
+ <section id="finish" class="overlay" hidden aria-label="远途终点">
+  <p class="eyebrow"><i></i> END OF THE LONG HAUL</p>
+  <h2>抵达最后一站</h2><p id="finish-miles"></p>
+  <button type="button" id="restart" class="button">回到起点 · 保留实骑记录</button>
+  <button type="button" id="finish-map" class="button">浏览路线</button>
+ </section>
+ <div id="curtain" class="cover" aria-hidden="true"></div>
+ <div id="loading" class="cover"><p class="eyebrow"><i></i> LONG HAUL TRANSMISSION</p><strong id="loading-text">寻找信号</strong></div>
+</main>
+<script type="module" src="./route-app.js"></script>
+</body>
+</html>

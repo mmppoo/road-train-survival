@@ -153,36 +153,36 @@ export const DUNGEONS_S6 = [
   {
     id: 'dng_53', sector: 's6', zoneReq: 1600, recommendedPower: 790, fuelEntry: 20, faction: 'eldritch',
     name: '第五环带 · 时间黑匣源点', short: '时间黑匣源点', banner: SCENE_ASSETS.crateBlackbox,
-    envEffect: '【时间回溯奇点】这里凝固着你前十次轮回的所有瞬间；持有【跨世黑匣坐标】或【拖拽挂钩】可从时间裂缝里钓出历代遗产',
-    storyLink: '揭晓黑匣跨世轮回终极真相的深渊团本 · 直面另一个自己',
+    envEffect: '【时间回溯奇点】这里凝固着你前十次重来的所有瞬间；持有【黑匣坐标】或【拖拽挂钩】可从时间裂缝里钓出历代遗产',
+    storyLink: '揭晓黑匣黑匣循环终极真相的深渊团本 · 直面另一个自己',
     dropSummary: '绝密黑盒×3 / 28蓝图 / 永久全属性强化 / 180钻',
     clearReward: { blackboxKeys: 3, bp: 28, permAttack: 16, permArmor: 40, diamonds: 180 },
     rooms: [
       {
         title: '时隙回廊 · 前七天记忆碎片厅',
         banner: SCENE_ASSETS.crateBlackbox,
-        desc: '纯白空间悬浮着无数发光的记忆冰镜：有你前世惨死在加油站的画面，也有你在五金店抢货、和老周通宵焊车的每一帧！',
+        desc: '纯白空间悬浮着无数发光的记忆冰镜：有你上一次惨死在加油站的画面，也有你在五金店抢货、和老周通宵焊车的每一帧！',
         choices: [
-          { label: '【轮回坐标联动】伸手触碰属于第零次轮回的暗金冰镜，直接收割前世封存的跨世绝密黑盒与信托！', tag: '需轮回密室坐标 · 零伤+黑盒×2+信托¥8万', kind: 'loot', reqFlag: 'loop_vault_coord', reward: { blackboxKeys: 2, trustCash: 80000, morale: 20 }, armorDmg: 0 },
+          { label: '【循环坐标联动】伸手触碰属于第零次循环的暗金冰镜，直接收割上一次封存的绝密黑盒与信托！', tag: '需循环密室坐标 · 零伤+黑盒×2+信托¥8万', kind: 'loot', reqFlag: 'loop_vault_coord', reward: { blackboxKeys: 2, trustCash: 80000, morale: 20 }, armorDmg: 0 },
           { label: '【挂钩联动】抛出【重型拖拽挂钩】从时空裂缝里拽回一台历代沉没的军工补给箱', tag: '需拖拽挂钩 · 零伤+芯片×6+晶核×6', kind: 'loot', reqUpgrade: 'hitch', reward: { techChips: 6, bioCrystals: 6 }, armorDmg: 0 },
           { label: '平复心境吸收四周漂浮的战斗经验残影，永久精进车队攻防', tag: '吸收记忆 · 零伤+永久战力+8+护甲上限+20', kind: 'loot', reward: { permAttack: 8, permArmor: 20 }, armorDmg: 0 },
         ],
       },
       {
-        title: '因果分岔口 · 历代败北轮回影',
+        title: '因果分岔口 · 历代败北循环影',
         banner: SCENE_ASSETS.monEldritch,
-        desc: '三辆在过去轮回里因缺油、失温、被背叛而未能走到终点的【败北时间线执念车队】从裂隙驶出，怨毒地质问你凭什么能活到现在！',
+        desc: '三辆在过去循环里因缺油、失温、被背叛而未能走到终点的【败北时间线执念车队】从裂隙驶出，怨毒地质问你凭什么能活到现在！',
         choices: [
-          { label: '用这一世百折不挠的火力正面击败过去的软弱，斩断「败北时间线执念车队」！', tag: '深渊精英(775战) · 爆黑盒×1+晶核×6+芯片×5', kind: 'combat', enemyName: '败北时间线执念车队', faction: 'eldritch', power: 775, isBoss: false, reward: { blackboxKeys: 1, bioCrystals: 6, techChips: 5 } },
+          { label: '用这一次百折不挠的火力正面击败过去的软弱，斩断「败北时间线执念车队」！', tag: '深渊精英(775战) · 爆黑盒×1+晶核×6+芯片×5', kind: 'combat', enemyName: '败北时间线执念车队', faction: 'eldritch', power: 775, isBoss: false, reward: { blackboxKeys: 1, bioCrystals: 6, techChips: 5 } },
           { label: '拉响鸣笛向过去的自己道别并切入因果主轨，零伤迈向源点', tag: '直面因果 · 零伤+士气+20+黑盒×1', kind: 'loot', reward: { morale: 20, blackboxKeys: 1 }, armorDmg: 0 },
         ],
       },
       {
         title: '黑匣奇点核心 · 镜面审判之座',
         banner: SCENE_ASSETS.monEldritch,
-        desc: '一个与你拥有一模一样座驾、一样伤疤、一样冷峻眼神的存在缓缓走出镜海——【轮回观测者 · 镜面之你】低语：“赢过我，你才真正跳出轮回！”',
+        desc: '一个与你拥有一模一样座驾、一样伤疤、一样冷峻眼神的存在缓缓走出镜海——【循环观测者 · 镜面之你】低语：“赢过我，你才真正跳出循环！”',
         choices: [
-          { label: '超越极限与过去的宿命，全力击溃「轮回观测者 · 镜面之你」！', tag: '深渊 Boss(855战) · 180钻+3黑盒+28蓝图', kind: 'combat', enemyName: '轮回观测者 · 镜面之你', faction: 'eldritch', power: 855, isBoss: true, reward: { blackboxKeys: 2, goldLoot: 8, techChips: 6 } },
+          { label: '超越极限与过去的宿命，全力击溃「循环观测者 · 镜面之你」！', tag: '深渊 Boss(855战) · 180钻+3黑盒+28蓝图', kind: 'combat', enemyName: '循环观测者 · 镜面之你', faction: 'eldritch', power: 855, isBoss: true, reward: { blackboxKeys: 2, goldLoot: 8, techChips: 6 } },
         ],
       },
     ],

@@ -9,7 +9,7 @@ function addRep(s, factionId, delta) {
 }
 
 // ==========================================
-// 故事链调度器：根据里程、世界状态标记、车组专家与跨世次数，精准触发下一幕连贯剧情
+// 故事链调度器：根据里程、世界状态标记、车组专家与局数，精准触发下一幕连贯剧情
 // ==========================================
 export function getNextStoryArcEvent(run, meta) {
   const wf = run.worldFlags || {};
@@ -66,7 +66,7 @@ export function getNextStoryArcEvent(run, meta) {
     return buildFactionStage3(run);
   }
 
-  // 6) 轮回长链 F：跨世黑匣遗产密室（2 幕，第 2 世及以上触发！）
+  // 6) 循环长链 F：黑匣遗产密室（2 幕，第 2 世及以上触发！）
   if ((meta?.runs || 0) >= 1) {
     if ((ap.arc_loop || 0) < 1 && km >= 210) {
       return buildLoopStage1(meta);
@@ -215,7 +215,7 @@ function buildMeteorStage3(run) {
           s.blackboxKeys += 1;
           addRep(s, 'military', 25);
           addRep(s, 'survivor', 20);
-          return '高塔主控屏全线变绿！你下载了全部气象武器铁证，并将高空轨道微波束绑定到车载雷达！【主线 3/4 封神】本世永久战力 +55、【绝密黑盒 +1】、军工与幸存者声望大涨！（注意：幕后黑手必会在第五战区截杀你！）';
+          return '高塔主控屏全线变绿！你下载了全部气象武器铁证，并将高空轨道微波束绑定到车载雷达！【主线 3/4 封神】本局永久战力 +55、【绝密黑盒 +1】、军工与幸存者声望大涨！（注意：幕后黑手必会在第五战区截杀你！）';
         },
       }] : []),
       {
@@ -415,7 +415,7 @@ function buildGrudgeStage3(run) {
           s.goldLoot += 5;
           s.supplyKeys += 2;
           s.morale = 100;
-          return '轰隆巨响震碎酸雨云层！周豪车队还没来得及还手就被自家油库掀翻！你收编全部战利品，前世今生恩怨一笔勾销！【复仇链 3/3 完结】柴油 +52L、黄金 +5、空投钥匙 +2！';
+          return '轰隆巨响震碎酸雨云层！周豪车队还没来得及还手就被自家油库掀翻！你收编全部战利品，新仇旧账一笔勾销！【复仇链 3/3 完结】柴油 +52L、黄金 +5、空投钥匙 +2！';
         },
       },
     ] : [
@@ -676,7 +676,7 @@ function buildFactionStage2() {
           s.goldLoot += 5;
           s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + 40000;
           s.fuel += 30;
-          return '商盟直接签发跨世离岸黄金信托凭证！【势力 2/3 完成】商盟声望 +32、托管信托 +¥40,000、黄金 +5、柴油 +30L！';
+          return '商盟直接签发开局资金黄金信托凭证！【势力 2/3 完成】商盟声望 +32、托管信托 +¥40,000、黄金 +5、柴油 +30L！';
         },
       },
       {
@@ -734,28 +734,28 @@ function buildFactionStage3(run) {
 }
 
 // ==========================================
-// 故事链 F：跨世黑匣遗产密室（2 幕 · 第 2 世及以上触发！）
+// 故事链 F：黑匣遗产密室（2 幕 · 第 2 世及以上触发！）
 // ==========================================
 function buildLoopStage1(meta) {
   return {
     id: 'arc_loop_s1',
     isStoryArc: true,
     arcId: 'arc_loop',
-    title: `【跨世轮回 1/2】第 ${meta.runs + 1} 世黑匣共鸣 · 前世暗记`,
+    title: `【黑匣循环 1/2】第 ${meta.runs + 1} 局黑匣共鸣 · 上一次暗记`,
     speaker: '第二战区 · 桥墩内侧熟悉的刻痕',
     banner: SCENE_ASSETS.crateBlackbox,
-    text: `车载黑匣子忽然发出尖锐滴鸣！你在跨江大桥涵洞里看到一行歪歪扭扭、却完全属于你自己笔迹的铁钉刻字：“给下一世的我：血雾 610km 处红砖水塔下，我藏了最后的家当。”`,
+    text: `车载黑匣子忽然发出尖锐滴鸣！你在跨江大桥涵洞里看到一行歪歪扭扭、却完全属于你自己笔迹的铁钉刻字：“给下一局的我：血雾 610km 处红砖水塔下，我藏了最后的家当。”`,
     choices: [
       {
         label: '将坐标锁定进导航系统，顺手挖走涵洞里留的应急备油',
-        tag: '开启 610km 前世密室',
+        tag: '开启 610km 上一次密室',
         effect: (s) => {
           s.worldFlags.loop_vault_coord = true;
           s.arcProgress.arc_loop = 1;
           s.fuel += 22;
           s.goldLoot += 2;
           s.morale = Math.min(100, s.morale + 12);
-          return '导航已永久标亮 610km 红砖水塔密室坐标！这一世你绝不会重蹈覆辙。柴油 +22L，黄金 +2！';
+          return '导航已永久标亮 610km 红砖水塔密室坐标！这一次你绝不会重蹈覆辙。柴油 +22L，黄金 +2！';
         },
       },
     ],
@@ -767,14 +767,14 @@ function buildLoopStage2(run, meta) {
     id: 'arc_loop_s2',
     isStoryArc: true,
     arcId: 'arc_loop',
-    title: `【跨世轮回 2/2】开启第 ${meta.runs} 世自己留下的应急金库`,
+    title: `【黑匣循环 2/2】开启第 ${meta.runs} 局自己留下的应急金库`,
     speaker: `第四战区 610km · 红砖水塔地窖（当前灾变 ${run.ascension || 0} 级）`,
     banner: SCENE_ASSETS.evGold,
-    text: `按前世留下的坐标掀开积雪铁板，地窖里整整齐齐码着防水箱！箱盖上贴着前世留的字条：“既然走到了第 ${meta.runs + 1} 世，拿着这些芯片和晶核直接冲穿赤道方舟吧——这车，咱们改定了！”`,
+    text: `按上一次留下的坐标掀开积雪铁板，地窖里整整齐齐码着防水箱！箱盖上贴着上一次留的字条：“既然走到了第 ${meta.runs + 1} 局，拿着这些芯片和晶核直接冲穿赤道方舟吧——这车，咱们改定了！”`,
     choices: [
       {
-        label: '收下前世自己的全部遗赠，全油门冲向终局！',
-        tag: '跨世丰厚遗赠',
+        label: '收下上一次的自己的全部遗赠，全油门冲向终局！',
+        tag: '丰厚遗赠',
         effect: (s) => {
           s.arcProgress.arc_loop = 2;
           s.fuel += 42;
@@ -784,7 +784,7 @@ function buildLoopStage2(run, meta) {
           s.supplyKeys += 1;
           s.goldLoot += 4;
           s.morale = 100;
-          return '跨世接力完成！获得前世应急储备：柴油 +42L、废铁 +50、军工芯片 +2、变异晶核 +2、黄金 +4、空投钥匙 +1！';
+          return '接力完成！获得上一次应急储备：柴油 +42L、废铁 +50、军工芯片 +2、变异晶核 +2、黄金 +4、空投钥匙 +1！';
         },
       },
     ],
@@ -1005,7 +1005,7 @@ function buildSmugglerStage2(run) {
           s.intel.add('auction_scam');
           s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + 35000;
           addRep(s, 'syndicate', 20);
-          return '鸦爷直接替你往跨世离岸信托打了 ¥35,000，并送出 4 块金条与血雾暗网金库密码！【暗网 2/3 完美完成】托管信托 +¥35,000、黄金 +4、永久解锁拍卖托儿情报！';
+          return '鸦爷直接替你往开局资金打了 ¥35,000，并送出 4 块金条与血雾暗网金库密码！【暗网 2/3 完美完成】托管信托 +¥35,000、黄金 +4、永久解锁拍卖托儿情报！';
         },
       },
     ],
@@ -1018,7 +1018,7 @@ function buildSmugglerStage3(run) {
     id: 'arc_smuggler_s3',
     isStoryArc: true,
     arcId: 'arc_smuggler',
-    title: '【暗网终幕 3/3】血雾冰窖 · 启封跨世暗网储备金库',
+    title: '【暗网终幕 3/3】血雾冰窖 · 启封暗网储备金库',
     speaker: '第四战区 725km · 极密地下走私库',
     banner: SCENE_ASSETS.evGold,
     text: hasVault
@@ -1026,7 +1026,7 @@ function buildSmugglerStage3(run) {
       : '你在血雾边缘撞见了鸦爷废弃的旧走私点，虽然主金库锁着，外围仍留着不少应急柴油与废铁。',
     choices: [
       {
-        label: hasVault ? '满载搬空暗网储备金库，顺手写入下世信托暗账！' : '搜刮外围走私物资继续南下',
+        label: hasVault ? '满载搬空暗网储备金库，顺手写入开局资金！' : '搜刮外围走私物资继续南下',
         tag: hasVault ? '暗网终幕暴富 · 黑盒+1 黄金+6' : '外围补给 · 柴油+20L 废铁+28',
         effect: (s) => {
           s.arcProgress.arc_smuggler = 3;
@@ -1036,7 +1036,7 @@ function buildSmugglerStage3(run) {
             s.blackboxKeys += 1;
             s.fuel += 30;
             s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + 45000;
-            return '跨世暗网金库洗劫一空！【暗网契约 3/3 完结】绝密黑盒 +1、黄金 +6、柴油 +30L、下世托管信托 +¥45,000！';
+            return '暗网金库洗劫一空！【暗网契约 3/3 完结】绝密黑盒 +1、黄金 +6、柴油 +30L、下一局托管信托 +¥45,000！';
           }
           s.fuel += 20;
           s.scrap += 28;

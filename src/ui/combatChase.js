@@ -101,8 +101,8 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
   const eShield = new THREE.Mesh(shield.geometry, eShieldMat);
   eShield.visible = false; eShield.frustumCulled = false; scene.add(eShield);
 
-  // —— 劫匪改装皮卡（代码建模） ——
-  function buildBuggy(boss) {
+  // —— 劫匪改装皮卡（代码建模，精模加载失败时才用） ——
+  function buildBuggyBoxy(boss) {
     const g = new THREE.Group();
     const std = (o) => new THREE.MeshStandardMaterial(o);
     const rust = std({ color: '#5a3b2b', roughness: 0.78, metalness: 0.45 });
@@ -177,6 +177,94 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
     return { g, wheels, gun, flag, fire, barrelTop: oilDrum, mats, deck: 1.02 * (boss ? 1.22 : 1) };
   }
 
+  // —— 劫匪改装车：用五菱精模做底子，焊上侧装甲、车头铲、车顶机枪塔（都是 Blender 建的改装件精模），整车做旧 ——
+  // 和玩家自己的车同一套模型、同一种材质，放在原画面里不再是一堆方块拼起来的样子。
+  let vanSrc = null, vanLoading = null, weatherFn = null;
+  function loadRaiderVan() {
+    if (vanLoading) return vanLoading;
+    const base = new URL('../../assets/models/', import.meta.url).href;
+    vanLoading = Promise.all([import('../../vendor/three/addons/loaders/GLTFLoader.js'), import('./weathering.js?v=136')]).then(([{ GLTFLoader }, W]) => {
+      weatherFn = W.weatherMaterial;
+      const L = new GLTFLoader();
+      const get = (u) => new Promise((res, rej) => L.load(base + u, (g) => res(g.scene), undefined, rej));
+      return Promise.all([get('wuling/model.glb'), get('mods/mod_armor/model.glb'), get('mods/mod_plow/model.glb'), get('mods/mod_turret/model.glb')]);
+    }).then(([van, armor, plow, turret]) => { vanSrc = { van, armor, plow, turret }; }).catch((e) => { console.warn('劫匪车精模加载失败，退回简模：', e); });
+    return vanLoading;
+  }
+  function snowTop(m) {
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev?.call(m, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnN;varying vec3 vSnP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnN = normalize(mat3(modelMatrix) * objectNormal); vSnP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnN;varying vec3 vSnP;')
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        { float up = smoothstep(0.62, 0.9, vSnN.y);
+          float brk = fract(sin(dot(floor(vSnP.xz * 9.0), vec2(12.9898, 78.233))) * 43758.5453);
+          float sn = up * smoothstep(0.25, 0.6, brk * 0.6 + 0.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.95), sn * 0.9);
+          roughnessFactor = mix(roughnessFactor, 0.95, sn); }`);
+    };
+    m.customProgramCacheKey = () => 'raiderVanSnow';
+  }
+  function buildBuggy(boss) {
+    if (!vanSrc) return buildBuggyBoxy(boss);
+    const g = new THREE.Group();
+    const mats = [];
+    // 做旧：车漆压暗成锈褐、哑光；玻璃不动
+    const grime = (root, tint) => root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      const src = Array.isArray(o.material) ? o.material : [o.material];
+      const out = src.map((m) => {
+        const c = m.clone();
+        const glass = (m.name || '').toLowerCase().includes('glass') || m.transparent || (m.metalness > 0.6 && m.roughness < 0.2);
+        if (!glass && c.color) {
+          c.color.multiply(tint); c.roughness = Math.min(1, (c.roughness ?? 0.6) + 0.22);
+          // 和路肩废车同一套做旧：脏污、褪色、锈斑；朝上的面积一层雪
+          weatherFn?.(c, { grime: 0.62, rust: 0.55, scale: 2.6, seed: 4.2 });
+          snowTop(c);
+        }
+        mats.push(c);
+        return c;
+      });
+      o.material = Array.isArray(o.material) ? out : out[0];
+    });
+    const van = vanSrc.van.clone(true);
+    grime(van, new THREE.Color(0.47, 0.38, 0.31));
+    van.rotation.y = Math.PI;                 // 精模车头朝 +Z，转过来朝前（-Z）
+    g.add(van);
+    const W = 2.02 * 0.86, H = 1.98, Lc = 4.4;
+    const wheels = [];
+    van.traverse((o) => { if (/^wheel_/.test(o.name)) wheels.push(o); });
+    // 车头铲：按车宽放大，高度压低
+    const plow = vanSrc.plow.clone(true);
+    grime(plow, new THREE.Color(0.75, 0.7, 0.66));
+    const kp = (W * 1.08) / 1.1;
+    plow.position.set(0, 0.06, -Lc / 2 + 0.02);
+    plow.rotation.y = Math.PI / 2;
+    plow.scale.set(kp, Math.min(kp, (H * 0.3) / 0.53), kp);
+    g.add(plow);
+    // 车顶机枪塔：转台朝玩家那一侧（模型 +x 是枪口）
+    const gun = new THREE.Group();
+    gun.position.set(0, H - 0.04, -0.35);
+    const tur = vanSrc.turret.clone(true);
+    grime(tur, new THREE.Color(0.8, 0.78, 0.74));
+    tur.scale.setScalar(1.05);
+    tur.position.x = -0.25;
+    gun.add(tur);
+    g.add(gun);
+    // 车尾一面破旗
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.5, 6), new THREE.MeshStandardMaterial({ color: '#2a2b2e', roughness: 0.6, metalness: 0.5 }));
+    pole.position.set(-W / 2 + 0.12, H + 0.7, Lc / 2 - 0.35); pole.castShadow = true; g.add(pole); mats.push(pole.material);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42, 6, 2), new THREE.MeshStandardMaterial({ color: '#6e1a13', roughness: 0.92, side: THREE.DoubleSide }));
+    flag.position.set(-W / 2 + 0.12, H + 1.22, Lc / 2 - 0.35 + 0.36); flag.rotation.y = Math.PI / 2; g.add(flag); mats.push(flag.material);
+    const fire = { intensity: 0 };                       // 没有烧油桶：不再往画面里塞一盏过曝的火光
+    const barrelTop = new THREE.Object3D(); barrelTop.position.set(0, H, Lc / 2 - 0.4); g.add(barrelTop);
+    if (boss) g.scale.setScalar(1.22);
+    return { g, wheels, gun, flag, fire, barrelTop, mats, deck: (H - 0.03) * (boss ? 1.22 : 1), van: true };
+  }
+
   // —— 按敌人名字挑模型 ——
   function kindsFor(c) {
     const n = c.name || '';
@@ -199,7 +287,7 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
   function build(c) {
     const seq = ++buildSeq;
     const kinds = kindsFor(c);
-    load().then(() => C?.preloadCreatures?.(kinds)).then(() => {
+    load().then(() => Promise.all([C?.preloadCreatures?.(kinds), c.faction === 'human' ? loadRaiderVan() : null])).then(() => {
       if (seq !== buildSeq || !cfg || !C) return;
       clearActors();
       kinds.forEach((kind, i) => {
@@ -209,7 +297,9 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
         if (c.faction === 'human' && kind === 'raider') {
           a.buggy = buildBuggy(c.isBoss);
           g.add(a.buggy.g);
-          api.group.position.set(0.15, a.buggy.deck, 1.25 * (c.isBoss ? 1.22 : 1));
+          // 精模面包车：劫匪从车顶天窗探出半身，站在机枪塔后面；简模皮卡：站在车斗里
+          if (a.buggy.van) api.group.position.set(0, a.buggy.deck - 0.95 * (c.isBoss ? 1.22 : 1), 0.55 * (c.isBoss ? 1.22 : 1));
+          else api.group.position.set(0.15, a.buggy.deck, 1.25 * (c.isBoss ? 1.22 : 1));
           api.group.rotation.y = -Math.PI / 2 * side;     // 劫匪侧身朝着你的车
           a.state = 'idle';
         } else {
@@ -278,6 +368,11 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
       case 'ram':
         at(0, () => { nudgeOut = side; });
         at(0.24, () => { const p = carPoint(0.9, -0.2); p.x += side * 1.4; burst(p, '#ffa040', 40, 6, 2.5, 0.45); flashAt(p, '#ffb060', 60); pushX = side * 1.6; for (const x of actors) setState(x, 'hit'); shakeOut = Math.max(shakeOut, 0.8); });
+        break;
+      case 'swipe':
+        // 没有车载武器：打方向贴过去，用车身蹭撞，火花小一些、把对方挤开一点
+        at(0, () => { nudgeOut = side * 0.7; });
+        at(0.22, () => { const p = carPoint(0.7, -0.1); p.x += side * 1.2; burst(p, '#ffb050', 22, 4, 1.8, 0.4); flashAt(p, '#ffb060', 30); pushX = side * 0.9; for (const x of actors) setState(x, 'hit'); shakeOut = Math.max(shakeOut, 0.45); });
         break;
       case 'item': {
         // 抛一个燃烧瓶 / 冰霜雷：画一道弧线砸过去
@@ -367,14 +462,14 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
       if (a.buggy) {
         const B = a.buggy;
         a.g.rotation.set(Math.sin(clock * 9) * 0.008, 0, Math.sin(clock * 1.7) * 0.02 + pushX * -0.03);   // 皮卡模型本身车头就朝 -Z
-        for (const w of B.wheels) w.rotation.x -= speed * dt / 0.5;
+        for (const w of B.wheels) w.rotation.x -= (B.van ? -1 : 1) * speed * dt / (B.van ? 0.355 : 0.5);
         B.gun.rotation.y = side > 0 ? Math.PI : 0;     // 枪口朝玩家
         const pos = B.flag.geometry.attributes.position;
         for (let v = 0; v < pos.count; v++) { const x0 = pos.getX(v); pos.setZ(v, Math.sin(clock * 9 + x0 * 6) * 0.08 * (x0 + 0.35)); }
         pos.needsUpdate = true;
         a.api.update(dt, clock, a.state === 'walk' ? 'idle' : a.state, a.st);
-        B.fire.intensity = 7 + Math.sin(clock * 23) * 1.5 + Math.sin(clock * 37) * 1.2;
-        if (Math.random() < dt * 18) { const bp = B.barrelTop.getWorldPosition(new THREE.Vector3()); bp.y += 0.35; burst(bp, Math.random() < 0.6 ? '#ff7a1a' : '#ffc060', 1, 0.3, 1.6, 0.45); }
+        if (!B.van) B.fire.intensity = 7 + Math.sin(clock * 23) * 1.5 + Math.sin(clock * 37) * 1.2;
+        if (!B.van && Math.random() < dt * 18) { const bp = B.barrelTop.getWorldPosition(new THREE.Vector3()); bp.y += 0.35; burst(bp, Math.random() < 0.6 ? '#ff7a1a' : '#ffc060', 1, 0.3, 1.6, 0.45); }
         if (cfg && cfg.hpPct < 35 && Math.random() < dt * 14) burst(P(a.x, 1.35, a.relZ - 1.4), '#ff7a2a', 2, 0.5, 2.2, 0.6);
       } else {
         // 跑动：动作速度跟着车速走，不然看着像在冰上滑
@@ -453,6 +548,7 @@ export function createCombatChase(THREE, { scene, ROAD_HALF }) {
 
   return {
     set, beat, update,
+    mainGroup: () => main()?.g || null,
     active: () => !!cfg || !!dying,
     anchor: () => (main() ? enemyCenter().add(new THREE.Vector3(0, 1.1, 0)) : null),   // 敌人头顶（飘伤害数字用）
     state: () => ({ cfg, actors: actors.map((a) => ({ kind: a.kind, state: a.state, x: +a.x.toFixed(2), z: +a.relZ.toFixed(2) })), dying: !!dying, side }),

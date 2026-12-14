@@ -239,7 +239,8 @@ export async function createRoadScene3D(container, hooks = {}) {
   }
   const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 600;
   // 手机屏小、像素密：清晰度封顶 1.75 倍，省下约四分之一的像素填充，肉眼几乎看不出
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2));
+  // hooks.fullRes：远途画面接入后，原画面也按设备原生像素出图，不再封顶
+  renderer.setPixelRatio(hooks.fullRes ? Math.min(window.devicePixelRatio || 1, 3) : Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
@@ -1959,7 +1960,24 @@ export async function createRoadScene3D(container, hooks = {}) {
     const builtin = new Set(MODEL_BUILTIN[modelId] || []);
     const ups = (run?.installedUpgrades || []).filter((u) => MOD_SPEC[u] && !builtin.has(u));
     if (ups.includes('plow') && ups.includes('bumper')) ups.splice(ups.indexOf('bumper'), 1); // 撞角和防撞梁都装了只显示撞角
-    if (!ups.length || v.two) return;
+    if (!ups.length) return;
+    // 两轮车：只装车载武器（买了才能在车战里开火），缩小了架在后货架上；其余改装件两轮车上不显示
+    if (v.two) {
+      const guns = ups.filter((u) => ['turret', 'flamethrower', 'rail_cannon'].includes(u));
+      if (!guns.length) return;
+      const mg2 = new THREE.Group();
+      v.modGroup = mg2; v.group.add(mg2);
+      const mine2 = v;
+      guns.slice(0, 1).forEach((u) => fetchMod(MOD_SPEC[u].file).then((src) => {
+        if (vehicle !== mine2 || mine2.modGroup !== mg2) return;
+        const o = src.clone();
+        o.position.set(0, 0.8, dims.L * 0.36);
+        o.rotation.y = Math.PI / 2;
+        o.scale.setScalar(u === 'turret' ? 0.6 : 0.7);
+        mg2.add(o);
+      }).catch(() => {}));
+      return;
+    }
     const mg = new THREE.Group();
     v.modGroup = mg;
     v.group.add(mg);
@@ -1984,7 +2002,14 @@ export async function createRoadScene3D(container, hooks = {}) {
           const [u0, u1] = builtin.has('turret') ? [0.62, 0.9] : [0.18, 0.82];
           const zf = -L / 2 + L * (u0 + (u1 - u0) * (n === 1 ? 0.4 : i / (n - 1)));
           const k = Math.max(0.45, Math.min(1.4, (W * spec.w) / 0.84));
-          place(src.clone(), 0, H - 0.02, zf, fwd, k, k, k);
+          const o = src.clone();
+          place(o, 0, H - 0.02, zf, fwd, k, k, k);
+          // 只修位置、不改模型和大小：炮塔模型的原点在炮尾、炮身往前伸，原来整件悬在前挡风前面的半空里。
+          // 量出它的前后范围，往后挪到不超出车顶前沿（精模车顶前沿约在车长 40% 处）
+          const probe = src.clone(); probe.rotation.y = fwd; probe.scale.set(k, k, k); probe.updateMatrixWorld(true);
+          const bb = new THREE.Box3().setFromObject(probe);
+          const roofFront = -L / 2 + L * (modelId ? 0.4 : 0.2);
+          if (zf + bb.min.z < roofFront) o.position.z += roofFront - (zf + bb.min.z);
         } else if (spec.at === 'roofSide') {
           place(src.clone(), W * 0.32, H - 0.02, L * 0.3, fwd, 1, 1, 1);
         } else if (spec.at === 'front') {
@@ -2364,7 +2389,7 @@ export async function createRoadScene3D(container, hooks = {}) {
     camera.updateProjectionMatrix();
   }
   // 画质自动档：连续几秒掉到二十几帧，就一级级往下降（清晰度 → 关辉光 → 关后期），不往回升，免得来回抖
-  const basePR = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2);
+  const basePR = hooks.fullRes ? Math.min(window.devicePixelRatio || 1, 3) : Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2);
   const qual = { level: 0, avg: 1 / 60, t: 0 };
   function applyQuality() {
     const pr = [basePR, Math.min(basePR, 1.35), Math.min(basePR, 1.1), Math.min(basePR, 0.9)][qual.level];
@@ -2376,6 +2401,7 @@ export async function createRoadScene3D(container, hooks = {}) {
   function watchQuality(dt) {
     if (dt <= 0 || dt > 0.2) return;            // 切后台回来的大间隔不算
     if (typeof window !== 'undefined' && window.__noAutoQuality) return;   // 检查页截图时固定最高画质
+    if (hooks.fullRes) return;   // 清晰度拉满：卡了也不降分辨率
     qual.avg = qual.avg * 0.96 + dt * 0.04;
     qual.t += dt;
     if (qual.t > 4 && qual.avg > 0.038 && qual.level < 3) { qual.level += 1; qual.t = 0; qual.avg = 1 / 40; applyQuality(); }
@@ -3099,7 +3125,7 @@ export async function createRoadScene3D(container, hooks = {}) {
       // 按深度算的拖影：世界往镜头流的速度 = 车速；座驾、挂车、围巾不拖影；停车、看摊、打架时关掉
       const roots = [vg, daylight.scarf];
       for (const t of vehicle.trailers) roots.push(t.group);
-      postFx.setMotion?.(stage.isActive() ? 0 : speedMs * (1 + boostAmt * 0.4), roots, qual.level < 2);
+      postFx.setMotion?.(stage.isActive() ? 0 : speedMs * (1 + boostAmt * 0.4), roots, qual.level < 2 && !hooks.fullRes);   // 清晰度拉满时不加拖影
       postFx.render(dt, time);
     } else renderer.render(scene, camera);
     watchQuality(dt);
@@ -3137,6 +3163,8 @@ export async function createRoadScene3D(container, hooks = {}) {
     preload(runOrId) { const id = typeof runOrId === 'string' ? runOrId : vehicleModelId(runOrId); const p = id ? fetchVehicleModel(id) : null; if (p) p.catch(() => {}); },
     resetForLeg() { signal?.resetForLeg(); if (!signal?.legPlanned?.()) horror?.resetForLeg(); else horror?.clear(); pickupCooldown = rand(1.2, 2.2); hazardCooldown = rand(2.2, 3); slowTimer = 0; slideTimer = 0; throttle = 0; steerTarget = 1.7; }, // 发车后先回到右侧车道
     getPaceFactor: () => paceFactor,
+    // 远途画面接管时原画面不画，车也要先造好（精模、改装件），给远途画面复制用
+    ensureVehicle(run) { if (run) ensureVehicle(run); return vehicle; },
     isOffroad: () => offroad > 0.5,
     // 检查页用：拿到场景、镜头和当前车辆，从别的角度看车
     // 出错后的保底：关后期、关投影、最低清晰度

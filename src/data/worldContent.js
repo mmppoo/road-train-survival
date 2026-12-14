@@ -12,7 +12,7 @@ export const WORLD_CHRONICLE = [
     title: '北极冷核异动与「赤道方舟」密令',
     tempTag: '16℃ → 4℃',
     broadcast: '【国家气象台蓝色预警】受罕见北极极涡南下影响，未来一周我国北方将出现历史级强降温，请市民备好保暖衣物。',
-    secretArchive: '绝密背景：真正的元凶并非自然寒潮，而是极地高空「北极冷核计划」实验失控。极少数权贵已在南方赤道带秘密建成「一号热能方舟」，并封锁了真实降温曲线。只有带着上一世黑匣子记忆重生的你，知道第 8 天零点电网将彻底冻崩。',
+    secretArchive: '绝密背景：真正的元凶并非自然寒潮，而是极地高空「北极冷核计划」实验失控。极少数权贵已在南方赤道带秘密建成「一号热能方舟」，并封锁了真实降温曲线。只有带着上一次黑匣子记忆重生的你，知道第 8 天零点电网将彻底冻崩。',
     banner: SCENE_ASSETS.supermarket,
   },
   {
@@ -52,7 +52,7 @@ export const WORLD_CHRONICLE = [
     title: '七号化工厂泄漏与腐蚀酸雪',
     tempTag: '-54℃ · 强酸腐蚀',
     broadcast: '【黑市加密台】第三战区化工厂冷却塔炸裂，强酸雨雪正大面积腐蚀车漆与底盘！没有复合防爆装甲别往 七号化工母厂深处钻！',
-    secretArchive: '酸雨区是黑市财团「鸦爷」与废土拍卖会的大本营，也是前世仇敌林薇薇、富二代周豪最后盘踞的修罗场。同时，旧世基因学者林博士正藏在冷库中研究极寒共生血清。',
+    secretArchive: '酸雨区是黑市财团「鸦爷」与废土拍卖会的大本营，也是老仇敌林薇薇、富二代周豪最后盘踞的修罗场。同时，旧世基因学者林博士正藏在冷库中研究极寒共生血清。',
     banner: SCENE_ASSETS.zoneAcid,
   },
   {
@@ -76,7 +76,7 @@ export const WORLD_CHRONICLE = [
     title: '太阳沉没 · 冲破方舟驶入无尽极夜',
     tempTag: '-72℃ · 永夜纪元',
     broadcast: '【赤道一号方舟灯塔】太阳已彻底沉入地平线，唯有方舟地热核心仍在燃烧！但方舟之外的极夜深渊中，仍埋藏着「零号方舟遗迹」与旧时代最后的秘密……',
-    secretArchive: '冲破 1,000km 只是序幕！开启「无尽极夜远征」并征服五大极寒副本的炼狱难度与灾变 10 级，方能揭开轮回黑匣子的终极奥秘，成为真正的冰原陆地主宰！',
+    secretArchive: '冲破 1,000km 只是序幕！开启「无尽极夜远征」并征服五大极寒副本的炼狱难度与灾变 10 级，方能揭开循环黑匣子的终极奥秘，成为真正的冰原陆地主宰！',
     banner: SCENE_ASSETS.bg_home_cover_hero || SCENE_ASSETS.homeHero,
   },
 ];
@@ -240,7 +240,7 @@ export const FACTION_LEADERS = [
     id: 'npc_yaye', factionId: 'syndicate', name: '鸦爷', role: '废土黑市财团 · 暗网中间人',
     portrait: SCENE_ASSETS.crateBlackbox,
     stageGreetings: {
-      prep: '“嘿嘿，前七天趁金融网没崩赶紧套现买豪车或者存进离岸信托——只要熬过第 8 天，那笔钱就能跨世滚雪球！”',
+      prep: '“嘿嘿，前七天趁金融网没崩赶紧套现买豪车或者存进离岸信托——只要熬过第 8 天，那笔钱就能一局局滚雪球！”',
       zone1: '“死城里最值钱的不是废铁，是黄金和绝密黑盒！跟我混黑市，你提兰博超跑和矿山巨兽的速度快三倍！”',
       zone2: '“听说你在打听 0714 防空洞和零号方舟？有黄金的话，暗网里连方舟议会的底裤都能买到。”',
       zone3: '“欢迎来到酸雨区黑市大本营！二楼拍卖会玩的就是心跳，只要你眼神够毒，连托儿都能反手坑杀！”',
@@ -248,7 +248,7 @@ export const FACTION_LEADERS = [
       zone5: '“能把车开进零号方舟遗迹的狠人，整个废土暗网已经把你列为 SSS 级传奇车主！”',
     },
     topics: [
-      { id: 't_world', label: '套取黑市跨世暗账与黄金暴利秘籍', reward: { goldLoot: 1 }, repDelta: 4, text: '鸦爷晃了晃手指上的金戒：“每块末日黄金结算都能折算成下一世的高额启动暗账！再配上鉴宝估价眼或黑匣典当行，三世之内你就能全款提走卡特彼勒矿山巨兽！”（黄金 +1，黑市声望 +4）' },
+      { id: 't_world', label: '套取黑市开局资金与黄金暴利秘籍', reward: { goldLoot: 1 }, repDelta: 4, text: '鸦爷晃了晃手指上的金戒：“每块末日黄金结算都能折算成下一局的高额开局资金！再配上鉴宝估价眼或黑匣典当行，三世之内你就能全款提走卡特彼勒矿山巨兽！”（黄金 +1，黑市声望 +4）' },
       { id: 't_auction', label: '打探酸雨黑市二楼拍卖托儿底细', reward: { intel: 'auction_scam' }, repDelta: 4, text: '鸦爷嗤笑一声：“看你小子顺眼，透露个内部消息——二楼穿黑大衣的瘦猴是拍卖行雇的托儿，下次遇到拍卖会直接把暗号亮出来坑死他！”（永久获得黑匣情报【拍卖托儿底细】，黑市声望 +4）' },
       { id: 't_vault', label: '开启黑市暗网分红（需黑市声望 ≥ 20）', reqRep: { syndicate: 20 }, reward: { goldLoot: 3, blackboxKeys: 1 }, repDelta: 2, text: '鸦爷随手丢来一袋金条和一把黑漆漆的绝密黑盒钥匙：“合作愉快，新晋冰原大鳄！”（黄金 +3，绝密黑盒钥匙 +1）' },
     ],
@@ -438,14 +438,14 @@ export const DUNGEON_CATALOG = [
     fuelEntry: 15,
     banner: SCENE_ASSETS.zoneGate,
     faction: 'human',
-    storyLink: '与【零号方舟撤离协议】、【轮回黑匣秘密】与无尽极夜远征终极联动！',
-    dropSummary: '海量钻石 / 绝密黑盒×2 / 跨世蓝图积分+15 / 传奇车魂',
+    storyLink: '与【零号方舟撤离协议】、【循环黑匣秘密】与无尽极夜远征终极联动！',
+    dropSummary: '海量钻石 / 绝密黑盒×2 / 蓝图积分+15 / 传奇车魂',
     clearReward: { goldLoot: 10, techChips: 6, bioCrystals: 6, blackboxKeys: 2, supplyKeys: 3, bp: 15, diamonds: 120 },
     rooms: [
       {
         title: '第 1 层 · 冰封零号地下航站楼',
         banner: SCENE_ASSETS.zoneGate,
-        desc: '这里是最早废弃的「零号方舟」实验基地，雪层下埋着旧时代最顶级的核动力机车残骸与满箱跨世金条。',
+        desc: '这里是最早废弃的「零号方舟」实验基地，雪层下埋着旧时代最顶级的核动力机车残骸与满箱金条。',
         choices: [
           { label: '深度搜刮零号航站楼战备舱，补满油甲再战！', tag: '战前整备 · 柴油+35L 废铁+45 黄金+4', kind: 'loot', reward: { fuel: 35, scrap: 45, goldLoot: 4 }, armorDmg: 0 },
         ],
@@ -453,7 +453,7 @@ export const DUNGEON_CATALOG = [
       {
         title: '第 2 层 · 方舟议会黑手套重装防线',
         banner: SCENE_ASSETS.monBoss,
-        desc: '议会最精锐的死忠重装旅封锁了零号核心大厅：“任何闯入零号遗迹窥探轮回真相的人，格杀勿论！”',
+        desc: '议会最精锐的死忠重装旅封锁了零号核心大厅：“任何闯入零号遗迹窥探循环真相的人，格杀勿论！”',
         choices: [
           { label: '正面碾碎方舟黑手套禁卫装甲团！', tag: '高难人系团战 · 爆穿甲弹与黄金', kind: 'combat', enemyName: '零号黑手套禁卫团', faction: 'human', power: 398, isBoss: true, reward: { goldLoot: 5, techChips: 3, item: { id: 'it_nanokit', qty: 2 } } },
         ],
@@ -461,15 +461,15 @@ export const DUNGEON_CATALOG = [
       {
         title: '第 3 层 · 失控永冻核反应大厅',
         banner: SCENE_ASSETS.bg_relic_forge || SCENE_ASSETS.relicForge,
-        desc: '巨大的球形黑匣子共振阵列正在缓缓旋转——原来你每次死后能够带着记忆与暗账转世回前七天，正是零号方舟量子锚点的产物！',
+        desc: '巨大的球形黑匣子共振阵列正在缓缓旋转——原来你每次死后能够带着记忆与开局资金回到七天前，正是零号方舟量子锚点的产物！',
         choices: [
-          { label: '共鸣量子锚点！全车永久战力 +24、护甲上限 +50 并满甲回复！', tag: '轮回真相共鸣 · 永久大幅强化', kind: 'loot', reward: { permAttack: 24, permArmor: 50, fullHeal: true }, armorDmg: 0 },
+          { label: '共鸣量子锚点！全车永久战力 +24、护甲上限 +50 并满甲回复！', tag: '循环真相共鸣 · 永久大幅强化', kind: 'loot', reward: { permAttack: 24, permArmor: 50, fullHeal: true }, armorDmg: 0 },
         ],
       },
       {
         title: '第 4 层 · 零号永冻核心（终极团本 Boss）',
         banner: SCENE_ASSETS.monBoss,
-        desc: '守护零号方舟最终真相的超级复合体【方舟旧主 · 零号永冻引擎】苏醒！击碎它，你将在极夜纪元封神并斩获 120 钻石、双绝密黑盒与 15 跨世蓝图积分！',
+        desc: '守护零号方舟最终真相的超级复合体【方舟旧主 · 零号永冻引擎】苏醒！击碎它，你将在极夜纪元封神并斩获 120 钻石、双绝密黑盒与 15 蓝图积分！',
         choices: [
           { label: '终极一战！轰碎「方舟旧主 · 零号永冻引擎」！', tag: '终极团本 Boss · 120钻+2黑盒+15蓝图', kind: 'combat', enemyName: '方舟旧主 · 零号永冻引擎', faction: 'mech', power: 468, isBoss: true, reward: { goldLoot: 8, techChips: 5, bioCrystals: 5 } },
         ],

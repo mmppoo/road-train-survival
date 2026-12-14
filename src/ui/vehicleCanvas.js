@@ -6,12 +6,20 @@ import { computeVehicleStats, getStarterCar } from '../engine/gameEngine.js?v=13
 import { TRAILER_CATALOG } from '../data/catalog.js?v=136';
 
 const W = 640;
-const H = 300;
+let H = 300;   // 画布高度跟着画面的宽高比走，铺满大画面时字不会被竖着拉长
 const ROAD_Y = 190;
 
 export function createVehicleRenderer(canvas, callbacks = {}) {
   canvas.width = W;
   canvas.height = H;
+  if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    new ResizeObserver(() => {
+      const r = canvas.parentElement.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return;
+      const h = Math.max(120, Math.round(W * r.height / r.width));
+      if (h !== H) { H = h; canvas.height = H; }
+    }).observe(canvas.parentElement);
+  }
   const ctx = canvas.getContext('2d');
 
   // 雪花与风速线
@@ -46,12 +54,15 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   let currentMeta = null;
   let currentStats = null;
 
+  // 远途画面（GPT 全景纵深版的公路世界）默认打开；地址里写 ?longhaul=0 可退回原来的公路画面
+  const longhaulWanted = typeof location !== 'undefined' && new URLSearchParams(location.search).get('longhaul') !== '0';
   // 实时 3D 公路画面：能加载就用，加载失败或不支持 WebGL 时继续用下面的 2D 画法
   let scene3d = null;
   let suspended = false; // 车内视角打开时暂停 3D 公路渲染，避免同时跑两套 3D 画面
   let vehicleDirty = true;
   import('./roadScene3d.js?v=136')
     .then((mod) => mod.createRoadScene3D(canvas.parentElement, {
+      fullRes: longhaulWanted,
       trailerColor: (id) => TRAILER_CATALOG.find((tr) => tr.id === id)?.color || '#5b6573',
       onPickup: (item, scr) => {
         addFloatText(item.popText, item.color, scr.x * W, Math.max(30, scr.y * H - 16));
@@ -77,6 +88,36 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     .catch((err) => { console.warn('3D 公路画面加载失败，改用座驾写真：', err); scene3d = null; scene3dFailed = true; });
   let scene3dFailed = false;
   let scene3dErrors = 0;
+  // 行驶中上方画面换成 GPT 全景纵深版的远途世界；停车、路边遭遇、车战仍用原来的画面。
+  let longhaul = null;
+  const TWO_WHEEL = new Set(['bicycle', 'ebike', 'motorbike', 'scooter']);
+  let encounterOn = false;
+  let lastDriving = null;
+  let coverSpot = null;
+  if (longhaulWanted) {
+    // 以 3D 世界为主界面：画面铺满整屏，其他内容作为叠在上面的信息层（styles/world-main.css）
+    document.body.classList.add('world-main');
+    const term = document.getElementById('terminalBody');
+    if (term) {
+      // 点操作区最上沿的拉手：展开 / 收起
+      term.addEventListener('click', (ev) => {
+        const r = term.getBoundingClientRect();
+        const y = ev.clientY - r.top;
+        if (ev.isTrusted && y >= 0 && y < 22) document.body.classList.toggle('wm-open');
+      });
+      // 出现事件、遭遇、结算时自动展开一半，回到发车页时收起
+      const watch = () => {
+        const busy = !!term.querySelector('.event-card, .enc-card:not(.wm-compact), .outcome-card, .relic-draft-box, .combat-arena:not(.wm-compact)');
+        document.body.classList.toggle('wm-event', busy);
+      };
+      new MutationObserver(watch).observe(term, { childList: true, subtree: true });
+      watch();
+    }
+    import('../longhaul/longhaulView.js')
+      .then((m) => m.createLonghaulView(canvas.parentElement, canvas))
+      .then((v) => { longhaul = v; if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__longhaul = v; })
+      .catch((err) => { console.warn('远途画面加载失败，继续用原来的公路画面：', err); longhaul = null; });
+  }
   let combatCfg = null;          // 回合车战的上方演出配置（main.js 每次渲染时更新）
   // 3D 还没加载好、或者这台手机跑不动 3D 时：上方显示座驾写真照片（不再画旧的像素公路）
   const vpWrapEl = canvas.closest('.viewport-wrap');
@@ -85,8 +126,12 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
   // 驾驶时按住画面左右拖动转向（手指横向位置 = 车在路上的横向位置）
   let steering = false;
   function steerFromEvent(ev) {
-    if (!scene3d || !scene3d.isActive() || !driveState.driving) return false;
     const rect = canvas.getBoundingClientRect();
+    if (longhaul && longhaul.isVisible() && driveState.driving) {
+      longhaul.steerToScreenX((ev.clientX - rect.left) / Math.max(1, rect.width));
+      return true;
+    }
+    if (!scene3d || !scene3d.isActive() || !driveState.driving) return false;
     scene3d.steerToScreenX((ev.clientX - rect.left) / Math.max(1, rect.width));
     return true;
   }
@@ -97,7 +142,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     }
   });
   canvas.addEventListener('pointermove', (ev) => { if (steering) steerFromEvent(ev); });
-  const endSteer = () => { steering = false; };
+  const endSteer = () => { steering = false; if (longhaul) longhaul.releaseSteer(); };
   canvas.addEventListener('pointerup', endSteer);
   canvas.addEventListener('pointercancel', endSteer);
   canvas.style.touchAction = 'none';
@@ -231,7 +276,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         life: 14,
       });
     }
-    const anc = scene3d && scene3d.combatAnchor ? scene3d.combatAnchor() : null;   // 有 3D 时飘在敌人头顶
+    const anc = longhaul ? longhaul.combatAnchor() : scene3d && scene3d.combatAnchor ? scene3d.combatAnchor() : null;   // 有 3D 时飘在敌人头顶
     if (label) {
       floatTexts.push({
         x: anc ? anc.x * W : W * 0.74,
@@ -251,7 +296,7 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
 
   // 画布点击：行驶中点击拾取漂浮路边补给箱/油桶！
   function handleCanvasClick(ev) {
-    if (scene3d && scene3d.isActive()) return; // 3D 画面里物资靠开过去拾取
+    if ((scene3d && scene3d.isActive()) || (longhaul && longhaul.isVisible())) return; // 3D 画面里物资靠开过去拾取
     if (!driveState.driving || pickups.length === 0) return;
     const rect = canvas.getBoundingClientRect();
     const cx = ((ev.clientX - rect.left) / rect.width) * W;
@@ -1014,10 +1059,15 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     const stats = currentStats || computeVehicleStats(currentRun, currentMeta);
 
     // 决定是否渲染全屏 60fps 动态公路场景
-    const renderLiveRoad = !isPrep && visualMode === 'live';
+    // 出发前准备也画 3D：全屏主界面下，车停在 GPT 世界里「空城黎明」那段路边（由 setCoverSpot 指定位置）
+    const renderLiveRoad = (!isPrep || (!!longhaul && !!coverSpot)) && visualMode === 'live';
     // 战斗时顶部画面会收成一条状态栏，3D 不再渲染
     const use3d = !!scene3d && renderLiveRoad && !document.hidden && !suspended;
-    if (scene3d) scene3d.setActive(use3d);
+    // 远途画面只接管「在路上开」的时候；停车、遭遇、车战交回原画面
+    const useLonghaul = use3d && !!longhaul;   // 停车、路边遭遇、车战都在同一个远途世界里
+    if (longhaul && driveState.driving !== lastDriving) { lastDriving = driveState.driving; longhaul.resync(); }   // 发车、到站时对一次位置
+    if (longhaul) longhaul.show(useLonghaul);
+    if (scene3d) scene3d.setActive(use3d && !useLonghaul);
     setNo3d(renderLiveRoad && !scene3d);
 
     if (use3d) {
@@ -1026,7 +1076,15 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
         : (currentRun.activeCombat ? 32 : (driveState.rollKmh || 0)); // rollKmh：路边打怪时车不停，同伴开着车怠速跟着走
       driveState.speedKmh += (desired3d - driveState.speedKmh) * Math.min(1, dt * 2.2);
       if (!driveState.driving && !currentRun.activeCombat && !driveState.rollKmh && driveState.speedKmh < 0.8) driveState.speedKmh = 0;
-      try {
+      if (useLonghaul) {
+        try {
+          const v = scene3d.ensureVehicle?.(currentRun) || scene3d.debug?.().vehicle;
+          if (v) longhaul.setVehicle(v.group, (currentRun.carId || '') + '|' + (v.detail ? v.detail.uuid : 'simple') + '|' + (currentRun.installedUpgrades || []).join(',') + '|' + (v.modGroup ? v.modGroup.children.length : 0), TWO_WHEEL.has(currentRun.carId));   // 改装件精模是后到的：到了再复制一次
+          longhaul.setCombat(combatCfg);
+          longhaul.cover?.((coverSpot && window.__coverOverride) || coverSpot);   // __coverOverride：本机挑封面场景时用
+          longhaul.frame(dt, { speedKmh: driveState.speedKmh, km: currentRun.km || 0 }); /* 按存档所在战区选路段，不跟着一段路里临时显示的里程跳 */ }
+        catch (err) { console.warn('远途画面出错，退回原来的公路画面：', err); longhaul.show(false); longhaul = null; }
+      } else try {
         scene3d.setCombat?.(combatCfg);
         scene3d.frame(dt, { run: currentRun, drive: driveState, stats, vehicleDirty });
         vehicleDirty = false;
@@ -1217,19 +1275,25 @@ export function createVehicleRenderer(canvas, callbacks = {}) {
     triggerCombatFx,
     addFloatText,
     getSpeedKmh: () => Math.round(driveState.speedKmh),
-    getPaceFactor: () => (scene3d && scene3d.isActive() ? scene3d.getPaceFactor() : 1),
-    is3dActive: () => !!(scene3d && scene3d.isActive()),
+    getPaceFactor: () => (longhaul && longhaul.isVisible() ? longhaul.getPaceFactor() : scene3d && scene3d.isActive() ? scene3d.getPaceFactor() : 1),
+    is3dActive: () => !!((scene3d && scene3d.isActive()) || (longhaul && longhaul.isVisible())),
     setSuspended: (v) => { suspended = !!v; },
-    setThrottle: (v) => { if (scene3d) scene3d.setThrottle(v); },
+    setThrottle: (v) => { if (scene3d) scene3d.setThrottle(v); if (longhaul) longhaul.setThrottle(v); },
     // 路边遭遇：交给 3D 舞台摆模型、接管镜头；project 返回角色头顶在画面上的位置（0～1）
-    setEncounter: (enc) => { if (scene3d) scene3d.setEncounter(enc); },
+    setEncounter: (enc) => { encounterOn = !!enc; if (longhaul) longhaul.setEncounter(enc); else if (scene3d) scene3d.setEncounter(enc); },
     // 回合车战的上方演出（每帧同步给 3D，3D 晚加载好也能接上）
     setCombat: (c) => { combatCfg = c || null; },
     planRoadside: (info) => { if (scene3d) scene3d.planRoadside?.(info); },
-    combatBeat: (b) => { if (scene3d) { scene3d.setCombat?.(combatCfg); scene3d.combatBeat?.(b); } },
-    projectEncounter: (which) => (scene3d ? scene3d.projectEncounter(which) : null),
-    burstEncounter: (which, kind) => { if (scene3d) scene3d.burstEncounter?.(which, kind); },
-    preloadEncounter: (kinds) => (scene3d ? scene3d.preloadEncounter(kinds) : null),
+    combatBeat: (b) => { if (longhaul) { longhaul.setCombat(combatCfg); longhaul.combatBeat(b); } else if (scene3d) { scene3d.setCombat?.(combatCfg); scene3d.combatBeat?.(b); } },
+    projectEncounter: (which, atY) => (longhaul ? longhaul.projectEncounter(which, atY) : scene3d ? scene3d.projectEncounter(which, atY) : null),
+    projectCar: () => (longhaul ? longhaul.projectCar() : null),
+    // 封面停在 GPT 世界里挑好的一处（null 恢复按里程对位）
+    setCoverSpot: (spot) => { coverSpot = spot || null; },
+    combatBox: () => (longhaul && longhaul.isVisible() ? longhaul.combatBox() : null),
+    screenToGround: (nx, ny) => (longhaul && longhaul.isVisible() ? longhaul.screenToGround(nx, ny) : null),
+    carLocal: () => (longhaul && longhaul.isVisible() ? longhaul.carLocal() : null),
+    burstEncounter: (which, kind) => { if (longhaul) longhaul.burstEncounter(which, kind); else if (scene3d) scene3d.burstEncounter?.(which, kind); },
+    preloadEncounter: (kinds) => (longhaul ? longhaul.preloadEncounter(kinds) : scene3d ? scene3d.preloadEncounter(kinds) : null),
     floatAt: (text, color, nx, ny) => addFloatText(text, color, nx * W, ny * H),
   };
 }

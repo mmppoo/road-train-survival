@@ -7,7 +7,7 @@ import {
   ROADSIDE_SHOPS, ENCOUNTER_RATES, HERO_PERKS,
 } from '../data/heroItems.js?v=136';
 import { VEHICLE_CATALOG, HIGHWAY_ZONES } from '../data/catalog.js?v=136';
-import { computeVehicleStats, runAscConfig } from './gameEngine.js?v=136';
+import { computeVehicleStats, runAscConfig, evoState } from './gameEngine.js?v=136';
 
 const PIXEL_IDS = ['px_neon', 'px_mecha', 'px_bus', 'px_hover'];
 const RARITY_ORDER = ['blue', 'purple', 'gold', 'red'];
@@ -56,8 +56,10 @@ export function heroStats(meta, run = null) {
   const wStar = h.weapons[w.id] || 1;
   const cStar = h.coats[c.id] || 1;
   const lv = h.lv;
-  const maxHp = Math.round(HERO_BASE.hp + HERO_PER_LEVEL.hp * (lv - 1) + c.hp * (1 + 0.1 * (cStar - 1)));
-  const atk = Math.round((HERO_BASE.atk + HERO_PER_LEVEL.atk * (lv - 1) + w.atk * (1 + 0.12 * (wStar - 1))) * 10) / 10;
+  // 进化树「医疗」「民兵」「猎手」：人物下车打怪的血量、攻击
+  const evo = run && run.t3Unlocked ? evoState(run).bonus : null;
+  const maxHp = Math.round(HERO_BASE.hp + HERO_PER_LEVEL.hp * (lv - 1) + c.hp * (1 + 0.1 * (cStar - 1)) + (evo?.heroHp || 0));
+  const atk = Math.round((HERO_BASE.atk + HERO_PER_LEVEL.atk * (lv - 1) + w.atk * (1 + 0.12 * (wStar - 1)) + (evo?.heroAtk || 0)) * 10) / 10;
   const def = Math.round((HERO_PER_LEVEL.def * (lv - 1) + c.def * (1 + 0.1 * (cStar - 1))) * 10) / 10;
   return {
     lv, maxHp, atk, def,
@@ -670,6 +672,25 @@ export function rollLegEncounters(run, meta, rnd = Math.random) {
   const kept = [];
   for (const e of out) if (!kept.length || e.at - kept[kept.length - 1].at >= 0.2) kept.push(e);
   return kept.slice(0, 2);
+}
+
+// ================= 停车时下车走动 =================
+// 每个停车点（按里程算，原地过夜也不重刷）只排一次：路边可能半埋着一只物资箱，可能有一只怪在附近游荡。
+// 结果记进存档，刷新页面、反复上下车都不会重新刷。开箱走 openRoadChest、打怪走 createFootFight，掉落和路上碰到的完全一样。
+export const ROAM_RATES = { chest: 0.5, prowler: 0.4 };
+export function rollStopRoam(run, meta, rnd = Math.random) {
+  ensureHeroMeta(meta);
+  const key = `${run.km}|${run.endlessRing || 0}`;
+  if (run.roamStop && run.roamStop.key === key) return run.roamStop;
+  const zone = zoneIndex(run.km || 0) + 1;
+  const pool = ROAD_MONSTERS.filter((m) => m.zones.includes(zone));
+  run.roamStop = {
+    key,
+    chest: rnd() < ROAM_RATES.chest + (run.t3Unlocked ? evoState(run).bonus.roamChest || 0 : 0), chestDone: false,   // 进化树「侦察」：路边更常有箱子
+    prowler: rnd() < ROAM_RATES.prowler ? (pool[Math.floor(rnd() * pool.length)] || ROAD_MONSTERS[0]).id : null, prowlerDone: false,
+    side: rnd() < 0.5 ? -1 : 1,
+  };
+  return run.roamStop;
 }
 
 // ================= 四个物资箱抽卡 =================

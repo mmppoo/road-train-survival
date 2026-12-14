@@ -10,9 +10,9 @@ export const STORY_ARCS_12_META = [
   { id: 'arc_grudge',  name: '复仇 · 林薇薇与周豪崩坏', stages: 8,  desc: '前七天结仇 → 第8天断电夜抉择 → 酸雨设伏 → 血雾余党清算与终局跪地求饶' },
   { id: 'arc_bio',     name: '秘辛 · 极寒变异共生起源', stages: 9,  desc: '冰狼母核 → 七号冷库林博士 → 霜骨巨兽驯服/净化 → 人类极寒进化新纪元' },
   { id: 'arc_faction', name: '势力 · 四大阵营冰原争霸', stages: 10, desc: '铁道商盟护镖 → 军工卫星归属 → 酸雨三方会谈 → 方舟席位争夺与冰原联盟总攻' },
-  { id: 'arc_loop',    name: '轮回 · 跨世黑匣时间之谜', stages: 8,  desc: '前世暗记 → 红砖水塔密室 → 镜面回声 → 零号量子锚点与时间线真相揭晓' },
+  { id: 'arc_loop',    name: '循环 · 黑匣时间之谜', stages: 8,  desc: '上一次暗记 → 红砖水塔密室 → 镜面回声 → 零号量子锚点与时间线真相揭晓' },
   { id: 'arc_arkzero', name: '终章 · 零号方舟撤离协议', stages: 9,  desc: '脱轨零号专列 → 酸雨中继解码 → 零号留守舰队 → 极夜遗迹火种重启' },
-  { id: 'arc_smuggler',name: '暗网 · 鸦爷走私帝国契约', stages: 9,  desc: '冰桥密箱 → 酸雨暗网黑卡 → 血雾冰雪金库 → 暗网议会席位与跨世财阀崛起' },
+  { id: 'arc_smuggler',name: '暗网 · 鸦爷走私帝国契约', stages: 9,  desc: '冰桥密箱 → 酸雨暗网黑卡 → 血雾冰雪金库 → 暗网议会席位与财阀崛起' },
   { id: 'arc_convoy',  name: '奇遇 · 幽灵列车北极号',   stages: 10, desc: '地铁停尸站汽笛 → 跨江冰雾幻影 → 酸雨脱轨车厢 → 血雾列车长日记 → 极夜并轨合体' },
   { id: 'arc_ai',      name: '科技 · 失控寒霜智脑觉醒', stages: 10, desc: '暴走铲雪机甲代码 → 0714服务器对话 → 酸雨蜂巢协议 → 血雾科研总院 → 招安或毁灭智脑' },
   { id: 'arc_refugee', name: '微光 · 冰原移动学堂护送', stages: 9,  desc: '市立医院遇难童 → 冰桥护送校巴 → 酸雨寻退烧药 → 血雾燃灯守夜 → 护送入主赤道方舟' },
@@ -55,7 +55,7 @@ const SAGA_CHAPTER_SEEDS = [
     c2: '用炸药爆破卡死冰块并趁乱接住车窗抛下的黄金谢礼', r2: { gold: 3, scrap: 22, rep: 8 } },
   { arcId: 'arc_convoy', stage: 6, minKm: 545, banner: SCENE_ASSETS.zoneAcid,    flag: 'convoy_s6', fac: 'survivor', title: '北极号餐车长赠送「永热炉芯」', speaker: '第三战区 · 临时并轨会师',
     text: '被你救下的北极号缓缓减速，与你的陆地列车并排行驶！满头白发的老列车长探出身子，把一只滚烫的军规热核炉芯抛进你的副驾：“好样的年轻人！血雾里可别掉队！”',
-    c1: '立刻装配永热炉芯！（本世永久保暖 +14℃，柴油 +22L）', r1: { permWarmth: 14, fuel: 22, morale: 12, rep: 10 },
+    c1: '立刻装配永热炉芯！（本局永久保暖 +14℃，柴油 +22L）', r1: { permWarmth: 14, fuel: 22, morale: 12, rep: 10 },
     c2: '请老列车长替全车焊补一道加强大梁（护甲上限 +25）', r2: { permArmor: 25, scrap: 20, rep: 8 } },
   { arcId: 'arc_convoy', stage: 7, minKm: 645, banner: SCENE_ASSETS.zoneBlood,   flag: 'convoy_s7', fac: 'eldritch', title: '血雾劫车 · 寒渊怨灵缠绕北极号', speaker: '第四战区 · 血雾铁桥',
     text: '暗红血雾涌上铁轨，数十道半透明寒渊怪谈爬上北极号车顶疯狂吸食热量！老列车长在电台里咬牙大喊：“车顶紫外灯全碎了，帮我照散这些鬼东西！”',
@@ -72,7 +72,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_convoy', stage: 10, minKm: 965, banner: SCENE_ASSETS.zoneGate,   flag: 'convoy_done', fac: 'survivor', title: '【终幕】北极号赠礼 · 极夜双传奇', speaker: '第五战区 · 赤道方舟外环',
     text: '北极号成功驶入极夜地热谷点亮了第二座人类灯塔！老列车长向全球短波频道高喊你的车名，并将全车剩余顶级战备全部赠予你冲刺终局！',
     c1: '收下幽灵列车终极厚礼，全油门冲向 1000km 赤道方舟！', r1: { gold: 6, techChips: 3, bioCrystals: 3, blackboxKeys: 1, fuel: 40, rep: 20 },
-    c2: '把北极号荣誉勋章焊在车头并折算跨世暗账 +¥40,000', r2: { trust: 40000, gold: 5, supplyKeys: 2, rep: 18 } },
+    c2: '把北极号荣誉勋章焊在车头并折算开局资金 +¥40,000', r2: { trust: 40000, gold: 5, supplyKeys: 2, rep: 18 } },
 
   // === 2. arc_ai：失控旧世天网「寒霜智脑」觉醒（10 幕 · 60km → 975km） ===
   { arcId: 'arc_ai', stage: 1, minKm: 60,  banner: SCENE_ASSETS.monMech,     flag: 'ai_s1', fac: 'military', title: '市政暴走机甲的异常求救码', speaker: '第一战区 · 翻倒的除雪机甲',
@@ -110,7 +110,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_ai', stage: 9, minKm: 895, banner: SCENE_ASSETS.zoneGate,    flag: 'ai_s9', fac: 'military', title: '轨道电梯基座 · 零霜上传苍穹', speaker: '第五战区 · 冰川轨道电梯',
     text: '抵达冰川轨道电梯基座，零霜请求借你的车载天线把清洗后的气候恢复算法上传至近地卫星：“我要替人类夺回太阳，车长，愿你的车灯永不熄灭。”',
     c1: '全功率供电护航上传完成！（永久战力+20、黑盒+1）', r1: { permAttack: 20, blackboxKeys: 1, morale: 18, rep: 18 },
-    c2: '要求零霜顺带帮你的跨世暗账写入最高级离岸密钥（+¥50,000）', r2: { trust: 50000, techChips: 3, rep: 14 } },
+    c2: '要求零霜顺带帮你的开局资金写入最高级离岸密钥（+¥50,000）', r2: { trust: 50000, techChips: 3, rep: 14 } },
   { arcId: 'arc_ai', stage: 10, minKm: 975, banner: SCENE_ASSETS.zoneGate,   flag: 'ai_done', fac: 'military', title: '【终幕】天穹智脑归位 · 极寒人机共治', speaker: '第五战区 · 卫星链路全绿',
     text: '近地卫星重新亮起温暖的蓝光，零霜在全服短波向你致以最高敬意！你的座驾被录入旧世军工最高白名单，随时可以踏平零号方舟与无尽深渊！',
     c1: '接受天穹智脑终极武装空投，全盛状态冲破方舟巨门！', r1: { techChips: 5, gold: 6, blackboxKeys: 1, fuel: 45, scrap: 50, rep: 20 },
@@ -138,7 +138,7 @@ const SAGA_CHAPTER_SEEDS = [
     c1: '替学堂收下全频幸存者众筹的油粮与金条（双方平分！）', r1: { fuel: 24, food: 10, gold: 3, morale: 18, rep: 18 },
     c2: '把众筹的物资全留给孩子们，只收下大家赠予的军工焊料', r2: { scrap: 42, supplyKeys: 2, morale: 20, rep: 22 } },
   { arcId: 'arc_refugee', stage: 6, minKm: 615, banner: SCENE_ASSETS.zoneBlood,   flag: 'refugee_s6', fac: 'survivor', title: '血雾迷途 · 歌声驱散精神幻觉', speaker: '第四战区 · 血雾边缘',
-    text: '暗红血雾涌进驾驶室，你眼前开始出现前世冻死街头的恐怖幻觉，方向盘几乎失控！就在此时，短波里突然传来孩子们清澈稚嫩的合唱声，瞬间劈散了你的精神污染！',
+    text: '暗红血雾涌进驾驶室，你眼前开始出现上一次冻死街头的恐怖幻觉，方向盘几乎失控！就在此时，短波里突然传来孩子们清澈稚嫩的合唱声，瞬间劈散了你的精神污染！',
     c1: '跟着电台歌声稳住方向盘冲出血雾！（永久士气守护+晶核+3）', r1: { bioCrystals: 3, morale: 25, permArmor: 20, rep: 14 },
     c2: '用车载喇叭回放歌声，顺带把迷路的几支小车队一起带出血雾', r2: { gold: 4, fuel: 22, rep: 18 } },
   { arcId: 'arc_refugee', stage: 7, minKm: 745, banner: SCENE_ASSETS.zoneBlood,   flag: 'refugee_s7', fac: 'survivor', title: '陈老师的秘密 · 孩子们藏着方舟生物通行证', speaker: '第四战区 · 避风山洞',
@@ -177,7 +177,7 @@ const SAGA_CHAPTER_SEEDS = [
     c2: '用精准走位把对手逼进酸水洼，零损撞线拿奖', r2: { bioCrystals: 3, scrap: 32, rep: 10 } },
   { arcId: 'arc_arena', stage: 6, minKm: 555, banner: SCENE_ASSETS.evGold,      flag: 'arena_s6', fac: 'syndicate',title: '黑市庄家开出你的夺冠赔率', speaker: '第三战区 · 车王地下盘口',
     text: '你在酸雨赛场的神话传遍废土！鸦爷笑眯眯地把你拉进盘口：“现在全冰原都在押你能不能杀进前三席，你自己买不买自己赢？”',
-    c1: '霸气押注自己！顺带套现离岸暗账 +¥35,000！', r1: { trust: 35000, gold: 3, morale: 10, rep: 12 },
+    c1: '霸气押注自己！顺带套现开局资金 +¥35,000！', r1: { trust: 35000, gold: 3, morale: 10, rep: 12 },
     c2: '不玩赌局，直接拿盘口宣传费换两把军用空投钥匙', r2: { supplyKeys: 2, fuel: 24, rep: 10 } },
   { arcId: 'arc_arena', stage: 7, minKm: 655, banner: SCENE_ASSETS.zoneBlood,   flag: 'arena_s7', fac: 'military', title: '血雾盲驾 · 挑落荒野十冠第三席', speaker: '第四战区 · 血雾断崖公路',
     text: '能见度不足五米的暗红血雾中，荒野第三席「血影超跑」凭借热成像疯狂超车！你死死咬住尾灯，凭借对路况的绝对直觉在断崖弯道反杀！',
@@ -194,7 +194,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_arena', stage: 10, minKm: 980, banner: SCENE_ASSETS.zoneGate,   flag: 'arena_done', fac: 'caravan', title: '【终幕】封神荒野第一车王 · 全服共贺', speaker: '第五战区 · 车王殿堂',
     text: '所有荒野十冠车手同时在全球短波频道鸣笛致敬！你的座驾被刻上极寒公路最高车王徽章，全废土车队为你献上终极远征宝库！',
     c1: '加冕极寒第一车神！领取车王终极黄金与黑盒大奖！', r1: { gold: 9, blackboxKeys: 2, techChips: 4, bioCrystals: 4, morale: 100, rep: 25 },
-    c2: '将车王奖金全数汇入跨世离岸信托（+¥65,000）称霸下世！', r2: { trust: 65000, supplyKeys: 3, gold: 5, rep: 22 } },
+    c2: '将车王奖金全数汇入开局资金（+¥65,000）称霸下一局！', r2: { trust: 65000, supplyKeys: 3, gold: 5, rep: 22 } },
 
   // === 5. 深化扩充原有 8 大故事链的后续高潮/支线衔接幕（共 47 幕，与原有 24 幕合计 110 幕！） ===
   // arc_meteor 补齐至 10 幕 (stages 5-10)
@@ -221,7 +221,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_meteor', stage: 10, minKm: 990, banner: SCENE_ASSETS.zoneGate,   flag: 'meteor_s10',fac: 'military', title: '【主线大结局 10/10】平流层冷核停机 · 曙光重现', speaker: '第五战区 · 赤道巨门前',
     text: '你亲手按下停机确认键！远方天际的紫黑色极寒涡旋缓缓裂开一道金色晨光——这场灭世寒潮终将被你亲手终结！',
     c1: '沐浴新纪元第一缕晨光，领取史诗终局大赏冲入方舟！', r1: { gold: 10, blackboxKeys: 2, techChips: 5, bioCrystals: 4, fuel: 50, rep: 25 },
-    c2: '将停机功勋全额折算为下世离岸启动金 +¥80,000！', r2: { trust: 80000, blackboxKeys: 1, gold: 6, rep: 20 } },
+    c2: '将停机功勋全额折算为下一局离岸启动金 +¥80,000！', r2: { trust: 80000, blackboxKeys: 1, gold: 6, rep: 20 } },
 
   // arc_zhou 补齐至 8 幕 (stages 4-8)
   { arcId: 'arc_zhou', stage: 4, minKm: 345, banner: SCENE_ASSETS.garageMod,     flag: 'zhou_s4', fac: 'survivor', title: '【老周 4/8】小禾画的「超级战车设计图」', speaker: '第二战区 · 车厢暖炉旁',
@@ -233,8 +233,8 @@ const SAGA_CHAPTER_SEEDS = [
     c1: '给全车涂装军工防酸镀层（护甲上限+26、废铁+24）', r1: { permArmor: 26, scrap: 24, rep: 10 },
     c2: '向老战友请教 T3 终极车魂熔焊秘术（芯片+2、晶核+1）', r2: { techChips: 2, bioCrystals: 1, rep: 10 } },
   { arcId: 'arc_zhou', stage: 6, minKm: 625, banner: SCENE_ASSETS.workbench,     flag: 'zhou_s6', fac: 'survivor', title: '【老周 6/8】血雾夜里的断轴抢修奇迹', speaker: '第四战区 · 血雾冰坡',
-    text: '前世老周就是为了替你修断轴冻死在雪坑里——这一世你把车内柴暖开到最大，和他并肩只用二十分钟便换好了军规高强传动轴！',
-    c1: '彻底改写前世悲剧！（永久战力+14、柴油+20L）', r1: { permAttack: 14, fuel: 20, morale: 18, rep: 12 },
+    text: '上一次老周就是为了替你修断轴冻死在雪坑里——这一次你把车内柴暖开到最大，和他并肩只用二十分钟便换好了军规高强传动轴！',
+    c1: '彻底改写上一次悲剧！（永久战力+14、柴油+20L）', r1: { permAttack: 14, fuel: 20, morale: 18, rep: 12 },
     c2: '顺便把换下的旧轴熔成穿甲弹头（穿甲弹×2、废铁+26）', r2: { item: 'it_ap_shell', scrap: 26, rep: 10 } },
   { arcId: 'arc_zhou', stage: 7, minKm: 815, banner: SCENE_ASSETS.zoneGate,      flag: 'zhou_s7', fac: 'military', title: '【老周 7/8】小禾妈妈留下的极地安全屋', speaker: '第五战区 · 冰原暖屋',
     text: '凭着地下车库找到的最后一张门卡，老周父女找到了妈妈生前参与设计的极地安全屋，里面存着满满一屋暖冬物资与黑盒钥匙！',
@@ -243,7 +243,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_zhou', stage: 8, minKm: 940, banner: SCENE_ASSETS.zoneGate,      flag: 'zhou_done', fac: 'survivor', title: '【老周终幕 8/8】首席机械师的钢铁誓言', speaker: '第五战区 · 方舟灯塔下',
     text: '老周亲手将一块刻着「铁血车队 · 永不抛锚」的钛合金铭牌铆在你的驾驶台：“这辈子跟对车长了！哪怕冲进无尽极夜深渊，我老周陪你改到底！”',
     c1: '收下首席机械师终极馈赠（战力+20、护甲上限+35、钥匙×2）', r1: { permAttack: 20, permArmor: 35, supplyKeys: 2, morale: 25, rep: 18 },
-    c2: '把铭牌连同黑匣数据永久留存（跨世信托+¥45,000、黄金+5）', r2: { trust: 45000, gold: 5, rep: 16 } },
+    c2: '把铭牌连同黑匣数据永久留存（开局资金+¥45,000、黄金+5）', r2: { trust: 45000, gold: 5, rep: 16 } },
 
   // arc_grudge 补齐至 8 幕 (stages 4-8)
   { arcId: 'arc_grudge', stage: 4, minKm: 170, banner: SCENE_ASSETS.evRaider,    flag: 'grudge_s4', fac: 'syndicate',title: '【恩怨 4/8】极品大伯在短波里哭求上车', speaker: '第一战区尾 · 结冰小区',
@@ -261,11 +261,11 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_grudge', stage: 7, minKm: 735, banner: SCENE_ASSETS.zoneBlood,   flag: 'grudge_s7', fac: 'survivor', title: '【恩怨 7/8】血雾难民堆里再遇林薇薇', speaker: '第四战区 · 血雾避难棚',
     text: '在血雾边缘破旧的难民棚里，曾经高傲不可一世的林薇薇满脸冻伤，看见你温暖明亮的重装列车驶过，绝望地拍打车窗：“如果当初第 1 天没骗你……”',
     c1: '关紧防弹车窗连眼皮都懒得抬，全速驶向赤道方舟！', r1: { morale: 20, fuel: 22, rep: 10 },
-    c2: '丢下一包压缩饼干彻底了断前世心魔，心境圆满（战力+12）', r2: { permAttack: 12, morale: 18, rep: 14 } },
-  { arcId: 'arc_grudge', stage: 8, minKm: 910, banner: SCENE_ASSETS.zoneGate,    flag: 'grudge_all_done', fac: 'survivor', title: '【恩怨终幕 8/8】前世今生 · 彻底清算', speaker: '第五战区 · 极夜公路',
-    text: '前世欺你、辱你、背叛你的人早已湮没在零下六十度的风雪中，而你亲手把最初的代步车改造成了令整个废土仰望的钢铁方舟！',
-    c1: '烧掉写满名字的恩怨簿！全员士气封顶，跨世暗账+¥40,000！', r1: { trust: 40000, gold: 5, blackboxKeys: 1, morale: 100, rep: 16 },
-    c2: '将前世仇恨化作无尽钢铁斗志（永久战力+18、护甲+30）', r2: { permAttack: 18, permArmor: 30, supplyKeys: 2, rep: 14 } },
+    c2: '丢下一包压缩饼干彻底了断旧日心魔，心境圆满（战力+12）', r2: { permAttack: 12, morale: 18, rep: 14 } },
+  { arcId: 'arc_grudge', stage: 8, minKm: 910, banner: SCENE_ASSETS.zoneGate,    flag: 'grudge_all_done', fac: 'survivor', title: '【恩怨终幕 8/8】新仇旧账 · 彻底清算', speaker: '第五战区 · 极夜公路',
+    text: '上一次欺你、辱你、背叛你的人早已湮没在零下六十度的风雪中，而你亲手把最初的代步车改造成了令整个废土仰望的钢铁方舟！',
+    c1: '烧掉写满名字的恩怨簿！全员士气封顶，开局资金+¥40,000！', r1: { trust: 40000, gold: 5, blackboxKeys: 1, morale: 100, rep: 16 },
+    c2: '将上一次仇恨化作无尽钢铁斗志（永久战力+18、护甲+30）', r2: { permAttack: 18, permArmor: 30, supplyKeys: 2, rep: 14 } },
 
   // arc_bio 补齐至 9 幕 (stages 4-9)
   { arcId: 'arc_bio', stage: 4, minKm: 250, banner: SCENE_ASSETS.monMutant,       flag: 'bio_s4', fac: 'survivor', title: '【变异 4/9】冰原变异兽群的迁徙方向', speaker: '第二战区 · 冰裂谷',
@@ -291,7 +291,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_bio', stage: 9, minKm: 960, banner: SCENE_ASSETS.zoneGate,        flag: 'bio_all_done', fac: 'survivor', title: '【变异终幕 9/9】极寒新人类纪元黎明', speaker: '第五战区 · 基因方舟舱',
     text: '林博士正式宣布：结合你的实战数据，第一代零副作用极寒抗冻疫苗研制成功！哪怕太阳十年不升，人类也不会灭绝！',
     c1: '领取基因研究所终极馈赠（5晶核+黑盒+永久全属性飞跃！）', r1: { bioCrystals: 5, blackboxKeys: 1, permAttack: 18, permWarmth: 18, rep: 22 },
-    c2: '将抗冻专利授权给四大势力，换取跨世信托 +¥55,000！', r2: { trust: 55000, gold: 6, rep: 20 } },
+    c2: '将抗冻专利授权给四大势力，换取开局资金 +¥55,000！', r2: { trust: 55000, gold: 6, rep: 20 } },
 
   // arc_faction 补齐至 10 幕 (stages 4-10)
   { arcId: 'arc_faction', stage: 4, minKm: 280, banner: SCENE_ASSETS.shopCaravan, flag: 'fac_s4', fac: 'caravan',  title: '【势力 4/10】铁道商盟与军工的油矿纠纷', speaker: '第二战区 · 江北油井',
@@ -319,35 +319,35 @@ const SAGA_CHAPTER_SEEDS = [
     c1: '一马当先撞碎方舟外环冰闸！载入极寒纪元史册！', r1: { permAttack: 20, gold: 6, blackboxKeys: 1, rep: 22 },
     c2: '精准齐射摧毁冰闸能源塔，零伤率全军入城！', r2: { techChips: 4, bioCrystals: 4, supplyKeys: 3, rep: 20 } },
   { arcId: 'arc_faction', stage: 10, minKm: 985, banner: SCENE_ASSETS.zoneGate,   flag: 'fac_all_done', fac: 'caravan', title: '【势力终幕 10/10】冰原联合总督加冕', speaker: '第五战区 · 赤道方舟议政厅',
-    text: '旧议会土崩瓦解！四大势力共同签署《极寒公路宪章》，一致推举你为新纪元冰原联合总督，所有资源库与跨世暗账向你无限敞开！',
+    text: '旧议会土崩瓦解！四大势力共同签署《极寒公路宪章》，一致推举你为新纪元冰原联合总督，所有资源库与开局资金向你无限敞开！',
     c1: '加冕总督！收下全阵营终极宝库（黑盒×2、黄金+10、蓝图大涨）', r1: { blackboxKeys: 2, gold: 10, fuel: 50, scrap: 60, rep: 25 },
-    c2: '将总督国库红利存入下世离岸信托 +¥75,000！', r2: { trust: 75000, gold: 6, blackboxKeys: 1, rep: 25 } },
+    c2: '将总督国库红利存入下一局离岸信托 +¥75,000！', r2: { trust: 75000, gold: 6, blackboxKeys: 1, rep: 25 } },
 
   // arc_loop / arc_arkzero / arc_smuggler 补齐余下衔接幕 (共 18 幕)
-  { arcId: 'arc_loop', stage: 3, minKm: 300, banner: SCENE_ASSETS.crateBlackbox, flag: 'loop_s3', fac: 'syndicate',title: '【轮回 3/8】时间黑匣闪回 · 前世死因画面', speaker: '第二战区 · 黑匣共振',
-    text: '脑中黑匣子突然闪过一段冰冷画面——上一世你正是因为在这里省了半桶油没开柴暖，活生生冻僵在方向盘上！这一世你绝不会重蹈覆辙。',
-    c1: '铭记前世教训，瞬间点悟省油与御寒神技（保暖+10、柴油+18L）', r1: { permWarmth: 10, fuel: 18, morale: 10, rep: 6 },
-    c2: '顺着前世记忆摸出桥洞里藏着的 2 块金条与废铁', r2: { gold: 2, scrap: 22, rep: 6 } },
-  { arcId: 'arc_loop', stage: 4, minKm: 460, banner: SCENE_ASSETS.crateBlackbox, flag: 'loop_s4', fac: 'syndicate',title: '【轮回 4/8】遇见另一位「重生者」的涂鸦', speaker: '第三战区 · 酸雨加油站墙面',
+  { arcId: 'arc_loop', stage: 3, minKm: 300, banner: SCENE_ASSETS.crateBlackbox, flag: 'loop_s3', fac: 'syndicate',title: '【循环 3/8】时间黑匣闪回 · 上一次死因画面', speaker: '第二战区 · 黑匣共振',
+    text: '脑中黑匣子突然闪过一段冰冷画面——上一次你正是因为在这里省了半桶油没开柴暖，活生生冻僵在方向盘上！这一次你绝不会重蹈覆辙。',
+    c1: '铭记上一次教训，瞬间点悟省油与御寒神技（保暖+10、柴油+18L）', r1: { permWarmth: 10, fuel: 18, morale: 10, rep: 6 },
+    c2: '顺着上一次记忆摸出桥洞里藏着的 2 块金条与废铁', r2: { gold: 2, scrap: 22, rep: 6 } },
+  { arcId: 'arc_loop', stage: 4, minKm: 460, banner: SCENE_ASSETS.crateBlackbox, flag: 'loop_s4', fac: 'syndicate',title: '【循环 4/8】遇见另一位「重生者」的涂鸦', speaker: '第三战区 · 酸雨加油站墙面',
     text: '墙上用焊枪刻着一行让你毛骨悚然的话：“如果你也是第 N 世回来改车的，记住：零号方舟的量子锚点就是我们反复重生的源头！”',
     c1: '把这段绝密线索写入编年史，并取走他留下的军工芯片×2', r1: { techChips: 2, gold: 2, morale: 8, rep: 8 },
     c2: '顺手抄走他在油箱暗格留下的抗冻柴油与纳米贴片', r2: { fuel: 24, item: 'it_nanokit', rep: 8 } },
-  { arcId: 'arc_loop', stage: 5, minKm: 685, banner: SCENE_ASSETS.relicForge,    flag: 'loop_s5', fac: 'military', title: '【轮回 5/8】血雾镜面回声 · 与前世自己对话', speaker: '第四战区 · 量子冰雾',
-    text: '血雾中竟折射出一台与你一模一样的残破座驾！电台里传出你自己的声音：“这一世的车比我当年硬十倍……替我冲破 1,000km 去看看无尽深渊！”',
+  { arcId: 'arc_loop', stage: 5, minKm: 685, banner: SCENE_ASSETS.relicForge,    flag: 'loop_s5', fac: 'military', title: '【循环 5/8】血雾镜面回声 · 与上一次的自己对话', speaker: '第四战区 · 量子冰雾',
+    text: '血雾中竟折射出一台与你一模一样的残破座驾！电台里传出你自己的声音：“这一次的车比我当年硬十倍……替我冲破 1,000km 去看看无尽深渊！”',
     c1: '跨时空鸣笛致敬！触发黑匣共鸣（永久战力+16、黑盒+1）', r1: { permAttack: 16, blackboxKeys: 1, morale: 16, rep: 12 },
-    c2: '吸收前世残骸里所有的变异晶核与特种装甲钢', r2: { bioCrystals: 4, scrap: 40, rep: 10 } },
-  { arcId: 'arc_loop', stage: 6, minKm: 795, banner: SCENE_ASSETS.crateBlackbox, flag: 'loop_s6', fac: 'military', title: '【轮回 6/8】破译跨世暗账的量子签名', speaker: '第四战区尾 · 极密终端',
-    text: '你终于明白为什么离岸信托能跨世继承——零号方舟的量子账本不受时间重启影响！你趁机给自己的账户写入了最高级复利签名！',
+    c2: '吸收上一次残骸里所有的变异晶核与特种装甲钢', r2: { bioCrystals: 4, scrap: 40, rep: 10 } },
+  { arcId: 'arc_loop', stage: 6, minKm: 795, banner: SCENE_ASSETS.crateBlackbox, flag: 'loop_s6', fac: 'military', title: '【循环 6/8】破译开局资金的量子签名', speaker: '第四战区尾 · 极密终端',
+    text: '你终于明白为什么离岸信托能带到下一局——零号方舟的量子账本不受时间重启影响！你趁机给自己的账户写入了最高级复利签名！',
     c1: '立刻写入量子复利签名（托管信托+¥50,000、黄金+4）', r1: { trust: 50000, gold: 4, rep: 12 },
     c2: '用量子签名兑换 3 把军用空投钥匙与 2 枚军工芯片', r2: { supplyKeys: 3, techChips: 2, rep: 12 } },
-  { arcId: 'arc_loop', stage: 7, minKm: 905, banner: SCENE_ASSETS.zoneGate,      flag: 'loop_s7', fac: 'military', title: '【轮回 7/8】零号量子锚点的终极召唤', speaker: '第五战区 · 极夜深处',
+  { arcId: 'arc_loop', stage: 7, minKm: 905, banner: SCENE_ASSETS.zoneGate,      flag: 'loop_s7', fac: 'military', title: '【循环 7/8】零号量子锚点的终极召唤', speaker: '第五战区 · 极夜深处',
     text: '黑匣子发烫如炭，直指零号方舟遗迹深处的时间锚点核心：“只要征服零号遗迹或踏入无尽极夜第 5 环带，你便能真正掌控时间线本身！”',
     c1: '锁定终极时间坐标！全车战力+20、护甲上限+35！', r1: { permAttack: 20, permArmor: 35, morale: 20, rep: 15 },
     c2: '先吸满锚点溢出的热能与稀缺材料（柴油+40L、晶核+4、芯片+4）', r2: { fuel: 40, bioCrystals: 4, techChips: 4, rep: 15 } },
-  { arcId: 'arc_loop', stage: 8, minKm: 988, banner: SCENE_ASSETS.homeHero,      flag: 'loop_all_done', fac: 'military', title: '【轮回终幕 8/8】时间线主宰 · 永冻破局者', speaker: '第五战区 · 因果交汇点',
-    text: '无数平行轮回中的你在此刻合而为一！你不再是被极寒追杀的逃亡者，而是改写整颗星球命运的陆地列车传奇！',
-    c1: '收下全轮回终极遗产（黑盒×2、黄金+8、全态满甲！）', r1: { blackboxKeys: 2, gold: 8, armor: 200, morale: 100, rep: 20 },
-    c2: '铸造跨世永恒暗账 +¥85,000，开启无限转世豪车霸业！', r2: { trust: 85000, blackboxKeys: 1, supplyKeys: 3, rep: 20 } },
+  { arcId: 'arc_loop', stage: 8, minKm: 988, banner: SCENE_ASSETS.homeHero,      flag: 'loop_all_done', fac: 'military', title: '【循环终幕 8/8】时间线主宰 · 永冻破局者', speaker: '第五战区 · 因果交汇点',
+    text: '无数平行循环中的你在此刻合而为一！你不再是被极寒追杀的逃亡者，而是改写整颗星球命运的陆地列车传奇！',
+    c1: '收下全循环终极遗产（黑盒×2、黄金+8、全态满甲！）', r1: { blackboxKeys: 2, gold: 8, armor: 200, morale: 100, rep: 20 },
+    c2: '铸造开局资金 +¥85,000，开启无限重来豪车霸业！', r2: { trust: 85000, blackboxKeys: 1, supplyKeys: 3, rep: 20 } },
 
   { arcId: 'arc_arkzero', stage: 4, minKm: 185, banner: SCENE_ASSETS.zoneBridge,  flag: 'ark_s4', fac: 'survivor', title: '【零号 4/9】冰桥下的 ARK-0 急救胶囊', speaker: '第二战区 · 桥墩冰隙',
     text: '你在冰桥桥墩下发现了刻着 ARK-0 编号的军用求生胶囊，里面装着完整的旧世零号方舟工程蓝图残页与急救箱。',
@@ -372,7 +372,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_arkzero', stage: 9, minKm: 982, banner: SCENE_ASSETS.homeHero,    flag: 'ark_all_done', fac: 'survivor', title: '【零号终幕 9/9】双舟并立 · 人类永不熄灭', speaker: '第五战区 · 零号创世大厅',
     text: '随着你的到来，零号方舟与一号赤道方舟的地热电网正式联通！漫长永夜里，人类终于拥有了真正的家！',
     c1: '收下零号创世大礼（黑盒×2、黄金+8、晶核+4、芯片+4）', r1: { blackboxKeys: 2, gold: 8, bioCrystals: 4, techChips: 4, rep: 25 },
-    c2: '开启零号跨世能源分红（托管信托+¥70,000、钥匙×3）', r2: { trust: 70000, supplyKeys: 3, rep: 22 } },
+    c2: '开启零号局外能源分红（托管信托+¥70,000、钥匙×3）', r2: { trust: 70000, supplyKeys: 3, rep: 22 } },
 
   { arcId: 'arc_smuggler', stage: 4, minKm: 315, banner: SCENE_ASSETS.evGold,     flag: 'smug_s4', fac: 'syndicate',title: '【暗网 4/9】截获黑市走私雪地车队暗号', speaker: '第二战区 · 冰原暗道',
     text: '你破解了黑市走私车队专用的短波暗语，顺藤摸瓜在雪谷里发现了一处无主的中转暗仓，满地都是硬通货！',
@@ -381,7 +381,7 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_smuggler', stage: 5, minKm: 430, banner: SCENE_ASSETS.evGold,     flag: 'smug_s5', fac: 'syndicate',title: '【暗网 5/9】黑市地下拍卖会的真正压轴品', speaker: '第三战区 · 秘密拍卖场',
     text: '鸦爷把你带进只有顶级车王才能进的 VIP 内场，台上的压轴品竟是一套旧世特种车用磁能核心与一箱未开封黄金！',
     c1: '凭暗网特权直接底价拿下磁能核心（永久战力+14、芯片+2）', r1: { permAttack: 14, techChips: 2, rep: 12 },
-    c2: '反手把内场高价拍品转卖给土豪，净赚黄金+5与暗账+¥30,000', r2: { gold: 5, trust: 30000, rep: 12 } },
+    c2: '反手把内场高价拍品转卖给土豪，净赚黄金+5与开局资金+¥30,000', r2: { gold: 5, trust: 30000, rep: 12 } },
   { arcId: 'arc_smuggler', stage: 6, minKm: 630, banner: SCENE_ASSETS.zoneBlood,  flag: 'smug_s6', fac: 'syndicate',title: '【暗网 6/9】血雾地下走私隧道的铁轨暗门', speaker: '第四战区 · 走私冰道',
     text: '鸦爷的暗网地图标出了一条绕开血雾重兵的地下走私隧道，沿途还堆着前人来不及运走的走私军火！',
     c1: '全速穿过暗道推进 +18km 并搬空走私穿甲弹与黄金！', r1: { km: 18, gold: 4, item: 'it_ap_shell', rep: 12 },
@@ -393,10 +393,10 @@ const SAGA_CHAPTER_SEEDS = [
   { arcId: 'arc_smuggler', stage: 8, minKm: 895, banner: SCENE_ASSETS.evGold,     flag: 'smug_s8', fac: 'syndicate',title: '【暗网 8/9】暗网百商同盟为你断绝议会补给', speaker: '第五战区 · 极夜商路',
     text: '获救的鸦爷立刻下令全冰原地下暗网全面断供方舟议会！大量原本运往议会的顶级柴油、金条与芯片全部改道送到了你的列车旁！',
     c1: '笑纳全部截胡军备（柴油+42L、芯片+3、黄金+5）', r1: { fuel: 42, techChips: 3, gold: 5, rep: 16 },
-    c2: '直接折算进你的跨世离岸黑金账户（+¥60,000）', r2: { trust: 60000, gold: 4, rep: 16 } },
-  { arcId: 'arc_smuggler', stage: 9, minKm: 970, banner: SCENE_ASSETS.evGold,     flag: 'smug_all_done', fac: 'syndicate',title: '【暗网终幕 9/9】冰原暗网之王 · 跨世豪门', speaker: '第五战区 · 暗网黄金殿',
+    c2: '直接折算进你的开局资金账户（+¥60,000）', r2: { trust: 60000, gold: 4, rep: 16 } },
+  { arcId: 'arc_smuggler', stage: 9, minKm: 970, banner: SCENE_ASSETS.evGold,     flag: 'smug_all_done', fac: 'syndicate',title: '【暗网终幕 9/9】冰原暗网之王 · 豪门', speaker: '第五战区 · 暗网黄金殿',
     text: '鸦爷将象征暗网最高权柄的黑金徽章交到你手里：“从今往后，这片冰原上每一笔黄金、每一把绝密黑盒，都听你号令！”',
-    c1: '执掌暗网霸权！领取黑盒×2、黄金+10、跨世信托+¥50,000！', r1: { blackboxKeys: 2, gold: 10, trust: 50000, rep: 25 },
+    c1: '执掌暗网霸权！领取黑盒×2、黄金+10、开局资金+¥50,000！', r1: { blackboxKeys: 2, gold: 10, trust: 50000, rep: 25 },
     c2: '用暗网最高工艺全面升级战车（战力+22、护甲+40、钥匙×3）', r2: { permAttack: 22, permArmor: 40, supplyKeys: 3, rep: 22 } },
 ];
 
@@ -414,7 +414,7 @@ function applySagaReward(s, rw, fac) {
   if (rw.bioCrystals) { s.bioCrystals = (s.bioCrystals || 0) + rw.bioCrystals; parts.push(`晶核+${rw.bioCrystals}`); }
   if (rw.supplyKeys) { s.supplyKeys += rw.supplyKeys; parts.push(`空投钥匙+${rw.supplyKeys}`); }
   if (rw.blackboxKeys) { s.blackboxKeys += rw.blackboxKeys; parts.push(`绝密黑盒+${rw.blackboxKeys}`); }
-  if (rw.trust) { s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + rw.trust; parts.push(`下世信托+¥${rw.trust.toLocaleString()}`); }
+  if (rw.trust) { s.pendingVaultDeposit = (s.pendingVaultDeposit || 0) + rw.trust; parts.push(`下一局信托+¥${rw.trust.toLocaleString()}`); }
   if (rw.permAttack) { s.shopBuffs.attack = (s.shopBuffs.attack || 0) + rw.permAttack; parts.push(`永久战力+${rw.permAttack}`); }
   if (rw.permArmor) { s.shopBuffs.maxArmor = (s.shopBuffs.maxArmor || 0) + rw.permArmor; parts.push(`护甲上限+${rw.permArmor}`); }
   if (rw.permWarmth) { s.shopBuffs.warmth = (s.shopBuffs.warmth || 0) + rw.permWarmth; parts.push(`永久保暖+${rw.permWarmth}℃`); }
@@ -432,7 +432,7 @@ export function getNextSagaChapter(run, meta) {
     const curStage = ap[ch.arcId] || 0;
     // 顺序联通：只有完成了前一幕（或起始幕）且行驶达到里程门槛才会无缝触发下一幕！
     if (curStage === ch.stage - 1 && km >= ch.minKm) {
-      // 跨世轮回链要求第 2 世+
+      // 黑匣循环链要求第 2 世+
       if (ch.arcId === 'arc_loop' && (meta?.runs || 0) < 1) continue;
       // 老周寻亲后续幕要求老周在车上
       if (ch.arcId === 'arc_zhou' && !run.crew?.some((c) => c.id === 'zhou')) continue;

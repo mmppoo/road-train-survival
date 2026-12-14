@@ -4,8 +4,8 @@
 // 2) 4 大怪物谱系（掠夺者武装 / 极寒变异兽 / 失控军工机械 / 寒渊血雾怪谈）× 16 种具名怪物与精英悬赏，附带真实弱点克制 + 晶核/芯片专属掉落！
 // 3) 末日公路 5 大特种商店（军火黑市 / 流浪商队 / 晶核基因诊所 / 地堡工坊 / 黑匣子典当行）+ 5 种战斗/战术消耗品！
 
-export const GAME_TITLE = '这车我改定了';
-export const GAME_SUBTITLE = '极寒前七天 · 12车双分支进化 × 四大怪群 × 废土商路';
+export const GAME_TITLE = '开局一辆电动车';
+export const GAME_SUBTITLE = '极寒公路 · 五关 · 一千公里';
 
 export const SCENE_ASSETS = {
   homeHero: './assets/images/bg_home_cover_hero.jpg',
@@ -86,7 +86,7 @@ export const HIGHWAY_ZONES = [
 ];
 
 // 各战区敌人战力倍数（守关、刷怪、剧情战斗、随机事件战斗、无尽环带都按所在战区乘这个数）
-// 新号认真打第一局大约三成能通关，多数死在第四、五战区；之后靠转世积累一局比一局走得远
+// 新号认真打第一局大约三成能通关，多数死在第四、五战区；之后一局局积累一局比一局走得远
 export const ZONE_POWER_MULT = [1, 1.2, 2.7, 3.5, 4.6];
 
 export const DRIVING_STANCES = [
@@ -96,7 +96,7 @@ export const DRIVING_STANCES = [
 ];
 
 export const PREP_NEWS_TICKER = [
-  { minHours: 97,  priceMult: 1.0,  label: '物价正常 (1.0x)', text: '【都市早报】气象台称本月下旬将有较强冷空气南下，超市货源充足，各大 4S 店年底促销。' },
+  { minHours: 97,  priceMult: 1.0,  label: '物价正常（1.0 倍）', text: '【都市早报】气象台称本月下旬将有较强冷空气南下，超市货源充足，各大 4S 店年底促销。' },
   { minHours: 49,  priceMult: 1.15, label: '抢购涨价 (+15%)', text: '【紧急播报】北极极地涡旋异常断裂！多地超市羽绒服与方便面遭抢购，物价普涨 15%！' },
   { minHours: 0,   priceMult: 1.30, label: '恐慌飙涨 (+30%)', text: '【全城预警】气温骤降至零下十度，超市货架告急、油站排起长龙，物价暴涨 30%！距大断电不足两天！' },
 ];
@@ -111,8 +111,8 @@ export const ORIGINS = [
   {
     id: 'worker', name: '普通打工人', tag: '真实起步 ¥26,000', cash: 26000,
     unlockType: 'free', diamondCost: 0, unlockText: '初始免费解锁',
-    desc: '银行卡里就躺着攒了三年的两万六。第一世从单车/电驴/五菱精打细算，靠转世滚雪球提超跑与矿山巨兽。',
-    bonusText: '现金 ¥26,000 ｜ 转世继承金永久 +25%',
+    desc: '银行卡里就躺着攒了三年的两万六。第一局从单车/电驴/五菱精打细算，一局局滚雪球提超跑与矿山巨兽。',
+    bonusText: '现金 ¥26,000 ｜ 开局继承金永久 +25%',
     carDiscount: 0, inheritanceBonus: 0.25, initScrap: 16, initFood: 5, initFuel: 16, initMed: 2,
   },
   {
@@ -586,12 +586,12 @@ export const HIGHWAY_SHOPS = [
     ],
   },
   {
-    id: 'shop_bio', name: '晶核基因黑诊所', short: '基因诊所', badge: '消耗变异晶核 · 本世永久强化',
+    id: 'shop_bio', name: '晶核基因黑诊所', short: '基因诊所', badge: '消耗变异晶核 · 本局永久强化',
     banner: SCENE_ASSETS.shopBio,
     desc: '藏在废弃防空洞里的疯狂基因医生，收购你狩猎变异兽爆出的【变异晶核】，直接强化全车乘员与生物装甲！',
     offers: [
-      { id: 'bio_power',   name: '狂战基因血清（永久战力 +18）', costType: 'bioCrystals', cost: 3, permBuff: { attack: 18 }, desc: '本世永久提升车队基础战力 +18，可重复注射' },
-      { id: 'bio_armor',   name: '霜骨生物覆甲（永久护甲上限 +35）', costType: 'bioCrystals', cost: 3, permBuff: { maxArmor: 35, healNow: 35 }, desc: '本世永久提升车甲上限 +35 并立即回复 35 护甲' },
+      { id: 'bio_power',   name: '狂战基因血清（永久战力 +18）', costType: 'bioCrystals', cost: 3, permBuff: { attack: 18 }, desc: '本局永久提升车队基础战力 +18，可重复注射' },
+      { id: 'bio_armor',   name: '霜骨生物覆甲（永久护甲上限 +35）', costType: 'bioCrystals', cost: 3, permBuff: { maxArmor: 35, healNow: 35 }, desc: '本局永久提升车甲上限 +35 并立即回复 35 护甲' },
       { id: 'bio_warmth',  name: '极寒耐冻血清（永久保暖 +12）', costType: 'bioCrystals', cost: 2, permBuff: { warmth: 12 }, desc: '大幅增强抗冻耐寒能力，无惧 -70℃ 极夜' },
       { id: 'bio_morale',  name: '神经安定剂（全员士气拉满 + 急救药×3）', costType: 'bioCrystals', cost: 2, give: { morale: 40, med: 3 }, desc: '瞬间驱散血雾恐惧并补充战地药品' },
     ],
@@ -608,14 +608,14 @@ export const HIGHWAY_SHOPS = [
     ],
   },
   {
-    id: 'shop_blackbox', name: '黑匣子神秘典当行', short: '黑匣典当', badge: '换钥匙 / 跨世离岸金条',
+    id: 'shop_blackbox', name: '黑匣子神秘典当行', short: '黑匣典当', badge: '换钥匙 / 开局金条',
     banner: SCENE_ASSETS.crateBlackbox,
-    desc: '只认硬通货的神秘跨世联络点，可用战利品直接兑换空投钥匙、绝密黑盒与跨世离岸信托凭证！',
+    desc: '只认硬通货的神秘联络点，可用战利品直接兑换空投钥匙、绝密黑盒与开局资金凭证！',
     offers: [
       { id: 'bb_supply_key', name: '军用空投钥匙 ×2', costType: 'goldLoot', cost: 4, giveMeta: { supplyKeys: 2 }, desc: '立即去「撬空投箱」抽取高星车厢蓝图' },
       { id: 'bb_black_key',  name: '绝密黑盒钥匙 ×1', costType: 'techChips', cost: 4, giveMeta: { blackboxKeys: 1 }, desc: '用来抽取红色神话级金手指！' },
-      { id: 'bb_trust_bond', name: '跨世离岸黄金凭证（托管信托 +¥45,000）', costType: 'goldLoot', cost: 5, giveTrust: 45000, desc: '把本世多余黄金锁进跨世信托，结算直接汇入下世买豪车！' },
-      { id: 'bb_intel_pack', name: '购买旧时代绝密坐标（解锁 0714 防空洞密码）', costType: 'bioCrystals', cost: 4, giveIntel: 'bunker_0714', oncePerRun: true, desc: '永久写入跨世黑匣子情报库，零伤白嫖军火库' },
+      { id: 'bb_trust_bond', name: '开局黄金凭证（托管信托 +¥45,000）', costType: 'goldLoot', cost: 5, giveTrust: 45000, desc: '把本局多余黄金锁进开局资金，结算直接汇入下一局买豪车！' },
+      { id: 'bb_intel_pack', name: '购买旧时代绝密坐标（解锁 0714 防空洞密码）', costType: 'bioCrystals', cost: 4, giveIntel: 'bunker_0714', oncePerRun: true, desc: '永久写入黑匣子情报库，零伤白嫖军火库' },
     ],
   },
 ];
@@ -648,7 +648,7 @@ export const CREW_CATALOG = [
   {
     id: 'zhou', name: '老周', role: '首席机械师', portrait: './assets/images/crew_zhou.jpg',
     attackBonus: 16, dailyHeal: 8, scrapSave: 0.1, giftPref: 'scrap', giftText: '送 10 废铁',
-    bio: '前世在极寒第 15 天替你修好断轴、自己冻死雪坑的老师傅。有他在车上，焊装甲与末日爆改全打折。',
+    bio: '上一次在极寒第 15 天替你修好断轴、自己冻死雪坑的老师傅。有他在车上，焊装甲与末日爆改全打折。',
     lines: {
       normal: '“底盘大梁我刚又补了两道焊缝，放心踩油门，散架了算我的。”',
       lowArmor: '“车皮都快撞穿了！下个背风坡停一脚，把焊枪递我，别拿命硬扛！”',
@@ -704,21 +704,21 @@ export const CREW_CATALOG = [
 
 export const GOLDEN_FINGERS = [
   { id: 'space',          name: '折叠空间',       rarity: 'purple', unlockType: 'free',      diamondCost: 0,    tagline: '囤货收益爆增 · 货舱翻倍扩容', voice: '【空间回响】', desc: '独立冷库空间，前七天扫超市与公路搜刮收益暴涨，每级货舱 +50，满级每日吐出热食备油。' },
-  { id: 'blackbox',       name: '行车黑匣子',     rarity: 'purple', unlockType: 'milestone', milestoneText: '累计行驶 220 km 或 180 钻石', milestoneKm: 220, diamondCost: 180, tagline: '胜算透视 · 跨世情报先手', voice: '【黑匣子滴鸣】', desc: '前世死前焊进脑子的记忆芯片，精准透视敌我胜算，每世结算额外多赚空投钥匙与继承金。' },
+  { id: 'blackbox',       name: '行车黑匣子',     rarity: 'purple', unlockType: 'milestone', milestoneText: '累计行驶 220 km 或 180 钻石', milestoneKm: 220, diamondCost: 180, tagline: '胜算透视 · 情报先手', voice: '【黑匣子滴鸣】', desc: '上一次死前焊进脑子的记忆芯片，精准透视敌我胜算，每局结算额外多赚空投钥匙与继承金。' },
   { id: 'workbench',      name: '废土魔改台',     rarity: 'gold',   unlockType: 'milestone', milestoneText: '累计行驶 420 km 或 260 钻石', milestoneKm: 420, diamondCost: 260, tagline: '改装省料 · 行进自动焊甲', voice: '【魔改台火花】', desc: '改装与挂车耗材大降，行进间自动焊补车甲，满级羁绊加成额外 +35%。' },
   { id: 'radio',          name: '明日短波电台',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '单局存活至第 26 天 或 300 钻石', milestoneDay: 26, diamondCost: 300, tagline: '截获明天空投 · 挑拨匪帮', voice: '【明日短波】', desc: '能收到 24 小时后无线电波，专截军用空投，顺便发假密电削弱强敌战力。' },
-  { id: 'appraiser',      name: '鉴宝估价眼',     rarity: 'gold',   unlockType: 'milestone', milestoneText: '累计转世 5 世 或 340 钻石', milestoneRuns: 5, diamondCost: 340, tagline: '拍卖必赢 · 废墟透视黄金', voice: '【估价眼锁焦】', desc: '一眼看穿黑市二楼拍卖托儿，翻倍爆出末日黄金，下世提超跑速度翻倍。' },
+  { id: 'appraiser',      name: '鉴宝估价眼',     rarity: 'gold',   unlockType: 'milestone', milestoneText: '累计打满 5 局 或 340 钻石', milestoneRuns: 5, diamondCost: 340, tagline: '拍卖必赢 · 废墟透视黄金', voice: '【估价眼锁焦】', desc: '一眼看穿黑市二楼拍卖托儿，翻倍爆出末日黄金，下一局提超跑速度翻倍。' },
   { id: 'contract',       name: '末日契约书',     rarity: 'gold',   unlockType: 'milestone', milestoneText: '击败 8 支镜像/强盗 或 380 钻石', milestonePvp: 8, diamondCost: 380, tagline: '收编仇敌打黑工 · 每日进贡', voice: '【黑铁契约】', desc: '击败强盗或清算恩怨仇人后强签契约收编为苦力，战后额外榨取废铁与黄金。' },
   { id: 'furnace_god',    name: '极寒锻造炉',     rarity: 'purple', unlockType: 'milestone', milestoneText: '累计击杀 15 怪 或 280 钻石', milestoneKills: 15, diamondCost: 280, tagline: '废铁双倍精炼 · 战后自修', voice: '【锻炉轰鸣】', desc: '随身微型高炉：每日自动精炼 +12 废铁并焊补 +14 车甲，车载工作台打造全线半价！' },
   { id: 'fuel_siphon',    name: '无限油箱虹吸',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '最远推进 650 km 或 420 钻石', milestoneKm: 650, diamondCost: 420, tagline: '油耗 -35% · 战后吸干敌油', voice: '【虹吸启动】', desc: '特种油路循环：行驶油耗直降 35%，每场战术车战胜利自动从敌骸虹吸 +16L 抗冻柴油！' },
   { id: 'vip_blackcard',  name: '冰原商盟黑卡',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '首次通关赤道方舟 或 520 钻石', milestoneWin: 1, diamondCost: 520, tagline: '全商店折上折 · 暴利套现', voice: '【黑卡鉴权】', desc: '前七天超市、4S 店与末日五大废土商店全线额外享 8 折，开局额外多发 ¥35,000 备用金！' },
   { id: 'mech_overmind',  name: '机械飞升智脑',   rarity: 'gold',   unlockType: 'milestone', milestoneText: '通关灾变 2 级 或 640 钻石', milestoneAsc: 2, diamondCost: 640, tagline: '自动炮台补刀 · 专克机甲', voice: '【智脑接管】', desc: '战中每回合自动触发高频副炮补刀，全车战力 +42，对【失控军工机械】增伤 +35%！' },
   { id: 'swarm',          name: '机械蜂群主脑',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 980 钻石', diamondCost: 980, tagline: '无人蜂群先手洗地 · 零伤搜刮', voice: '【蜂群升空】', desc: '藏在车顶弹舱的军用微型无人机群，开战先手洗地、搜刮大幅免伤。' },
-  { id: 'gene',           name: '基因吞噬核心',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1080 钻石', diamondCost: 1080, tagline: '越战越强 · 极寒肉身抗冻', voice: '【基因跃迁】', desc: '每赢一场战斗永久提升本世战力，大幅增强极寒抗冻能力。' },
+  { id: 'gene',           name: '基因吞噬核心',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1080 钻石', diamondCost: 1080, tagline: '越战越强 · 极寒肉身抗冻', voice: '【基因跃迁】', desc: '每赢一场战斗永久提升本局战力，大幅增强极寒抗冻能力。' },
   { id: 'rebate',         name: '百倍物资返还',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1180 钻石', diamondCost: 1180, tagline: '消耗暴击返还 · 越用越多', voice: '【百倍返还】', desc: '消耗油粮或赠予专家物资时概率触发高倍返还，开到终点油箱比出门还满。' },
-  { id: 'chrono',         name: '时间锚点表',     rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1280 钻石', diamondCost: 1280, tagline: '濒死瞬时回溯 · 命运重掷', voice: '【指针倒转】', desc: '每世自带濒死时间回溯（1 次，满级 2 次；灾变越高拉回的车甲越少），满级结算奖励 ×1.5。' },
+  { id: 'chrono',         name: '时间锚点表',     rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1280 钻石', diamondCost: 1280, tagline: '濒死瞬时回溯 · 命运重掷', voice: '【指针倒转】', desc: '每局自带濒死时间回溯（1 次，满级 2 次；灾变越高拉回的车甲越少），满级结算奖励 ×1.5。' },
   { id: 'frost_sovereign',name: '永冬冰霜主宰',   rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1480 钻石', diamondCost: 1480, tagline: '免疫一切冻伤 · 越冷越狂暴', voice: '【永冬降临】', desc: '神话级极寒权柄：完全免疫零下百度失温冻伤，且外界每降低 10℃ 全车战力额外暴涨 +18！' },
-  { id: 'karma_eye',      name: '因果律轮回之眼', rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1680 钻石', diamondCost: 1680, tagline: '过载充能翻倍 · 结算钻石暗账×1.8', voice: '【因果重构】', desc: '至高神话金手指：车战每回合额外 +20% 过载充能、全怪系增伤 +25%，转世结算暗账与钻石 ×1.8！' },
+  { id: 'karma_eye',      name: '因果律循环之眼', rarity: 'red',    unlockType: 'gacha',     milestoneText: '绝密黑盒抽取 或 1680 钻石', diamondCost: 1680, tagline: '过载充能翻倍 · 结算钻石开局资金×1.8', voice: '【因果重构】', desc: '至高神话金手指：车战每回合额外 +20% 过载充能、全怪系增伤 +25%，重来结算开局资金与钻石 ×1.8！' },
 ];
 
 export const PREP_MARKETS = [
@@ -762,18 +762,18 @@ export const PREP_MARKETS = [
   },
   {
     id: 'bank', name: '金融街与货运站', short: '金融货运', badge: '奔波 10-24h · 套现急单', banner: SCENE_ASSETS.freight,
-    desc: '跑急单包车货运（16h）、刷爆信用卡变现（10~24h）、抢今日捡漏（8h），或将余钱存入【跨世离岸信托】！',
+    desc: '跑急单包车货运（16h）、刷爆信用卡变现（10~24h）、抢今日捡漏（8h），或将余钱存入【开局资金】！',
     isBank: true, items: [],
   },
 ];
 
 export const HEIRLOOM_UPGRADES = [
-  { id: 'hl_trust',      name: '跨世离岸理财', maxLv: 6, baseCost: 2, desc: '每级使以后每世开局自动多发 ¥45,000 启动现金（满级白送 ¥270,000）' },
-  { id: 'hl_discount',   name: '前世商业人脉', maxLv: 5, baseCost: 2, desc: '每级使各大超市与 4S 店永久打折 7%（买兰博超跑与矿山巨兽巨省钱）' },
-  { id: 'hl_gold_sense', name: '废土黄金嗅觉', maxLv: 5, baseCost: 2, desc: '每级使公路推进更易爆黄金，且每块黄金折算下世继承金 +15%' },
+  { id: 'hl_trust',      name: '局外离岸理财', maxLv: 6, baseCost: 2, desc: '每级使以后每局开局自动多发 ¥45,000 启动现金（满级白送 ¥270,000）' },
+  { id: 'hl_discount',   name: '上一次商业人脉', maxLv: 5, baseCost: 2, desc: '每级使各大超市与 4S 店永久打折 7%（买兰博超跑与矿山巨兽巨省钱）' },
+  { id: 'hl_gold_sense', name: '废土黄金嗅觉', maxLv: 5, baseCost: 2, desc: '每级使公路推进更易爆黄金，且每块黄金折算下一局继承金 +15%' },
   { id: 'hl_hitch_mem',  name: '重型牵引记忆', maxLv: 2, baseCost: 4, desc: '每级使全车型初始拖挂车厢挂钩上限永久 +1 节' },
-  { id: 'hl_armor_mem',  name: '装甲工艺传承', maxLv: 5, baseCost: 2, desc: '每级使以后每世主车初始装甲上限永久 +20、初始战力 +6' },
-  { id: 'hl_key_vault',  name: '军用密匙渠道', maxLv: 3, baseCost: 4, desc: '每级使以后每世结束结算额外多送 1 把军用空投钥匙' },
+  { id: 'hl_armor_mem',  name: '装甲工艺传承', maxLv: 5, baseCost: 2, desc: '每级使以后每局主车初始装甲上限永久 +20、初始战力 +6' },
+  { id: 'hl_key_vault',  name: '军用密匙渠道', maxLv: 3, baseCost: 4, desc: '每级使以后每局结束结算额外多送 1 把军用空投钥匙' },
 ];
 
 export const TRAILER_CATALOG = [
@@ -811,11 +811,11 @@ export const DISASTER_TIMELINE = [
 ];
 
 export const MILEAGE_PASS = [
-  { km: 100,  label: '突破 100 km',  rewardText: '空投钥匙 ×2 + 暗账 ¥20,000', supplyKeys: 2, vaultCash: 20000 },
-  { km: 250,  label: '突破 250 km',  rewardText: '空投钥匙 ×2 + 轮回点 ×2',     supplyKeys: 2, pts: 2 },
-  { km: 450,  label: '突破 450 km',  rewardText: '绝密黑盒 ×1 + 暗账 ¥45,000', blackboxKeys: 1, vaultCash: 45000 },
-  { km: 700,  label: '突破 700 km',  rewardText: '空投钥匙 ×3 + 轮回点 ×3',     supplyKeys: 3, pts: 3 },
-  { km: 1000, label: '抵达赤道方舟', rewardText: '绝密黑盒 ×2 + 暗账 ¥120,000', blackboxKeys: 2, vaultCash: 120000 },
+  { km: 100,  label: '突破 100 km',  rewardText: '空投钥匙 ×2 + 开局资金 ¥20,000', supplyKeys: 2, vaultCash: 20000 },
+  { km: 250,  label: '突破 250 km',  rewardText: '空投钥匙 ×2 + 成长点 ×2',     supplyKeys: 2, pts: 2 },
+  { km: 450,  label: '突破 450 km',  rewardText: '绝密黑盒 ×1 + 开局资金 ¥45,000', blackboxKeys: 1, vaultCash: 45000 },
+  { km: 700,  label: '突破 700 km',  rewardText: '空投钥匙 ×3 + 成长点 ×3',     supplyKeys: 3, pts: 3 },
+  { km: 1000, label: '抵达赤道方舟', rewardText: '绝密黑盒 ×2 + 开局资金 ¥120,000', blackboxKeys: 2, vaultCash: 120000 },
 ];
 
 export const LEADERBOARD_NPCS = [
@@ -844,12 +844,12 @@ export const ACHIEVEMENTS = [
   { id: 'ach_train_4',      name: '钢铁长龙',       desc: '单局同时挂载 4 节及以上拖挂车厢', rewardBB: 1 },
   { id: 'ach_synergy',      name: '回路共振',       desc: '首次通过调位激活任意 1 组相邻车厢羁绊', rewardKeys: 1 },
   { id: 'ach_overclock',    name: '电磁天罚',       desc: '激活「核电舱 × 轨道炮」高压超频羁绊', rewardBB: 1 },
-  { id: 'ach_slap_ex',      name: '一脚油门溅黑雪', desc: '在第 8 天断电夜冷酷打脸前世白眼狼', rewardPts: 1 },
-  { id: 'ach_bunker',       name: '跨世密码截胡',   desc: '凭黑匣子密码 0714 零风险直开旧时代防空洞', rewardKeys: 2 },
+  { id: 'ach_slap_ex',      name: '一脚油门溅黑雪', desc: '在第 8 天断电夜冷酷打脸白眼狼', rewardPts: 1 },
+  { id: 'ach_bunker',       name: '局外密码截胡',   desc: '凭黑匣子密码 0714 零风险直开旧时代防空洞', rewardKeys: 2 },
   { id: 'ach_pvp_3',        name: '公路霸主',       desc: '累计击败 3 支玩家镜像或榜单强敌车队', rewardKeys: 2 },
   { id: 'ach_auction_trap', name: '二楼坑杀王',     desc: '在废土黑市拍卖会成功设局坑杀抬价土豪', rewardKeys: 1 },
   { id: 'ach_crew_3',       name: '黄金车组',       desc: '单局招募 3 位及以上传奇专家上车', rewardKeys: 2 },
-  { id: 'ach_vault_200k',   name: '跨世财阀',       desc: '跨世暗账累计存款突破 ¥200,000', rewardPts: 2 },
+  { id: 'ach_vault_200k',   name: '财阀',       desc: '开局资金累计存款突破 ¥200,000', rewardPts: 2 },
   { id: 'ach_gold_10',      name: '满载黄金',       desc: '单局携带 10 块及以上末日黄金', rewardKeys: 1 },
   { id: 'ach_zone3',        name: '穿越酸雨幕',     desc: '驶入第三战区「酸雨重工废墟」(380km)', rewardKeys: 1 },
   { id: 'ach_zone4',        name: '血雾幸存者',     desc: '驶入第四战区「暗红血雾禁区」(600km)', rewardKeys: 2 },
@@ -881,7 +881,7 @@ export const ENDINGS_CATALOG = [
   { id: 'end_story_open',   title: '开门 · 冷核',                     tier: 'S+', victory: true },
   { id: 'end_story_spring', title: '春天会来 · 冷核',                 tier: 'S+', victory: true },
   { id: 'end_story_seize',  title: '新的议会 · 冷核',                 tier: 'S',  victory: true },
-  { id: 'end_story_last',   title: '最后一世 · 冷核',                 tier: 'S',  victory: true },
+  { id: 'end_story_last',   title: '最后一局 · 冷核',                 tier: 'S',  victory: true },
   { id: 'end_story_inside', title: '门里的人 · 冷核',                 tier: 'A',  victory: true },
   { id: 'end_story_queue',  title: '排队的人 · 冷核',                 tier: 'A',  victory: true },
   { id: 'end_dead_city',    title: '折戟死城 · 冻僵的高架桥',         tier: 'C',  victory: false },
@@ -932,7 +932,7 @@ export const ASCENSION_TIERS = [
   { level: 4,  name: '灾变 4 级 · 暴雪封城',     enemyMult: 1.90, dmgMult: 1.45, fuelMult: 1.20, tempDelta: -17, prepHoursPenalty: 16, priceMult: 1.20, rewardMult: 2.15, bpBonus: 15, desc: '敌战力 ×1.90，外界 -17℃，强烈需要 T2 分支进化与车厢羁绊。' },
   { level: 5,  name: '灾变 5 级 · 酸雪蚀骨',     enemyMult: 2.10, dmgMult: 1.60, fuelMult: 1.25, tempDelta: -21, prepHoursPenalty: 20, priceMult: 1.25, rewardMult: 2.55, bpBonus: 20, desc: '中阶大门槛！敌战力 ×2.22，油耗 +25%，奖励 ×2.55！' },
   { level: 6,  name: '灾变 6 级 · 血雾压境',     enemyMult: 2.35, dmgMult: 1.75, fuelMult: 1.30, tempDelta: -25, prepHoursPenalty: 24, priceMult: 1.30, rewardMult: 3.00, bpBonus: 26, desc: '敌战力 ×2.35，筹备少整一天 (-24h)，必须冲刺 T3 终极核心！' },
-  { level: 7,  name: '灾变 7 级 · 磁暴长夜',     enemyMult: 2.60, dmgMult: 1.92, fuelMult: 1.35, tempDelta: -29, prepHoursPenalty: 28, priceMult: 1.35, rewardMult: 3.50, bpBonus: 32, desc: '敌战力 ×2.60，外界 -29℃，跨世科技树与战术炸弹成为通关命脉。' },
+  { level: 7,  name: '灾变 7 级 · 磁暴长夜',     enemyMult: 2.60, dmgMult: 1.92, fuelMult: 1.35, tempDelta: -29, prepHoursPenalty: 28, priceMult: 1.35, rewardMult: 3.50, bpBonus: 32, desc: '敌战力 ×2.60，外界 -29℃，蓝图科技树与战术炸弹成为通关命脉。' },
   { level: 8,  name: '灾变 8 级 · 冻土炼狱',     enemyMult: 2.85, dmgMult: 2.28, fuelMult: 1.42, tempDelta: -34, prepHoursPenalty: 32, priceMult: 1.40, rewardMult: 4.10, bpBonus: 40, desc: '敌战力 ×2.85，油耗 +42%，唯有豪车/巨兽 + 满编羁绊方可突破！' },
   { level: 9,  name: '灾变 9 级 · 冰河绝境',     enemyMult: 3.10, dmgMult: 2.38, fuelMult: 1.50, tempDelta: -39, prepHoursPenalty: 36, priceMult: 1.46, rewardMult: 4.80, bpBonus: 50, desc: '敌战力 ×3.10，外界 -39℃，对 12 项科技与全套构筑的终极试炼！' },
   { level: 10, name: '灾变 10 级 · 永冻灭世',    enemyMult: 3.35, dmgMult: 2.45, fuelMult: 1.58, tempDelta: -45, prepHoursPenalty: 40, priceMult: 1.52, rewardMult: 5.80, bpBonus: 70, desc: '最高荣誉炼狱！敌战力 ×3.35、战损 ×2.45、外界 -45℃、奖励 ×5.80！' },
@@ -965,19 +965,19 @@ export const WASTELAND_FACTIONS = [
 ];
 
 // ==========================================
-// v4.0 跨世蓝图科技树（3大分支 × 4节点 = 12项永久深度研发，Lv.1→Lv.5）
+// v4.0 蓝图科技树（3大分支 × 4节点 = 12项永久深度研发，Lv.1→Lv.5）
 // ==========================================
 export const TECH_TREE = [
   // 重工底盘系
-  { id: 'tc_hull_alloy',   branch: 'chassis', name: '超低温钛钢冶金', maxLv: 5, baseCost: 3, desc: '每级全车护甲上限 +35、初始战力 +12（永久跨世生效）' },
+  { id: 'tc_hull_alloy',   branch: 'chassis', name: '超低温钛钢冶金', maxLv: 5, baseCost: 3, desc: '每级全车护甲上限 +35、初始战力 +12（永久局外生效）' },
   { id: 'tc_evo_craft',    branch: 'chassis', name: '模块化爆改工艺', maxLv: 5, baseCost: 4, desc: '每级使 T2 分支进化与 T3 终极核心废铁消耗永久 -10%' },
   { id: 'tc_auto_weld',    branch: 'chassis', name: '纳米自愈焊枪',   maxLv: 5, baseCost: 4, desc: '每级公路每日自动免费焊补车甲 +6、保暖 +4' },
   { id: 'tc_cryo_engine',  branch: 'chassis', name: '极夜抗冻引擎',   maxLv: 5, baseCost: 5, desc: '每级每日推进 +3km、油耗 -1L（最低3L）' },
   // 商贸外交系
-  { id: 'tc_rep_start',    branch: 'trade',   name: '前世江湖名望',   maxLv: 5, baseCost: 3, desc: '每级开局四大末日势力初始声望全部 +8' },
+  { id: 'tc_rep_start',    branch: 'trade',   name: '上一次江湖名望',   maxLv: 5, baseCost: 3, desc: '每级开局四大末日势力初始声望全部 +8' },
   { id: 'tc_shop_vip',     branch: 'trade',   name: '废土商路通行证', maxLv: 5, baseCost: 4, desc: '每级废土五大特种商店全货币价格再降 6%（可与商盟折扣叠加！）' },
   { id: 'tc_loot_radar',   branch: 'trade',   name: '稀有晶芯扫描仪', maxLv: 5, baseCost: 4, desc: '每级狩猎怪物有 20% 概率额外多爆 +1 变异晶核或军工芯片' },
-  { id: 'tc_trust_yield',  branch: 'trade',   name: '离岸复利信托',   maxLv: 5, baseCost: 5, desc: '每级使每世结算继承金与托管信托额外增值 +14%' },
+  { id: 'tc_trust_yield',  branch: 'trade',   name: '离岸复利信托',   maxLv: 5, baseCost: 5, desc: '每级使每局结算继承金与托管信托额外增值 +14%' },
   // 末日战术系
   { id: 'tc_bomb_pack',    branch: 'tactics', name: '随车战术弹药箱', maxLv: 5, baseCost: 3, desc: '每级开局随机自带 1 枚顶级战术炸弹/纳米速修贴片' },
   { id: 'tc_weak_mastery', branch: 'tactics', name: '弱点解剖数据库', maxLv: 5, baseCost: 4, desc: '每级对四大怪物谱系的弱点克制额外增伤 +8%' },
@@ -994,7 +994,7 @@ export const STORY_ARCS_META = [
   { id: 'arc_grudge',  name: '复仇 · 林薇薇与周豪崩坏', stages: 3, desc: '前七天结仇记账 → 第8天断电夜抉择放逐/收编 → 酸雨废墟截杀伏击或戴罪献密' },
   { id: 'arc_bio',     name: '秘辛 · 极寒变异共生起源', stages: 3, desc: '冰封死城拾获活体冰晶 → 酸雨冷库基因科学家抉择 → 极夜冰原驯服/净化霜骨巨兽' },
   { id: 'arc_faction', name: '势力 · 商盟与军工争夺战', stages: 3, desc: '铁道商盟护镖委托 → 旧世军工卫星归属抉择 → 赤道前线联合军阵总决战' },
-  { id: 'arc_loop',    name: '轮回 · 前世黑匣遗产密室', stages: 2, desc: '跨世记忆共振定位前世埋藏坐标 → 开启前世自己留下的极寒应急地下金库' },
+  { id: 'arc_loop',    name: '循环 · 上一次黑匣遗产密室', stages: 2, desc: '局外记忆共振定位上一次埋藏坐标 → 开启上一次的自己留下的极寒应急地下金库' },
   { id: 'arc_arkzero', name: '终章 · 零号方舟撤离协议', stages: 3, desc: '死城废弃撤离列车 → 酸雨区解码零号方舟地标 → 极夜解锁零号遗迹团本并获总攻援军' },
   { id: 'arc_smuggler',name: '暗网 · 鸦爷走私帝国契约', stages: 3, desc: '冰桥代运黑市密箱 → 酸雨区与鸦爷缔结暗网密约 → 血雾暗网金库分红与守关Boss削弱' },
 ];
@@ -1219,7 +1219,7 @@ export const PREP_FLASH_DEALS = [
   { day: 2, id: 'fd_day2', title: '【今日限时捡漏】物流站整桶负35号柴油急转', cost: 6800, hours: 8, desc: '原价 ¥12,000！连夜拉走 42L 抗冻柴油 + 12 废铁', give: { fuel: 42, scrap: 12 } },
   { day: 3, id: 'fd_day3', title: '【今日限时捡漏】汽配城倒闭处理柴暖套装', cost: 8500, hours: 10, desc: '超值抄底！直接安装【驻车柴暖】并白送 18 废铁（已装则换 36 废铁）', grantUpgrade: 'heater', give: { scrap: 18 } },
   { day: 4, id: 'fd_day4', title: '【今日限时捡漏】军迷连夜抛售退役战术弹药箱', cost: 6500, hours: 8, desc: '末日保命神箱：铝热燃烧弹×2 + EMP雷×1 + 纳米贴片×1', giveItems: { it_thermite: 2, it_emp: 1, it_nanokit: 1 } },
-  { day: 5, id: 'fd_day5', title: '【今日限时捡漏】金店恐慌折扣抛售投资金条', cost: 11000, hours: 8, desc: '入手 5 块末日足金金条（进末日换顶级军火或结算带去下一世！）', give: { goldLoot: 5 } },
+  { day: 5, id: 'fd_day5', title: '【今日限时捡漏】金店恐慌折扣抛售投资金条', cost: 11000, hours: 8, desc: '入手 5 块末日足金金条（进末日换顶级军火或结算带去下一局！）', give: { goldLoot: 5 } },
   { day: 6, id: 'fd_day6', title: '【今日限时捡漏】废钢回收站整车特种槽钢甩卖', cost: 7200, hours: 8, desc: '进末日焊装甲与 T2 进化刚需！直接拉走 52 废铁', give: { scrap: 52 } },
   { day: 7, id: 'fd_day7', title: '【最后倒计时捡漏】高速服务区逃生大礼包', cost: 6000, hours: 6, desc: '发车前最后补给：柴油 +30L、口粮 +8、药品 +2、士气 +12', give: { fuel: 30, food: 8, med: 2, morale: 12 } },
 ];
@@ -1234,7 +1234,7 @@ export const ROGUELITE_RELICS = [
   { id: 'rl_storm_cap',    name: '雷暴过载电容',   rarity: 'gold',   tag: '感电大招流', desc: '每场战斗开局过载充能直接 +45%，【感电】易伤加成提升至 +50%！' },
   { id: 'rl_frost_thorns', name: '零下绝对领域',   rarity: 'purple', tag: '反伤铁壁流', desc: '车内恒温永不低于 +12℃，【护盾规避】反弹敌方 45% 攻击伤害！' },
   { id: 'rl_smuggler_net', name: '黑市走私网络',   rarity: 'purple', tag: '商路暴富流', desc: '废土商店与车载工作台消耗再降 25%，每战胜利额外掉落 +2 黄金！' },
-  { id: 'rl_blood_devour', name: '血雾吞噬引擎',   rarity: 'red',    tag: '无限成长流', desc: '每击杀 1 名敌人永久叠加本世战力 +6、车甲上限 +10（无上限滚雪球）！' },
+  { id: 'rl_blood_devour', name: '血雾吞噬引擎',   rarity: 'red',    tag: '无限成长流', desc: '每击杀 1 名敌人永久叠加本局战力 +6、车甲上限 +10（无上限滚雪球）！' },
   { id: 'rl_turbo_drift',  name: '极速漂移涡轮',   rarity: 'gold',   tag: '闪避极速流', desc: '每日推进 +6km、货舱上限 +60，且每逢第 3 回合 100% 闪避敌方伤害！' },
   { id: 'rl_nano_swarm',   name: '紧急修复纳米群', rarity: 'gold',   tag: '永动续航流', desc: '战斗每回合结束若车甲低于 55%，自动焊修 +10% 最大车甲！' },
   { id: 'rl_ammo_bay',     name: '无限弹药补给舱', rarity: 'purple', tag: '炸弹轰炸流', desc: '每次释放【座驾过载绝技】自动补发 1 枚当前敌方弱点的克制炸弹！' },

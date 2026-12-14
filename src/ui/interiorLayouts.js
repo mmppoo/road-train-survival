@@ -284,7 +284,7 @@ export function buildLayout(run, roomKey = 'main') {
       kit = parseKit([...(run.carId === 'bus' ? BUS_SEATS.slice(0, tier === 2 ? 2 : 4) : []), ...st.kits[ti]]);
       turret = !!st.turret;
       title = tier === 2 ? (car.t3Upgrade?.t3Title || branch.name) : branch.name;
-      tierLabel = tier === 2 ? 'T3 终极形态' : '进化形态';
+      tierLabel = tier === 2 ? '3 级以上形态' : '进化形态';
     }
     // 改装件进车内
     // 改装件排在本路线核心家具之后：小车厢先保住床、炉子、种植架这些标志性的东西
